@@ -1,0 +1,21 @@
+import { getDatabase } from '@netlify/database';
+import { getUser } from '@netlify/identity';
+import { actorFor,emptyDocument,visibleDocument,applyOperations,validateDocument } from '../lib/domain.mjs';
+const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+export function createHandler({getUser:getIdentity=getUser,getDatabase:getDB=getDatabase}={}){return async function handler(req){let client;try{
+ const user=await getIdentity();if(!user)return json({error:'Connectez-vous pour accéder au passeport.'},401);const actor=actorFor(user);
+ if(!['GET','POST'].includes(req.method))return json({error:'Méthode non autorisée.'},405);
+ if(req.method==='POST'){const origin=req.headers.get('origin');if(!origin||origin!==new URL(req.url).origin)return json({error:'Origine de la requête non autorisée.'},403);if(!req.headers.get('content-type')?.includes('application/json'))return json({error:'JSON requis.'},415)}
+ const db=getDB();client=await db.pool.connect();
+ // Initialisation idempotente uniquement après authentification et autorisation.
+ await client.query('INSERT INTO walyah_passport_v3 (id, document, updated_by) VALUES ($1,$2::jsonb,$3) ON CONFLICT (id) DO NOTHING',['cdl',JSON.stringify(emptyDocument()),actor.id]);
+ if(req.method==='GET'){const {rows:[row]}=await client.query('SELECT revision,document FROM walyah_passport_v3 WHERE id=$1',['cdl']);return json({revision:row.revision,state:visibleDocument(row.document,actor),user:actor})}
+ const raw=await req.text();if(Buffer.byteLength(raw)>8*1024*1024)return json({error:'La requête dépasse 8 Mo.'},413);let body;try{body=JSON.parse(raw)}catch{return json({error:'JSON invalide.'},400)}if(!Number.isInteger(body.revision)||body.revision<0)return json({error:'Version de document requise.'},422);
+ await client.query('BEGIN');const {rows:[row]}=await client.query('SELECT revision,document FROM walyah_passport_v3 WHERE id=$1 FOR UPDATE',['cdl']);if(row.revision!==body.revision){await client.query('ROLLBACK');return json({error:'Une autre personne a enregistré des modifications. Rechargez les dossiers avant de réessayer.',revision:row.revision,state:visibleDocument(row.document,actor)},409)}
+ const description=typeof body.description==='string'?body.description.slice(0,300):'Modification du passeport';let next;if(body.restore){if(actor.role!=='admin'){await client.query('ROLLBACK');return json({error:'La restauration complète est réservée à un administrateur.'},403)}next=validateDocument(body.restore);next.audit=[...row.document.audit,{id:crypto.randomUUID(),at:new Date().toISOString(),text:'Restauration de sauvegarde · '+actor.name,actorId:actor.id}].slice(-500);}else next=applyOperations(row.document,body.operations,actor,description);const revision=row.revision+1;
+ await client.query('INSERT INTO walyah_passport_v3_versions (revision,document,archived_by) VALUES ($1,$2::jsonb,$3) ON CONFLICT (revision) DO NOTHING',[row.revision,JSON.stringify(row.document),actor.id]);
+ await client.query('UPDATE walyah_passport_v3 SET document=$1::jsonb,revision=$2,updated_at=now(),updated_by=$3 WHERE id=$4',[JSON.stringify(next),revision,actor.id,'cdl']);
+ await client.query('INSERT INTO walyah_passport_v3_audit (revision,actor_id,actor_email,actor_role,description,changed_ids) VALUES ($1,$2,$3,$4,$5,$6::jsonb)',[revision,actor.id,actor.email,actor.role,description,JSON.stringify(body.operations.map(o=>({collection:o.collection,id:o.id||null})))]);await client.query('COMMIT');
+ return json({revision,state:visibleDocument(next,actor),user:actor});
+ }catch(error){if(client)try{await client.query('ROLLBACK')}catch{}if(error.status)return json({error:error.message},error.status);console.error('passport backend error',error.code||error.name);return json({error:'Le service partagé est indisponible. Vérifiez la base et les migrations Netlify. Aucune modification locale ne remplace la base.'},503)}finally{client?.release()}}}
+export default createHandler();

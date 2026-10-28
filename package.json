@@ -1,0 +1,10 @@
+{
+  "name":"walyah-passeport-formation",
+  "version":"3.0.0",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=22.13.0"},
+  "scripts":{"build":"node scripts/build.mjs","test":"node --test tests/*.test.mjs","check":"node --check dist/app.js && node --check netlify/functions/passport.mjs && npm test"},
+  "dependencies":{"@netlify/database":"^2.0.0","@netlify/identity":"^2.0.0"},
+  "devDependencies":{"esbuild":"^0.25.0","@electric-sql/pglite":"^0.3.0"}
+}

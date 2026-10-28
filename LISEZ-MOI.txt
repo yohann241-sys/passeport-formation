@@ -1,0 +1,13 @@
+PASSEPORT DE FORMATION WALYAH ACADEMIE CDL — VERSION 3
+
+Cette archive est un projet complet GitHub/Netlify avec base partagée,
+connexion, fonctions serveur et migrations SQL. Ce n’est plus un simple
+fichier HTML à déposer seul sur Netlify.
+
+Placer l’ensemble du contenu à la racine du dépôt GitHub relié au site
+Netlify du passeport. Le fichier netlify.toml définit le build et la publication.
+Lire README.md pour le raccordement, les rôles et la reprise des anciens dossiers.
+
+La connexion et la base en production doivent être activées sur le site Netlify.
+Aucun compte ou mot de passe de démonstration n’est fourni.
+Le déploiement distant reste à vérifier après le push sur le bon dépôt.

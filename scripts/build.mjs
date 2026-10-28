@@ -1,0 +1,10 @@
+import {build} from 'esbuild';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import vm from 'node:vm';
+await mkdir('dist/assets',{recursive:true});
+await build({entryPoints:['src/identity.js'],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:'dist/assets/identity.js',minify:true});
+const ctx={window:{}};vm.createContext(ctx);vm.runInContext(await readFile('dist/data.js','utf8'),ctx);
+if(ctx.window.WALYAH_COURSES.length!==27)throw Error('Le catalogue doit contenir 27 formations.');
+await writeFile('netlify/lib/catalogue.json',JSON.stringify(ctx.window.WALYAH_COURSES));
+await writeFile('dist/config.js','window.WALYAH_CONFIG = { mode: "server" };\n');
+console.log('Build Netlify prêt : interface, connexion et catalogue serveur.');
