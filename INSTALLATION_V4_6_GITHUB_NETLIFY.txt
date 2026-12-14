@@ -1,0 +1,62 @@
+PASSEPORT CDL — V4.6 COMPLÈTE — FORMATIONS ANTÉRIEURES ET DATES AJUSTABLES
+14 décembre 2026
+
+DÉPÔT
+https://github.com/yohann241-sys/passeport-formation
+Branche : main
+
+Cette archive contient le projet complet : sources, ressources web, logo,
+modèle Excel, PDF, modules partagés, fonctions et dist reconstruit.
+Elle conserve le PMS et la suppression individuelle ou par sélection.
+
+INSTALLER
+1. Décompresser l’archive.
+2. Téléverser tout le contenu extrait à la racine du dépôt GitHub sur main.
+3. Remplacer les fichiers existants en conservant les dossiers et sous-dossiers.
+4. Valider le commit : Formations historiques et correction des dates V4.6.
+5. Conserver le projet Netlify actuel, sa base et ses comptes Identity.
+6. Vérifier que Netlify utilise le dépôt passeport-formation et la branche main.
+
+Réglages : Node 22 ; npm run build ; publication dist ; fonctions netlify/functions.
+Le journal doit afficher walyah-passeport-formation@4.6.0 et V4.6.
+Après publication, actualiser l’application avec Ctrl + F5.
+
+AJOUTER UNE FORMATION DÉJÀ RÉALISÉE
+Accès : administration, DCH et Académie.
+Passeports salariés > ouvrir un salarié > Ajouter une formation réalisée.
+Le même accès existe au-dessus de la liste des salariés.
+Choisir une formation du catalogue ou saisir un intitulé hors catalogue.
+Renseigner les dates et horaires réels, le formateur, le lieu et la source disponible.
+Sélectionner les participants ; la reprise peut concerner plusieurs salariés.
+La source est une référence textuelle : registre, liste de présence, attestation, etc.
+Confirmer la présence complète uniquement si la source le permet.
+Les présences non attestées restent à confirmer ; les évaluations ne sont pas inventées.
+Une même formation aux mêmes dates ne peut pas être ajoutée deux fois pour un salarié.
+
+CRÉER OU MODIFIER UNE DEMANDE APRÈS COUP
+Proposer une formation > Date réelle de la demande.
+La date peut être passée, y compris antérieure à la création du passeport.
+La date cible souhaitée peut également être ajustée.
+Dans le bloc concerné : Modifier la demande.
+Un motif est demandé si une date existante est corrigée.
+Le manager modifie une demande de son équipe tant qu’elle est en attente,
+sans session ni évaluation. L’administration, la DCH et l’Académie disposent
+des droits de modification des demandes dans leur périmètre.
+La date réelle de saisie est conservée séparément de la date déclarée.
+
+CORRIGER LES DATES DE FORMATION
+Dans un bloc de formation lié à une session : Corriger les dates.
+Modifier les dates réelles et renseigner le motif.
+La correction concerne tous les participants de la session partagée.
+Les horaires, présences et appréciations sont conservés.
+Le serveur refuse une date incompatible avec le planning ou la chronologie des évaluations.
+L’avant/après, le motif, l’auteur et la date de correction restent consultables.
+Les formations déjà évaluées peuvent être corrigées si ces contrôles restent satisfaits.
+
+VALIDATION
+Compilation et 53 tests réussis : reprise de groupe, date antérieure au passeport,
+formation hors catalogue, présences, doublons, droits, corrections, cohérence J0,
+conflits, transactions et compatibilité avec le PMS et les suppressions.
+Le rendu est testé par code avec un DOM minimal ; essai visuel sur le site à effectuer.
+Aucune formation réelle n’a été ajoutée ou modifiée pendant la préparation.
+Mise en ligne à effectuer par le propriétaire du dépôt.

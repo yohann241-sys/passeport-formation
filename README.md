@@ -1,6 +1,24 @@
-# Passeport de formation CDL · Walyah Académie · V4.5
+# Passeport de formation CDL · Walyah Académie · V4.6
 
 Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
+
+## Formations antérieures au passeport et demandes saisies après coup
+
+La rubrique **Passeports salariés** et chaque passeport individuel proposent **Ajouter une formation réalisée** aux comptes administrateur, DCH et Académie. Ce formulaire enregistre une formation déjà effectuée, même avant l’ouverture du passeport ou avant l’embauche actuelle.
+
+- Sélectionner une formation du catalogue ou renseigner un intitulé hors catalogue. Un module historique est alors ajouté, sans inventer les objectifs ou évaluations absents de l’archive.
+- Renseigner les dates et horaires réels de chaque séance, le formateur ou organisme, le lieu, la modalité et une référence de preuve : liste de présence, attestation ou registre, par exemple. La preuve est une référence textuelle, pas une pièce jointe téléversée.
+- Sélectionner un ou plusieurs salariés. La saisie crée une session réalisée et un dossier par participant. Une même formation aux mêmes dates ne peut pas être reprise deux fois pour le même salarié.
+- Cocher la présence complète uniquement si la source l’atteste. Sinon les présences restent à confirmer et aucune attestation n’est proposée.
+- Les évaluations ne sont pas créées automatiquement. Une présence historique ne vaut pas compétence acquise. Les dossiers historiques sans J0 ne sont pas ajoutés aux actions J0 à traiter ; ils restent visibles dans l’historique, les heures et les formations réalisées lorsque la présence complète est confirmée.
+
+La date réelle de réalisation et la date de saisie sont conservées séparément. Les formations sont identifiées par **Formation réalisée · reprise historique**, leur source est consultable et les exports Excel/PDF reprennent leurs dates.
+
+Une demande de formation peut également être créée avec sa **date réelle de demande**, passée ou du jour, et sa date cible souhaitée. Le serveur conserve l’horodatage réel d’enregistrement au lieu d’écraser la date de demande par la date du jour.
+
+Chaque bloc de demande comporte **Modifier la demande** pour les comptes habilités. Le manager peut modifier une demande de son équipe tant qu’elle est proposée, sans session ni évaluation. L’administration, la DCH et l’Académie peuvent modifier les demandes dans leur périmètre. Les corrections de date de demande ou de date cible exigent un motif, et leur avant/après est enregistré avec l’auteur et la date réelle de correction.
+
+Le bouton **Corriger les dates** permet aux comptes administrateur, DCH et Académie d’ajuster les dates d’une session, y compris lorsqu’elle possède des évaluations. Les horaires, participants, présences et appréciations sont conservés. La modification concerne toute la session partagée. Le serveur vérifie les conflits de planning, les dates futures d’une session réalisée et la chronologie de l’état initial, de J0 et du suivi terrain. Une correction incompatible est refusée sans écriture partielle. Les dates antérieures et le motif sont consultables dans l’historique du bloc de formation.
 
 ## Supprimer des employés et leurs dossiers
 
@@ -70,12 +88,12 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.5.0` et `V4.5 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.6.0` et `V4.6 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
 
-**État de livraison :** archive complète V4.5 préparée et testée, comprenant toutes les sources, les ressources web et le dossier dist reconstruit. Le dépôt réel est yohann241-sys/passeport-formation. La lecture distante a confirmé que ce dépôt contient déjà les correctifs V4.5 mais manque de fichiers de base nécessaires à la compilation. Cette archive les rétablit. Le journal Netlify transmis compilait V4.3 depuis le commit a6262b2, introuvable dans l’historique actuel de ce dépôt : vérifier la liaison du projet Netlify existant avant de publier. La connexion GitHub disponible est en lecture seule. Aucune publication ni suppression de dossiers réels n’a été effectuée par l’assistant.
+**État de livraison :** archive complète V4.6, comparée aux sources du dépôt yohann241-sys/passeport-formation au commit 4aecd93a20827fcd1cf2762813866e322e52555e avant modification. Toutes les sources, ressources web et sorties dist sont incluses. La compilation et les 53 tests ont réussi localement. Le déploiement GitHub/Netlify reste à effectuer par le propriétaire ; aucune formation réelle n’a été saisie ou modifiée pendant la préparation. La connexion GitHub disponible est en lecture seule.
 
 ## Développement et validation
 
@@ -85,8 +103,8 @@ npm run build
 npm run check
 ```
 
-41 tests vérifient la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes, le rendu JavaScript des nouvelles vues, la suppression des dossiers associés, les droits de suppression, la conservation des sessions partagées et la restauration après suppression.
+53 tests vérifient la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes, le rendu JavaScript des nouvelles vues, la suppression des dossiers associés, les droits de suppression, la conservation des sessions partagées et la restauration après suppression.
 
 La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer ; les tests de rendu utilisent un DOM minimal. Ces tests ne constituent pas une validation de production.
 
-Version 4.5.0 · 14 décembre 2026.
+Version 4.6.0 · 14 décembre 2026.

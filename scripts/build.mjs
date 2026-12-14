@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const source = resolve(root, 'web');
 const output = resolve(root, 'dist');
 const required = [
-  'index.html', 'app.js', 'pms.js', 'employee-delete.js', 'ux.js', 'ux.css', 'data.js', 'style.css',
+  'index.html', 'app.js', 'pms.js', 'employee-delete.js', 'training-history.js', 'ux.js', 'ux.css', 'data.js', 'style.css',
   'assets/logo-walyah.png', 'assets/mark.svg', 'assets/xlsx.full.min.js',
   'documents/Modele_import_salaries_Walyah.xlsx', 'documents/catalogue-walyah-v2.1.pdf', 'documents/referentiel-evaluation-v2.1.pdf',
 ];
@@ -16,7 +16,7 @@ const required = [
 for (const file of required) {
   const info = await stat(resolve(source, file)).catch(() => null);
   if (!info?.isFile()) {
-    throw new Error(`Source manquante : web/${file}. Remplacez le projet par l’archive V4.1 complète, avec le dossier web à sa racine.`);
+    throw new Error(`Source manquante : web/${file}. Remplacez le projet par l’archive complète correspondant à cette version, avec le dossier web à sa racine.`);
   }
 }
 const identitySource = resolve(root, 'src/identity.js');
@@ -52,4 +52,4 @@ await writeFile(resolve(output, 'config.js'), 'window.WALYAH_CONFIG = { mode: "s
 for (const file of [...required, 'assets/identity.js', 'assets/experience.js', 'config.js']) {
   if (!(await stat(resolve(output, file))).isFile()) throw new Error(`Fichier de publication manquant : dist/${file}`);
 }
-console.log('V4.5 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');
+console.log('V4.6 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');

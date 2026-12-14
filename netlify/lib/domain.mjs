@@ -1,3 +1,4 @@
+import {validateTrainingHistory,addHistoricalTraining,changeSessionDates,stampRequestDates} from '../../shared/training-history.mjs';
 import { removeEmployeeBatch } from '../../shared/employee-delete.mjs';
 import { validatePms, pmsScore } from '../../shared/pms.mjs';
 import { randomUUID } from 'node:crypto';
@@ -49,9 +50,22 @@ export function validateDocument(doc){
  }
  for(const e of doc.employees){const rs=doc.records.filter(r=>r.employeeId===e.id&&r.sessionId);for(let i=0;i<rs.length;i++)for(let j=i+1;j<rs.length;j++){if(rs[i].sessionId===rs[j].sessionId)fail('Deux inscriptions au même module de session.');const a=doc.sessions.find(s=>s.id===rs[i].sessionId),b=doc.sessions.find(s=>s.id===rs[j].sessionId);if(a.status==='Annulée'||b.status==='Annulée')continue;if(a.occurrences.some(o=>b.occurrences.some(z=>z.date===o.date&&z.start<o.end&&z.end>o.start)))fail('Conflit de planning pour '+e.matricule);}}
  validatePms(doc,today());
+ validateTrainingHistory(doc,today());
  return doc;
 }
 export function diffDocuments(before,after){const ops=[];for(const collection of ['courses','skills','employees','sessions','records','messages','notifications','pmsReviews']){const bs=new Map((before[collection]||[]).map(x=>[x.id,x])),as=new Map((after[collection]||[]).map(x=>[x.id,x]));for(const id of new Set([...bs.keys(),...as.keys()]))if(!equal(bs.get(id),as.get(id)))ops.push({collection,id,before:bs.get(id)||null,after:as.get(id)||null})}if(!equal(before.settings,after.settings))ops.push({collection:'settings',before:before.settings,after:after.settings});if(!equal(before.legacyArchive,after.legacyArchive))ops.push({collection:'legacyArchive',before:before.legacyArchive,after:after.legacyArchive});return structuredClone(ops)}
+export function registerHistoricalTraining(current,input,actor){
+ const next=structuredClone(current),result=addHistoricalTraining(next,input,actor,today());
+ validateDocument(next);
+ next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),actorId:actor.id,text:'Formation réalisée ajoutée a posteriori : '+result.courseId+' · '+result.employeeIds.length+' participant(s) · '+actor.name}].slice(-500);
+ return next;
+}
+export function correctSessionDates(current,input,actor){
+ const next=structuredClone(current),s=changeSessionDates(next,input,actor);
+ try{validateDocument(next);}catch(error){if(error.status)error.message='Dates incompatibles avec le planning ou les évaluations existantes : '+error.message;throw error;}
+ next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),actorId:actor.id,text:'Dates de session corrigées : '+s.courseId+' · '+input.reason+' · '+actor.name}].slice(-500);
+ return next;
+}
 export function deleteEmployeeBatch(current,ids,actor){
  if(!['admin','dch'].includes(actor.role))fail('La suppression des employés est réservée à l’administration et à la DCH.',403);
  if(!Array.isArray(ids)||!ids.length||ids.length>15000||ids.some(id=>typeof id!=='string'||!id||id.length>150)||new Set(ids).size!==ids.length)fail('Sélection d’employés invalide.');
@@ -113,10 +127,17 @@ function authorize(op,current,next,actor){const {collection,before:b,after:a}=op
  const employee=next.employees.find(e=>e.id===(a||b)?.employeeId)||current.employees.find(e=>e.id===(a||b)?.employeeId);
  if(!privileged&&!owns(actor,employee))fail('Ce salarié ne relève pas de votre périmètre.',403);
  if(!a){if(actor.role!=='admin')fail('La suppression d’un parcours est réservée à l’administrateur.',403);return}
- if(!b){if(Object.keys(a.evaluations||{}).length)fail('Les évaluations doivent être saisies séparément après création du parcours.');if(actor.role==='manager'&&(a.decision!=='Proposée'||a.sessionId))fail('Le manager peut proposer une formation, sans la valider ni la planifier.',403);a.createdDate=today();a.evaluationHistory=[];a.proposer=actor.name;a.proposerRole=actor.role==='dch'?'DCH':actor.role==='academie'?'Académie':actor.role==='manager'?'Manager':'Administration';return}
+ stampRequestDates(a,b,actor,today());
+ if(!b){if(Object.keys(a.evaluations||{}).length)fail('Les évaluations doivent être saisies séparément après création du parcours.');if(actor.role==='manager'&&(a.decision!=='Proposée'||a.sessionId))fail('Le manager peut proposer une formation, sans la valider ni la planifier.',403);a.evaluationHistory=[];a.proposer=actor.name;a.proposerRole=actor.role==='dch'?'DCH':actor.role==='academie'?'Académie':actor.role==='manager'?'Manager':'Administration';return}
  if((a.parentRecordId||null)!==(b.parentRecordId||null))fail('Le cycle précédent est immuable.');
  if(a.employeeId!==b.employeeId||a.courseId!==b.courseId)fail('Le salarié et le module d’un parcours existant sont immuables.');
- const changed=Object.keys({...b,...a}).filter(k=>!equal(b[k],a[k]));if(actor.role==='manager'&&changed.some(k=>k!=='evaluations'&&k!=='evaluationHistory'))fail('Le manager ne peut modifier que son appréciation terrain ou l’état initial.',403);
+ const changed=Object.keys({...b,...a}).filter(k=>!equal(b[k],a[k]));
+ const requestKeys=['createdDate','targetDate','reason','priority','skillLabel'];
+ if(actor.role==='manager'){
+  if(changed.some(k=>requestKeys.includes(k))&&(b.decision!=='Proposée'||b.sessionId||Object.keys(b.evaluations||{}).length||b.origin==='historical'))fail('Le manager peut modifier sa demande uniquement avant sa validation et sa planification.',403);
+  if(changed.some(k=>!['evaluations','evaluationHistory','requestDateCorrections',...requestKeys].includes(k)))fail('Le manager peut modifier sa demande en attente ou ses appréciations autorisées.',403);
+ }
+
  const allStages=new Set([...Object.keys(b.evaluations||{}),...Object.keys(a.evaluations||{})]);for(const stage of allStages){const old=b.evaluations[stage],value=a.evaluations[stage];if(equal(old,value))continue;const allowed=stage==='initial'?privileged||owns(actor,employee):stage==='j0'?['admin','academie'].includes(actor.role):stage==='manager'?actor.role==='admin'||owns(actor,employee):['admin','dch'].includes(actor.role);if(!allowed)fail('Votre rôle ne peut pas renseigner l’avis '+stage+'.',403);if(!value)fail('Une appréciation enregistrée ne peut pas être supprimée.');if(stage==='initial'&&b.evaluations.j0||stage==='j0'&&b.evaluations.manager||stage==='manager'&&b.evaluations.dch)fail('Cette appréciation est verrouillée par l’étape suivante.');if([...allStages].filter(k=>!equal(b.evaluations[k],a.evaluations[k])).length>1)fail('Enregistrez une appréciation à la fois.');value.author=actor.name;value.actorId=actor.id;value.actorEmail=actor.email;value.role=stage==='j0'?'Académie':stage==='manager'?'Manager':stage==='dch'?'DCH':'Positionnement initial';value.updatedAt=new Date().toISOString();}
  // L’historique est recalculé côté serveur, jamais accepté depuis le client.
  a.evaluationHistory=structuredClone(b.evaluationHistory||[]);for(const stage of allStages)if(b.evaluations[stage]&&!equal(b.evaluations[stage],a.evaluations[stage]))a.evaluationHistory.push({stage,...b.evaluations[stage]});
@@ -126,6 +147,7 @@ function authorize(op,current,next,actor){const {collection,before:b,after:a}=op
  if(collection==='employees'&&!a)fail('Utilisez la suppression groupée des dossiers employés.',403);
  if(!privileged)fail('Cette opération nécessite un rôle DCH ou Académie.',403);
  if(collection==='legacyArchive'&&actor.role!=='admin'&&actor.role!=='dch')fail('La reprise d’archives est réservée à la DCH.',403);
+ if(collection==='sessions'&&b&&!equal(a?.dateCorrections,b.dateCorrections))fail('Utilisez la correction dédiée pour modifier les dates et leur historique.',403);
  if(collection==='sessions'&&b){const locked=current.records.some(r=>r.sessionId===b.id&&Object.keys(r.evaluations).length);if(locked&&(!a||!equal(a.occurrences,b.occurrences)||a.courseId!==b.courseId))fail('La session est verrouillée par des évaluations existantes.');if(b.status==='Réalisée'&&current.records.some(r=>r.sessionId===b.id&&r.evaluations.j0)&&a?.status!=='Réalisée')fail('La réalisation est verrouillée après J0.');}
  if(!a&&collection!=='settings'&&collection!=='legacyArchive'&&actor.role!=='admin')fail('Suppression réservée à l’administrateur.',403);
 }

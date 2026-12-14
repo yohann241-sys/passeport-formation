@@ -6,10 +6,10 @@ import {webcrypto} from 'node:crypto';
 
 // Vérification du rendu JavaScript avec un DOM minimal, sans connexion ni données réelles.
 async function interfaceContext(){
- const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){}});return nodes.get(key);};
+ const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){}});return nodes.get(key);};
  const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -34,4 +34,17 @@ test('interface suppression : boutons réservés à la DCH et à l’admin, sél
  const list=vm.runInContext('employeesView()',ctx);assert.match(list,/Supprimer la sélection/);assert.match(list,/data-employee-select="e1"/);assert.match(vm.runInContext("employeeView('e1')",ctx),/Supprimer l’employé/);
  vm.runInContext("selectedEmployeeIds=new Set(['e1','e2']);filters.service='Accueil';employeesView();",ctx);assert.equal(vm.runInContext('selectedEmployeeIds.size',ctx),1);assert(vm.runInContext("selectedEmployeeIds.has('e1')",ctx));
  for(const role of ['manager','academie','collaborateur']){vm.runInContext(`authUser.role='${role}'`,ctx);assert(!vm.runInContext('employeesView()',ctx).includes('employee-delete-selected'));assert(!vm.runInContext("employeeView('e1')",ctx).includes('Supprimer l’employé'));}
+});
+
+test('interface historique : accès depuis le passeport, demande datable et séances sans horaires préremplis',async()=>{
+ const ctx=await interfaceContext();vm.runInContext("authUser={id:'dch',name:'DCH',role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',matricule:'001',skills:[],service:'Accueil'}];",ctx);
+ assert.match(vm.runInContext("employeeView('e1')",ctx),/Ajouter une formation réalisée/);
+ vm.runInContext("proposalForm('e1','F01')",ctx);const demand=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(demand,/Date réelle de la demande/);assert.match(demand,/date réelle d’enregistrement reste conservée/);
+ vm.runInContext("historicalTrainingForm('e1')",ctx);const historical=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(historical,/Ajouter cette formation réalisée/);assert.match(historical,/Source \/ justificatif/);assert.match(historical,/name="occStart" type="time" value=""/);
+});
+test('interface historique : actions de correction et de modification limitées aux rôles autorisés',async()=>{
+ const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',matricule:'001',service:'Accueil',skills:[]}];state.sessions=[{id:'s1',courseId:'F01',status:'Réalisée',occurrences:[{id:'o',date:'2025-01-01',start:'08:00',end:'10:00'}]}];state.records=[{id:'r',employeeId:'e1',courseId:'F01',sessionId:'s1',decision:'Validée',createdDate:'2024-12-01',priority:'P1',targetDate:'',evaluations:{},attendance:{o:'Présent'}}];",ctx);
+ assert.match(vm.runInContext('recordCard(state.records[0])',ctx),/Corriger les dates/);
+ vm.runInContext("authUser.role='manager'",ctx);assert.equal(vm.runInContext('canEditTrainingRequest(state.records[0])',ctx),false);assert(!vm.runInContext('recordCard(state.records[0])',ctx).includes('session-dates-correct'));
+ vm.runInContext("state.records[0].decision='Proposée';state.records[0].sessionId=null",ctx);assert.equal(vm.runInContext('canEditTrainingRequest(state.records[0])',ctx),true);
 });

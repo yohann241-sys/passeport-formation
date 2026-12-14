@@ -211,3 +211,11 @@ body{font-size:15px}a:focus-visible,button:focus-visible,input:focus-visible,sel
 .employee-check{width:48px;text-align:center}
 .employee-check input{width:18px;height:18px;accent-color:#a3202b;cursor:pointer}
 .employee-delete-list{max-height:230px;overflow:auto;line-height:1.8;padding-left:22px}
+
+/* Reprise des formations réalisées et corrections de dates. */
+.training-history-details{flex-basis:100%;border-top:1px solid #e7e2df;padding-top:12px;font-size:12px;color:#61585c}
+.training-history-details summary{cursor:pointer;font-weight:650}
+.training-history-details p{line-height:1.6;white-space:pre-wrap}
+.training-date-row{display:flex;align-items:end;gap:18px;margin-bottom:18px}
+.training-date-row .field{flex:1}
+.training-date-row>span{padding-bottom:12px}
