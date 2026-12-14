@@ -1,25 +1,30 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.6 COMPLÈTE
-14 décembre 2026
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.7 COMPLÈTE
 
 NOUVEAUTÉS
-- Ajouter des formations déjà réalisées, avec leurs dates et horaires réels.
-- Reprendre une formation antérieure à la création du passeport.
-- Rattacher plusieurs salariés à une même session passée.
-- Créer une demande avec sa date réelle, passée ou du jour.
-- Modifier une demande et corriger les dates avec un motif tracé.
-- Conserver la date réelle d’enregistrement, distincte des dates déclarées.
-Le PMS et la suppression individuelle ou par sélection sont inclus.
+Import Excel d’une formation commune à plusieurs participants.
+Export du bilan Excel et des attestations internes PDF groupées.
+Formations externes, certificats originaux individuels ou collectifs.
+Export des originaux en PDF assemblé ou ZIP.
+Modèle d’import fourni dans web/documents et téléchargeable dans l’application.
+Les formations historiques, dates ajustables, PMS et suppressions restent inclus.
 
 INSTALLATION
-Décompresser cette archive et téléverser tout son contenu à la racine du dépôt :
-https://github.com/yohann241-sys/passeport-formation
-Branche main. Remplacer les fichiers existants en conservant les dossiers.
-Conserver le projet Netlify, sa base et ses utilisateurs Identity.
-Node 22 / npm run build / dist / netlify/functions.
-Le journal doit annoncer walyah-passeport-formation@4.6.0 et V4.6.
+Dépôt : https://github.com/yohann241-sys/passeport-formation — main.
+Remplacer les fichiers à la racine, en conservant les dossiers.
+Conserver le même projet Netlify, sa base et ses utilisateurs Identity.
+Node 22 ; npm run build ; publication dist ; fonctions netlify/functions.
+La migration additive 20261214000100_external_certificates.sql crée la table des certificats.
+Le journal doit afficher walyah-passeport-formation@4.7.0 et V4.7.
 
 UTILISATION
-Passeports salariés > ouvrir un salarié > Ajouter une formation réalisée.
-Dans un bloc : Modifier la demande ou Corriger les dates.
-Voir README.md pour les rôles et les contrôles de cohérence.
-Compilation et 53 tests réussis. Mise en ligne à effectuer.
+Planning & calendrier > Importer un groupe ou Export groupé.
+Dans une session : bilan Excel, attestations internes PDF, certificats originaux PDF / ZIP.
+Pour une formation externe : joindre le certificat depuis le passeport ou par groupe.
+Classeur XLSX : Sessions et Participants reliées par reference_session.
+Modèle et exemples détaillés fournis ; lire la feuille Aide.
+Certificats : PDF, PNG, JPEG ; 3 Mo maximum par fichier.
+
+VALIDATION
+Compilation et 67 tests réussis, dont import atomique, droits de téléchargement,
+stockage privé, versions de certificats, restauration, PDF groupé et ZIP.
+La publication nécessite un compte GitHub autorisé en écriture sur le dépôt.

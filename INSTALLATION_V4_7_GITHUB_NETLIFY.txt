@@ -1,0 +1,57 @@
+PASSEPORT CDL — V4.7 COMPLÈTE — GROUPES, FORMATIONS EXTERNES ET CERTIFICATS
+
+DÉPÔT : https://github.com/yohann241-sys/passeport-formation — branche main.
+
+FONCTIONNALITÉS
+- Import XLSX d’une ou plusieurs formations communes à plusieurs salariés.
+- Export du bilan Excel de la formation et de ses participants.
+- Attestations internes groupées par impression / enregistrement PDF.
+- Identification des formations externes et de leur organisme.
+- Ajout individuel ou groupé des certificats originaux PDF, PNG ou JPEG.
+- Export des certificats originaux en PDF assemblé ou ZIP.
+- Conservation des fonctions V4.6 : historique, dates ajustables, PMS et suppressions.
+
+FORMAT D’IMPORT
+Utiliser Modele_import_formations_groupees_CDL.xlsx, fourni dans web/documents.
+Feuille Sessions : une ligne par séance, avec la référence commune de formation.
+Feuille Participants : une ligne par salarié et par référence de session.
+Le rapprochement se fait par matricule existant ; conserver le format Texte.
+Dates : AAAA-MM-JJ ou JJ/MM/AAAA ; heures : HH:MM.
+Les feuilles Aide et Exemple expliquent les colonnes et fournissent un exemple fictif.
+Le champ certificat_fichier contient le nom du document, pas ses octets : joindre
+ensuite les originaux depuis la session ou le passeport individuel.
+
+LIMITES
+XLSX : 10 Mo ; 2 000 lignes par feuille ; 200 sessions et 2 000 inscriptions par import.
+Certificats : PDF, PNG ou JPEG de 3 Mo maximum chacun.
+Export de certificats : 100 Mo maximum par lot.
+Une référence de session déjà importée bloque les doublons.
+L’import des sessions et participants est atomique ; l’ajout des certificats
+est ensuite effectué fichier par fichier, avec un compte rendu des succès et échecs.
+
+INSTALLATION
+1. Décompresser cette archive complète.
+2. Téléverser les dossiers et fichiers à la racine du dépôt, branche main.
+3. Remplacer les versions précédentes en conservant l’organisation des dossiers.
+4. Conserver le projet Netlify actuel, sa base et ses comptes Identity.
+5. Vérifier la liaison Netlify vers yohann241-sys/passeport-formation, branche main.
+6. Lancer le déploiement du dernier commit.
+
+Node 22 ; commande npm run build ; publication dist ; fonctions netlify/functions.
+La migration additive 20261214000100_external_certificates.sql crée une table privée
+pour les certificats. Ne pas ajouter les vrais certificats au dépôt GitHub.
+Le build doit annoncer walyah-passeport-formation@4.7.0 et V4.7.
+
+ACCÈS DANS L’APPLICATION
+Planning & calendrier > Importer un groupe ou Export groupé.
+Ouvrir une session pour le bilan Excel, les attestations et les certificats originaux.
+Cocher Formation externe et renseigner l’organisme pour joindre les certificats.
+Les fichiers sont téléchargés uniquement par les comptes qui ont accès au salarié.
+La direction ne reçoit pas les certificats nominatifs.
+
+VALIDATION ET PUBLICATION
+Compilation et 67 tests réussis localement.
+Cette version est préparée pour publication dans yohann241-sys/passeport-formation,
+branche main, depuis la connexion autorisée du propriétaire.
+Le statut final du commit et du déploiement est indiqué dans le message de livraison.
+Aucun certificat réel n’a été utilisé pendant les tests.

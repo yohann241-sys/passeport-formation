@@ -9,7 +9,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){}});return nodes.get(key);};
  const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -47,4 +47,15 @@ test('interface historique : actions de correction et de modification limitées 
  assert.match(vm.runInContext('recordCard(state.records[0])',ctx),/Corriger les dates/);
  vm.runInContext("authUser.role='manager'",ctx);assert.equal(vm.runInContext('canEditTrainingRequest(state.records[0])',ctx),false);assert(!vm.runInContext('recordCard(state.records[0])',ctx).includes('session-dates-correct'));
  vm.runInContext("state.records[0].decision='Proposée';state.records[0].sessionId=null",ctx);assert.equal(vm.runInContext('canEditTrainingRequest(state.records[0])',ctx),true);
+});
+
+test('interface groupe : export Excel, attestations internes et certificats originaux séparés',async()=>{
+ const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',matricule:'001',service:'Accueil',skills:[]}];state.sessions=[{id:'s1',courseId:'F01',status:'Réalisée',externalTraining:false,occurrences:[{id:'o',date:'2025-01-01',start:'08:00',end:'10:00'}]}];state.records=[{id:'r',employeeId:'e1',courseId:'F01',sessionId:'s1',decision:'Validée',evaluations:{},attendance:{o:'Présent'}}];",ctx);
+ const internal=vm.runInContext('groupSessionActions(state.sessions[0],state.records)',ctx);assert.match(internal,/Bilan Excel du groupe/);assert.match(internal,/Attestations PDF groupées/);
+ vm.runInContext("state.sessions[0].externalTraining=true;state.sessions[0].provider='Organisme';state.records[0].externalCertificate={id:'cert',name:'original.pdf'}",ctx);
+ const external=vm.runInContext('groupSessionActions(state.sessions[0],state.records)',ctx);assert(!external.includes('Attestations PDF groupées'));assert.match(external,/Certificats originaux · PDF groupé/);assert.match(external,/Joindre les certificats du groupe/);assert.match(vm.runInContext('externalCertificateActions(state.records[0])',ctx),/Télécharger le certificat original/);
+ vm.runInContext("authUser.role='manager'",ctx);assert(!vm.runInContext('externalCertificateActions(state.records[0])',ctx).includes('external-cert-upload'));
+});
+test('interface import groupé : modèle Excel directement accessible et format annoncé',async()=>{
+ const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();groupImportForm();",ctx);const html=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(html,/Sessions et Participants/);assert.match(html,/Télécharger le modèle Excel/);assert.match(html,/accept=".xlsx"/);
 });

@@ -21,7 +21,8 @@ export function validateTrainingHistory(doc,today){
 export function addHistoricalTraining(doc,input,actor,today){
  if(!historicalWriter(actor))fail('La reprise des formations réalisées est réservée à la DCH, à l’Académie et à l’administration.',403);
  if(!input||typeof input!=='object')fail('Formation historique invalide.');
- for(const key of ['notes','objective','title','requestDate','courseId'])if(input[key]!=null&&(typeof input[key]!=='string'||input[key].length>4000))fail('Information historique invalide : '+key);
+ for(const key of ['notes','objective','title','requestDate','courseId','provider'])if(input[key]!=null&&(typeof input[key]!=='string'||input[key].length>4000))fail('Information historique invalide : '+key);
+ if(input.externalTraining===true&&!input.provider?.trim())fail('Renseignez l’organisme de formation externe.');
  const ids=input.employeeIds;
  if(!Array.isArray(ids)||!ids.length||ids.length>15000||new Set(ids).size!==ids.length||ids.some(id=>!doc.employees.some(e=>e.id===id)))fail('Sélection de participants historiques invalide.');
  const evidence=text(input.evidence,'source / justificatif'),trainer=text(input.trainer,'formateur',300),location=text(input.location,'lieu',300);
@@ -43,7 +44,7 @@ export function addHistoricalTraining(doc,input,actor,today){
  const signature=rows=>rows.map(o=>[o.date,o.start,o.end].join(':')).sort().join('|');
  for(const id of ids)if(doc.records.some(r=>r.employeeId===id&&r.courseId===courseId&&r.decision!=='Refusée'&&doc.sessions.some(s=>s.id===r.sessionId&&s.status!=='Annulée'&&signature(s.occurrences)===signature(occurrences))))fail('Cette formation est déjà inscrite aux mêmes dates pour un participant.');
  const at=new Date().toISOString(),sessionId=uid('session');
- doc.sessions.push({id:sessionId,courseId,trainer,location,mode:input.mode,status:'Réalisée',coordinator:actor.name,notes:String(input.notes||'').slice(0,4000),occurrences,source:'historical',registeredAt:at});
+ doc.sessions.push({id:sessionId,courseId,trainer,location,mode:input.mode,status:'Réalisée',coordinator:actor.name,notes:String(input.notes||'').slice(0,4000),occurrences,source:'historical',registeredAt:at,externalTraining:input.externalTraining===true,provider:input.externalTraining===true?input.provider.trim():''});
  for(const employeeId of ids)doc.records.push({id:uid('rec'),employeeId,courseId,createdDate:input.requestDate||today,registeredAt:at,proposer:actor.name,proposerRole:actor.role==='dch'?'DCH':actor.role==='academie'?'Académie':'Administration',reason:input.notes?.trim()||'Saisie a posteriori d’une formation réalisée.',priority:'À arbitrer',targetDate:'',skillLabel:'',decision:'Validée',validatedBy:actor.name,validatedDate:today,sessionId,attendance:Object.fromEntries(occurrences.map(o=>[o.id,input.attendanceConfirmed===true?'Présent':'À renseigner'])),evaluations:{},origin:'historical',historical:{evidence,requestDate:input.requestDate||'',recordedBy:actor.name,actorId:actor.id},evaluationHistory:[],requestDateCorrections:[]});
  return{sessionId,employeeIds:ids,courseId};
 }

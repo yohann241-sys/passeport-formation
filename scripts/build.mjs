@@ -8,9 +8,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const source = resolve(root, 'web');
 const output = resolve(root, 'dist');
 const required = [
-  'index.html', 'app.js', 'pms.js', 'employee-delete.js', 'training-history.js', 'ux.js', 'ux.css', 'data.js', 'style.css',
+  'index.html', 'app.js', 'pms.js', 'employee-delete.js', 'training-history.js', 'group-training.js', 'ux.js', 'ux.css', 'data.js', 'style.css',
   'assets/logo-walyah.png', 'assets/mark.svg', 'assets/xlsx.full.min.js',
-  'documents/Modele_import_salaries_Walyah.xlsx', 'documents/catalogue-walyah-v2.1.pdf', 'documents/referentiel-evaluation-v2.1.pdf',
+  'documents/Modele_import_salaries_Walyah.xlsx', 'documents/Modele_import_formations_groupees_CDL.xlsx', 'documents/catalogue-walyah-v2.1.pdf', 'documents/referentiel-evaluation-v2.1.pdf',
 ];
 // Les sources sont contrôlées avant toute modification du dossier généré.
 for (const file of required) {
@@ -44,12 +44,13 @@ await build({
   minify: true,
 });
 await build({absWorkingDir:root,entryPoints:[resolve(root,'src/experience.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:resolve(output,'assets/experience.js'),minify:true});
+await build({absWorkingDir:root,entryPoints:[resolve(root,'src/certificate-pdf.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:resolve(output,'assets/certificate-pdf.js'),minify:true});
 await mkdir(resolve(root, 'netlify/lib'), { recursive: true });
 await writeFile(resolve(root, 'netlify/lib/catalogue.json'), JSON.stringify(catalogue));
 await writeFile(resolve(output, 'config.js'), 'window.WALYAH_CONFIG = { mode: "server" };\n');
 
 // Vérification de la sortie réellement publiée, sans connexion à une base.
-for (const file of [...required, 'assets/identity.js', 'assets/experience.js', 'config.js']) {
+for (const file of [...required, 'assets/identity.js', 'assets/experience.js', 'assets/certificate-pdf.js', 'config.js']) {
   if (!(await stat(resolve(output, file))).isFile()) throw new Error(`Fichier de publication manquant : dist/${file}`);
 }
-console.log('V4.6 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');
+console.log('V4.7 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');
