@@ -1,0 +1,66 @@
+PASSEPORT CDL — V4.5 COMPLÈTE — PMS ET SUPPRESSION DES EMPLOYÉS
+14 décembre 2026
+
+DÉPÔT VÉRIFIÉ
+https://github.com/yohann241-sys/passeport-formation
+Branche : main
+
+Cette archive contient le projet COMPLET : sources, ressources web, modèle Excel,
+PDF, logo, modules partagés, fonctions et dossier dist reconstruit en mode serveur.
+Elle remplace les correctifs partiels précédemment fournis.
+
+CONSTAT
+Le dépôt vérifié contient déjà les correctifs V4.5, mais plusieurs fichiers de base
+manquent dans web/ et shared/. Leur absence empêcherait la compilation V4.5.
+Le journal Netlify transmis annonce encore V4.3 et le commit a6262b2.
+Ce commit est introuvable dans l’historique actuel du dépôt passeport-formation.
+La liaison du projet Netlify existant doit donc être vérifiée.
+
+ÉTAPE 1 — COMPLÉTER LE DÉPÔT
+1. Décompresser cette archive sur votre ordinateur.
+2. Ouvrir le dépôt passeport-formation sur la branche main.
+3. Téléverser TOUT le contenu extrait à la racine du dépôt, en conservant les dossiers.
+4. Remplacer les fichiers déjà présents par les fichiers de cette archive.
+5. Valider un commit : Installation complète V4.5 PMS et suppression des employés.
+
+Les dossiers web, shared, src, netlify, scripts, tests et dist doivent conserver
+leur nom et leur organisation. Ne pas téléverser uniquement le ZIP ni ajouter
+un dossier parent supplémentaire au-dessus de tous les fichiers.
+
+ÉTAPE 2 — VÉRIFIER LE PROJET NETLIFY EXISTANT
+Ouvrir le projet actuellement associé à passeportcdl.netlify.app.
+Conserver ce même projet, sa base, ses utilisateurs Identity et ses paramètres.
+
+Aller dans :
+Project configuration > Developer settings > Continuous deployment > Repository
+
+Le dépôt relié doit être : yohann241-sys/passeport-formation
+La branche de production doit être : main
+Si le dépôt est différent, choisir :
+Manage repository > Link to a different repository
+Puis sélectionner GitHub et yohann241-sys/passeport-formation.
+
+Build : npm run build
+Publication : dist
+Fonctions : netlify/functions
+Node : 22
+Base directory : racine du dépôt (aucun sous-dossier supplémentaire)
+
+ÉTAPE 3 — PUBLIER ET VÉRIFIER
+Lancer un déploiement du dernier commit de main depuis Deploys si nécessaire.
+Le journal doit annoncer :
+walyah-passeport-formation@4.5.0 build
+V4.5 : dist reconstruit depuis web/
+
+Attendre la publication, puis actualiser l’application avec Ctrl + F5.
+Se connecter avec un compte administrateur ou DCH et ouvrir Passeports salariés.
+Les cases à cocher, Tout sélectionner et Supprimer la sélection doivent apparaître
+lorsque des employés sont présents. Le filtre de service limite la sélection.
+Le bouton Supprimer est aussi disponible sur chaque ligne et dans la fiche salarié.
+La suppression demande une confirmation et retire les dossiers associés.
+
+VALIDATION
+Compilation réussie et 41 tests réussis sur les sources de cette archive.
+Le rendu est testé par code avec un DOM minimal ; validation visuelle à effectuer
+sur le site déployé. Aucune publication ni suppression de dossiers réels n’a été
+effectuée par l’assistant. La connexion GitHub disponible est en lecture seule.

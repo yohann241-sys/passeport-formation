@@ -1,6 +1,6 @@
 # Passeport de formation CDL · Walyah Académie · V4.5
 
-Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette mise à jour cumulative s’applique au projet V4.3 ou V4.4 existant. Le site cible est https://passeportcdl.netlify.app/.
+Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
 
 ## Supprimer des employés et leurs dossiers
 
@@ -64,7 +64,7 @@ Les données sont stockées dans la base Netlify existante. Chaque écriture pas
 
 ## Installer sur le site existant
 
-Dépôt connu : https://github.com/yohann241-sys/Formation-cdl · branche `main`.
+Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche `main`.
 
 1. Sauvegarder les données actuelles depuis un compte administrateur avant la mise à jour.
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
@@ -75,7 +75,7 @@ Dépôt connu : https://github.com/yohann241-sys/Formation-cdl · branche `main`
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
 
-**État de livraison :** version préparée et testée localement. Aucune publication de V4.5 n’a été réalisée : le dépôt renvoie 404 avec la connexion GitHub disponible. Le site en ligne a été observé en V4.3 ; ses dossiers n’ont pas été modifiés.
+**État de livraison :** archive complète V4.5 préparée et testée, comprenant toutes les sources, les ressources web et le dossier dist reconstruit. Le dépôt réel est yohann241-sys/passeport-formation. La lecture distante a confirmé que ce dépôt contient déjà les correctifs V4.5 mais manque de fichiers de base nécessaires à la compilation. Cette archive les rétablit. Le journal Netlify transmis compilait V4.3 depuis le commit a6262b2, introuvable dans l’historique actuel de ce dépôt : vérifier la liaison du projet Netlify existant avant de publier. La connexion GitHub disponible est en lecture seule. Aucune publication ni suppression de dossiers réels n’a été effectuée par l’assistant.
 
 ## Développement et validation
 

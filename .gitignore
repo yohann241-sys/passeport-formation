@@ -1,0 +1,11 @@
+node_modules/
+.netlify/
+.env
+.env.*
+!.env.example
+*.tar.gz
+*.zip
+coverage/
+
+# Sortie reconstruite depuis web/ par npm run build
+/dist/
