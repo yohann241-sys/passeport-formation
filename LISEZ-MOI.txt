@@ -1,6 +1,16 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.9
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.10
 
-NOUVEAUTÉ V4.9
+NOUVEAUTÉ V4.10
+Photo de chaque salarié, visible dans la liste et sur son passeport individuel.
+Passeports salariés > Photo ; ou dossier individuel > Ajouter / Modifier la photo.
+Images JPG, PNG ou WebP, 3 Mo maximum ; vérifier l’aperçu puis enregistrer.
+Ajout, remplacement et retrait par la DCH, l’Académie et l’administration.
+Les managers consultent les photos de leur équipe, les salariés la leur.
+Stockage privé dans la base, sans ajout de vraies photos dans GitHub.
+Nouvelle migration : 20261214000200_employee_photos.sql.
+Conserver le projet Netlify et la base existants, ainsi que les anciennes migrations.
+
+FONCTIONS D’EXAMEN V4.9
 Les fichiers avec doublons ou identités ambiguës sont conservés automatiquement
 pour examen manuel dans l’onglet À examiner. Le lot reste en attente.
 Corriger l’identité ou les cellules, ou écarter un doublon confirmé avec un motif.
@@ -30,10 +40,10 @@ MISE À JOUR
 Dépôt : https://github.com/yohann241-sys/passeport-formation — branche main.
 Conserver le projet Netlify existant, sa base et ses comptes Identity.
 Node 22 ; npm run build ; publication dist ; fonctions netlify/functions.
-Le journal et le pied de page doivent afficher V4.9.
+Le journal et le pied de page doivent afficher V4.10.
 Aucune nouvelle migration n’est nécessaire au-delà de la V4.7.
 Ne pas déposer les vrais dossiers ou certificats des salariés sur GitHub.
 
 VALIDATION
-Build et 90 tests locaux, dont sauvegarde API, rechargement des dossiers,
+Build et 97 tests locaux, dont sauvegarde API, rechargement des dossiers,
 présences distinctes et refus du lot complet en cas d’erreur.

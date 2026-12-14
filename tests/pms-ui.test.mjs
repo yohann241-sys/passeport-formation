@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -98,5 +98,16 @@ test('interface import : un matricule non confirmé ouvre le relevé Analyse man
  const review=vm.runInContext('groupImportReviewRows(reviewReport.errors,reviewBook)[0]',ctx);
  assert.equal(review.ligne,2);assert.equal(review.matricule,'001');assert.equal(review.nom,'PREMIER');
  assert.match(review.motif,/Nom tronqué non confirmé/);
+});
+test('interface photos : portraits visibles dans la liste et le passeport, initiales conservées en repli',async()=>{
+ const ctx=await interfaceContext();vm.runInContext(`authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',matricule:'001',skills:[],service:'Accueil',photo:{id:'portrait-1',name:'portrait.jpg',mime:'image/jpeg',size:100,width:100,height:100,sha256:'a'.repeat(64),uploadedAt:'2026-12-14T12:00:00Z',uploadedBy:'DCH'}},{id:'e2',nom:'SANS PHOTO',prenom:'Test',matricule:'002',skills:[],service:'Soins'}];`,ctx);
+ const list=vm.runInContext('employeesView()',ctx);assert.match(list,/src="\/api\/passport\?photo=portrait-1"/);assert.match(list,/loading="lazy"/);assert.match(list,/data-action="employee-photo-open"/);
+ const profile=vm.runInContext("employeeView('e1')",ctx);assert.match(profile,/employee-avatar-profile/);assert.match(profile,/Modifier la photo/);assert.match(profile,/Photo de Exemple TEST/);
+ const fallback=vm.runInContext('employeeAvatar(state.employees[1])',ctx);assert(!fallback.includes('<img'));assert.match(fallback,/TS/);
+});
+test('interface photos : aperçu et gestion réservés aux rôles de gestion des salariés',async()=>{
+ const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',matricule:'001',skills:[],service:'Accueil'}];employeePhotoForm('e1');",ctx);
+ const form=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(form,/employee-photo-preview/);assert.match(form,/image\/jpeg,image\/png,image\/webp/);assert.match(form,/3 Mo maximum/);assert.match(form,/Enregistrer la photo/);assert.match(form,/type="submit"[^>]+disabled/);
+ for(const role of ['manager','direction','collaborateur']){vm.runInContext(`authUser.role='${role}';document.querySelector('#modal-body').innerHTML='non ouvert';employeePhotoForm('e1');`,ctx);assert.equal(vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx),'non ouvert');assert.equal(vm.runInContext('employeePhotoActions(state.employees[0])',ctx),'');}
 });
 

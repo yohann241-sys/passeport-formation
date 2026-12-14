@@ -1,4 +1,5 @@
 import {addGroupTrainings} from '../../shared/group-training.mjs';
+import {validateEmployeePhotos} from '../../shared/employee-photo.mjs';
 import {processImportReview,validateImportReviews} from '../../shared/import-review.mjs';
 import {validateTrainingHistory,addHistoricalTraining,changeSessionDates,stampRequestDates} from '../../shared/training-history.mjs';
 import { removeEmployeeBatch } from '../../shared/employee-delete.mjs';
@@ -54,6 +55,7 @@ export function validateDocument(doc){
  validatePms(doc,today());
  validateTrainingHistory(doc,today());
  validateImportReviews(doc);
+ validateEmployeePhotos(doc);
  return doc;
 }
 export function diffDocuments(before,after){const ops=[];for(const collection of ['courses','skills','employees','sessions','records','messages','notifications','pmsReviews']){const bs=new Map((before[collection]||[]).map(x=>[x.id,x])),as=new Map((after[collection]||[]).map(x=>[x.id,x]));for(const id of new Set([...bs.keys(),...as.keys()]))if(!equal(bs.get(id),as.get(id)))ops.push({collection,id,before:bs.get(id)||null,after:as.get(id)||null})}if(!equal(before.settings,after.settings))ops.push({collection:'settings',before:before.settings,after:after.settings});if(!equal(before.legacyArchive,after.legacyArchive))ops.push({collection:'legacyArchive',before:before.legacyArchive,after:after.legacyArchive});return structuredClone(ops)}
@@ -156,6 +158,7 @@ function authorize(op,current,next,actor){const {collection,before:b,after:a}=op
  if(b.sessionId&&Object.keys(b.evaluations).length&&a.sessionId!==b.sessionId)fail('La session est verrouillée dès la première mesure.');
  if(b.evaluations.j0&&(!equal(b.attendance,a.attendance)||a.sessionId!==b.sessionId))fail('La présence et la session sont verrouillées après J0.');return;
  }
+ if(collection==='employees'&&!equal(a?.photo,b?.photo))fail('Utilisez la gestion sécurisée des photos du salarié.',403);
  if(collection==='employees'&&!a)fail('Utilisez la suppression groupée des dossiers employés.',403);
  if(!privileged)fail('Cette opération nécessite un rôle DCH ou Académie.',403);
  if(collection==='legacyArchive'&&actor.role!=='admin'&&actor.role!=='dch')fail('La reprise d’archives est réservée à la DCH.',403);

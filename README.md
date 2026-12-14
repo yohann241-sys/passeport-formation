@@ -1,10 +1,23 @@
-# Passeport de formation CDL · Walyah Académie · V4.9
+# Passeport de formation CDL · Walyah Académie · V4.10
 
 Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
 
+## Photos des salariés
+
+La V4.10 affiche la photo de chaque salarié dans la liste des passeports et dans l’en-tête de son dossier individuel. En l’absence de photo, ou si son chargement échoue, les initiales restent visibles.
+
+- Dans **Passeports salariés**, le bouton **Photo** ouvre la gestion du portrait. Dans le dossier individuel, choisir **Ajouter une photo** ou **Modifier la photo**.
+- Sélectionner une image JPG, PNG ou WebP de 3 Mo maximum et vérifier l’aperçu avant enregistrement. Une photo peut être remplacée ou retirée depuis son dossier.
+- La gestion est réservée aux comptes admin, dch et academie. Les managers voient les portraits de leur équipe et les salariés leur propre portrait. La direction conserve son accès aux agrégats et ne reçoit pas les photos individuelles.
+- Le serveur décode et contrôle l’image, corrige son orientation, conserve ses proportions et prépare un JPEG de 640 pixels maximum de côté. Les métadonnées de la source sont retirées. Les images animées, illisibles, trop grandes ou d’un format incohérent sont refusées.
+- Les photos sont conservées dans une table privée de la base Netlify, séparément du document de passeport. Les dossiers et sauvegardes JSON contiennent uniquement leur référence et leurs métadonnées. Le téléchargement de chaque portrait contrôle les droits sur le salarié et utilise une réponse non mise en cache.
+- Après remplacement, retrait ou suppression du salarié, l’ancienne référence n’est plus accessible par l’application. Les octets restent disponibles pour les versions de document et la restauration complète dans la même base. Les photos ne sont pas ajoutées au dépôt GitHub et leurs octets ne figurent pas dans un export JSON portable.
+
+La migration additive `20261214000200_employee_photos.sql` crée `walyah_passport_v3_employee_photos`. Conserver les anciennes migrations, la base et le projet Netlify existants. Le traitement utilise `sharp`, déclaré dans les dépendances et dans `functions.external_node_modules` pour conserver ses fichiers natifs lors de la préparation Netlify. L’ajout, le remplacement et le retrait passent par une commande dédiée avec contrôle de révision et journalisation ; une opération libre sur le champ photo est refusée.
+
 ## Onglet À examiner : doublons et identités ambiguës
 
-La V4.9 conserve automatiquement dans **À examiner** les fichiers de formation dont la vérification détecte des doublons, des salariés non identifiés, des homonymes ou d’autres anomalies. Le fichier de travail conserve toutes ses lignes afin de garder le contexte des sessions partagées ; aucun parcours de ce lot n’est créé tant que l’examen n’est pas validé. Les dossiers restent dans la base partagée après fermeture ou rechargement de l’application.
+La V4.10 conserve automatiquement dans **À examiner** les fichiers de formation dont la vérification détecte des doublons, des salariés non identifiés, des homonymes ou d’autres anomalies. Le fichier de travail conserve toutes ses lignes afin de garder le contexte des sessions partagées ; aucun parcours de ce lot n’est créé tant que l’examen n’est pas validé. Les dossiers restent dans la base partagée après fermeture ou rechargement de l’application.
 
 - L’onglet de navigation **À examiner** et le bouton du planning ouvrent la file partagée, réservée aux comptes admin, dch et academie. Le serveur ne retourne aucun dossier d’examen aux managers, salariés ou à la direction.
 - Chaque dossier affiche le nom du fichier, les feuilles et numéros de ligne Excel, les anomalies et les données indiquées. Des filtres permettent de consulter les doublons, les identités, toutes les anomalies ou les lignes écartées. Les listes sont paginées par 100 lignes.
@@ -18,7 +31,7 @@ Le stockage ajoute la collection documentaire `importReviews` dans la base exist
 
 ## Import simple de plusieurs salariés et de formations distinctes
 
-La V4.9 ajoute un format **une seule feuille Formations**. Une ligne associe un salarié à une séance : un même fichier peut contenir plusieurs salariés, plusieurs formations et plusieurs dates. Un salarié n’est inscrit qu’aux formations indiquées sur ses lignes. Les données sont enregistrées directement dans la base de l’application après vérification et confirmation. GitHub contient uniquement le code et les modèles vierges.
+La V4.10 ajoute un format **une seule feuille Formations**. Une ligne associe un salarié à une séance : un même fichier peut contenir plusieurs salariés, plusieurs formations et plusieurs dates. Un salarié n’est inscrit qu’aux formations indiquées sur ses lignes. Les données sont enregistrées directement dans la base de l’application après vérification et confirmation. GitHub contient uniquement le code et les modèles vierges.
 
 - Télécharger **Modele_import_multiformations_CDL.xlsx** depuis **Planning & calendrier → Importer un groupe**. Les feuilles Aide et Exemples expliquent le format ; les exemples fictifs ne sont pas importés automatiquement.
 - Identifier un salarié existant par matricule (recommandé, format Texte), email unique, ou nom et prénom exacts. Les homonymes et informations contradictoires bloquent l’import. Aucun salarié n’est créé ou deviné.
@@ -141,12 +154,12 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.9.0` et `V4.9 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.10.0` et `V4.10 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
 
-**État de préparation :** version complète V4.9, avec import multiformations sur une feuille et reprise des fonctions historiques, PMS, exports groupés et certificats externes. Compilation et 90 tests réussis localement. Publication prévue dans yohann241-sys/passeport-formation, branche main, depuis la connexion autorisée du propriétaire. Le statut final de publication est indiqué dans le message de livraison ; aucun certificat réel n’a été manipulé pendant les tests.
+**État de préparation :** version complète V4.10, avec import multiformations sur une feuille et reprise des fonctions historiques, PMS, exports groupés et certificats externes. Compilation et 97 tests réussis localement. Publication prévue dans yohann241-sys/passeport-formation, branche main, depuis la connexion autorisée du propriétaire. Le statut final de publication est indiqué dans le message de livraison ; aucun certificat réel n’a été manipulé pendant les tests.
 
 ## Développement et validation
 
@@ -156,8 +169,8 @@ npm run build
 npm run check
 ```
 
-90 tests vérifient la conservation automatique pour examen, les corrections et exclusions motivées, la confidentialité de la file, le cycle API persistant et l’import après examen, les associations salarié/formation, les identités ambiguës, les séances multiples et présences distinctes, les références stables, les limites et doublons, l’enregistrement API persistant et le rejet atomique, la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes, le rendu JavaScript des nouvelles vues, la suppression des dossiers associés, les droits de suppression, la conservation des sessions partagées et la restauration après suppression.
+97 tests vérifient le décodage et l’orientation des portraits, le stockage privé, les droits d’accès, le remplacement/retrait et la restauration des photos, leur affichage, la conservation automatique pour examen, les corrections et exclusions motivées, la confidentialité de la file, le cycle API persistant et l’import après examen, les associations salarié/formation, les identités ambiguës, les séances multiples et présences distinctes, les références stables, les limites et doublons, l’enregistrement API persistant et le rejet atomique, la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes, le rendu JavaScript des nouvelles vues, la suppression des dossiers associés, les droits de suppression, la conservation des sessions partagées et la restauration après suppression.
 
 La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer ; les tests de rendu utilisent un DOM minimal. Ces tests ne constituent pas une validation de production.
 
-Version 4.9.0 · 14 décembre 2026.
+Version 4.10.0 · 14 décembre 2026.

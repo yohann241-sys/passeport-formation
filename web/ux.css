@@ -224,3 +224,14 @@ body{font-size:15px}a:focus-visible,button:focus-visible,input:focus-visible,sel
 .group-session-actions{padding:18px;background:#faf6f3;border:1px solid #e8ded9;border-radius:14px;margin:22px 0}
 .group-session-actions .actions{justify-content:flex-start;flex-wrap:wrap;margin-top:14px}
 @media print{#print-area>.cert-preview{break-after:page;page-break-after:always}#print-area>.cert-preview:last-child{break-after:auto;page-break-after:auto}}
+
+/* Portraits nominatifs, chargés uniquement dans le périmètre autorisé. */
+.employee-avatar{position:relative;overflow:hidden;flex-shrink:0;isolation:isolate}
+.employee-avatar>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.employee-avatar>img[hidden]{display:none}
+.person .employee-avatar{width:52px;height:52px}
+.profile-head>.employee-avatar{width:96px;height:96px;font-size:27px}
+.employee-avatar-preview{width:140px;height:140px;font-size:38px}
+.employee-photo-editor{display:flex;align-items:center;gap:24px;margin-bottom:24px}
+.employee-photo-editor p{max-width:440px}
+@media(max-width:600px){.employee-photo-editor{flex-direction:column;text-align:center}.profile-head>.employee-avatar{width:76px;height:76px}}
