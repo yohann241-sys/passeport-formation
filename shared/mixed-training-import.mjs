@@ -1,4 +1,5 @@
-import {importDate,matriculeKey} from './employee-import.mjs';
+import {importDate} from './employee-import.mjs';
+import {resolveTrainingIdentity} from './training-identity.mjs';
 import {analyzeGroupWorkbook,importTime,trainingOccurrenceKey,GROUP_SESSION_COLUMNS} from './group-training.mjs';
 
 const text=value=>String(value??'').trim();
@@ -31,16 +32,8 @@ export function analyzeMixedTrainingRows(rows,employees,courses,existingSessions
   if(Object.entries(raw).filter(([column])=>column!=='__rowNum__').every(([,value])=>!text(value)))return;
   let mapped;try{mapped=mapRow(raw);}catch(problem){error(line,problem.message);return;}
   const row=Object.fromEntries(MIXED_TRAINING_COLUMNS.map(column=>[column,text(mapped[column])]));
-  let matches=[];
-  if(row.matricule)matches=employees.filter(e=>matriculeKey(e.matricule)===matriculeKey(row.matricule));
-  else if(row.email)matches=employees.filter(e=>text(e.email).toLowerCase()===row.email.toLowerCase());
-  else if(row.nom&&row.prenom)matches=employees.filter(e=>key(e.nom)===key(row.nom)&&key(e.prenom)===key(row.prenom)&&(!row.service||key(e.service)===key(row.service)));
-  else{error(line,'Identifiez le salarié par son matricule, son email, ou son nom et son prénom.');return;}
-  if(matches.length!==1){error(line,matches.length?'Plusieurs salariés correspondent : renseignez le matricule exact.':'Salarié introuvable : importez d’abord son dossier et vérifiez le matricule (format Texte).');return;}
-  const employee=matches[0];
-  if(['nom','prenom','service'].some(column=>row[column]&&key(row[column])!==key(employee[column]))||row.email&&row.email.toLowerCase()!==text(employee.email).toLowerCase()){
-   error(line,'Les identifiants, le nom ou le service renseignés ne correspondent pas au même salarié.');return;
-  }
+  const identity=resolveTrainingIdentity(row,employees),{employee}=identity;
+  if(!employee){error(line,identity.message);return;}
   row.matricule=text(employee.matricule);
   if(!row.code_formation&&row.intitule_formation){const matches=courses.filter(c=>key(c.title)===key(row.intitule_formation));if(matches.length>1){error(line,'Plusieurs formations portent cet intitulé : renseignez le code exact.');return;}if(matches.length===1)row.code_formation=matches[0].id;}
   const course=courses.find(c=>referenceKey(c.id)===referenceKey(row.code_formation));
@@ -65,7 +58,7 @@ export function analyzeMixedTrainingRows(rows,employees,courses,existingSessions
   if(row.certificat_fichier&&participant.certificateFile&&row.certificat_fichier!==participant.certificateFile)error(line,'Plusieurs noms de certificat pour le même salarié et la même session.');
   if(row.certificat_fichier)participant.certificateFile=row.certificat_fichier;
   participant.attendance.set(occurrenceKey,presence);
-  entries.push({row:line,employeeId:employee.id,matricule:row.matricule,name:[employee.nom,employee.prenom].filter(Boolean).join(' '),ref,courseId:row.code_formation,title:row.intitule_formation,...occurrence,presence});
+  entries.push({row:line,employeeId:employee.id,matricule:row.matricule,name:[employee.nom,employee.prenom].filter(Boolean).join(' '),matchedTruncation:identity.matchedTruncation,ref,courseId:row.code_formation,title:row.intitule_formation,...occurrence,presence});
  });
  for(const group of groups.values())for(const participant of group.participants.values()){
   if(participant.attendance.size!==group.occurrences.size)error(participant.line,'Séance manquante pour '+participant.employee.matricule+' dans '+group.ref+' : ajoutez une ligne par séance ou utilisez des références distinctes.');

@@ -40,6 +40,22 @@ test('une référence multijournées conserve chaque présence individuelle par 
  const exported=sessionExportRows(doc,session.id,courses);assert.equal(exported.participants[0].heures_presentes,2);assert.equal(exported.participants[1].heures_presentes,2);
  const incomplete=analyze(rows.slice(0,-1));assert(incomplete.errors.some(e=>e.message.includes('Séance manquante')));
 });
+test('un nom tronqué exige un matricule unique et des données concordantes',()=>{
+ const doc=base();
+ Object.assign(doc.employees[0],{nom:'MARIN ALBERT',prenom:'Anne Sophie'});
+ const email=analyze([row({nom:'Marin',prenom:'Anne',email:'premier@example.test'})],doc);
+ assert.deepEqual(email.errors,[]);assert.equal(email.entries[0].name,'MARIN ALBERT Anne Sophie');
+ assert.equal(email.entries[0].matchedTruncation,true);
+ assert.deepEqual(analyze([row({nom:'Marin',prenom:'Anne Sophie',service:'Accueil'})],doc).errors,[]);
+ for(const input of [{nom:'Marin'},{nom:'Marin',service:'Accueil'},{nom:'Marin',prenom:'Anne Sophie',service:'Soins'},{nom:'Marin',prenom:'Anne',email:'deuxieme@example.test'},{nom:'Maru',email:'premier@example.test'},{nom:'ARIN',email:'premier@example.test'},{nom:'M',email:'premier@example.test'},{matricule:'',nom:'Marin',email:'premier@example.test'}]){
+  const result=analyze([row(input)],doc);
+  assert.equal(result.errors.length,1,JSON.stringify(input));assert.equal(result.entries.length,0);
+ }
+ doc.employees[1].email='premier@example.test';
+ assert.equal(analyze([row({nom:'Marin',email:'premier@example.test'})],doc).entries.length,0);
+ doc.employees[1].matricule='001';
+ assert.match(analyze([row({nom:'Marin',prenom:'Anne Sophie',service:'Accueil'})],doc).errors[0].message,/Plusieurs salariés/);
+});
 test('références automatiques stables : ordre des lignes indifférent et réimport bloqué',()=>{
  const rows=[row(),row({matricule:'002'})],first=analyze(rows),reverse=analyze([...rows].reverse());
  assert.equal(first.groups[0].ref,reverse.groups[0].ref);

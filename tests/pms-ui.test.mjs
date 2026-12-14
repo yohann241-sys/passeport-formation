@@ -69,3 +69,15 @@ test('interface multiformations : choix du format, associations visibles et abse
  assert.equal(vm.runInContext('mixedReport.participantCount',ctx),4);const html=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(html,/Vérifier les associations salarié/);assert.match(html,/PREMIER Test/);assert.match(html,/3 formation\(s\) distincte/);assert.match(html,/Enregistrer dans les passeports/);
  vm.runInContext("mixedWorkbook.Sheets.Sessions=mixedWorkbook.Sheets.Exemples;mixedWorkbook.Sheets.Participants=mixedWorkbook.Sheets.Exemples;",ctx);assert.throws(()=>vm.runInContext('groupWorkbookReport(mixedWorkbook)',ctx),/Plusieurs formats/);
 });
+test('interface import : un matricule non confirmé ouvre le relevé Analyse manuelle',async()=>{
+ const ctx=await interfaceContext();vm.runInContext(await readFile(new URL('../web/assets/xlsx.full.min.js',import.meta.url),'utf8'),ctx);
+ vm.runInContext(`authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',matricule:'001',nom:'PREMIER SECOND',prenom:'Test',service:'Accueil',skills:[]}];
+   reviewBook=XLSX.utils.book_new();XLSX.utils.book_append_sheet(reviewBook,XLSX.utils.json_to_sheet([{matricule:'001',nom:'PREMIER',code_formation:'F01'}]),'Formations');
+   reviewReport=groupWorkbookReport(reviewBook);groupImportPreview(reviewReport,reviewBook);`,ctx);
+ const html=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);
+ assert.match(html,/Télécharger l’onglet Analyse manuelle/);
+ assert.match(html,/id="group-import-confirm"[^>]+disabled/);
+ const review=vm.runInContext('groupImportReviewRows(reviewReport.errors,reviewBook)[0]',ctx);
+ assert.equal(review.ligne,2);assert.equal(review.matricule,'001');assert.equal(review.nom,'PREMIER');
+ assert.match(review.motif,/Nom tronqué non confirmé/);
+});

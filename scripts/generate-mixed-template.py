@@ -44,7 +44,8 @@ for column, values in {'M': ['Présentiel', 'Distanciel', 'Mixte'], 'N': ['Réal
 help_rows = [
     ['Principe', 'Une seule feuille Formations, une ligne par salarié et par séance. Plusieurs personnes et plusieurs formations distinctes peuvent figurer dans le même fichier.'],
     ['Exemple', 'Les exemples sont fictifs. Recopier et adapter les lignes utiles dans Formations. La feuille Exemples ne sera jamais importée automatiquement.'],
-    ['Salarié', 'Le dossier salarié doit déjà exister. Identifier par matricule, ou email unique, ou nom et prénom exacts. Pour les homonymes, renseigner le matricule.'],
+    ['Salarié', 'Identifier un dossier existant par matricule, email unique ou nom et prénom exacts. Pour les homonymes, renseigner le matricule.'],
+    ['Nom tronqué', 'Un matricule unique doit être recoupé par un email unique, ou le service et l’autre champ de nom exact. Les cas non confirmés figurent dans Analyse manuelle.'],
     ['matricule', 'Identifiant recommandé, au format Texte pour conserver les zéros initiaux. Ne pas inventer de matricule.'],
     ['nom / prenom / service', 'Facultatifs si le matricule ou l’email suffit. S’ils sont renseignés, ils doivent correspondre au même salarié. Le service peut départager des homonymes.'],
     ['email', 'Facultatif. Utilisé uniquement si aucun matricule n’est renseigné ; doit correspondre à un seul salarié.'],
