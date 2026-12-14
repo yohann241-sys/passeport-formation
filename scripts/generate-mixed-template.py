@@ -64,9 +64,9 @@ help_rows = [
     ['Informations communes', 'Pour une même référence : formation, statut, formateur, lieu, modalité, organisme, justificatif, date de demande et notes doivent être identiques. Le certificat dépend du salarié.'],
     ['date_demande', 'Facultative : date réelle de demande, au plus tard aujourd’hui. La date de saisie est conservée séparément.'],
     ['notes', 'Facultatives : remarque commune à la session.'],
-    ['Vérification', 'Dans Planning & calendrier > Importer un groupe : choisir le fichier, vérifier les associations, corriger toutes les erreurs, puis Enregistrer dans les passeports.'],
+    ['Vérification', 'Dans Planning & calendrier > Importer un groupe : choisir le fichier, vérifier les associations, puis Enregistrer dans les passeports. Les fichiers bloqués sont conservés automatiquement dans À examiner pour correction manuelle.'],
     ['Enregistrement', 'Le lot complet est enregistré directement dans la base de l’application. Une erreur empêche tout le lot. GitHub reçoit uniquement les évolutions du code.'],
-    ['Doublons', 'Un salarié répété pour la même séance, une référence déjà importée ou un conflit de planning bloque l’import. Aucun dossier existant n’est écrasé.'],
+    ['Doublons', 'Les doublons et identités ambiguës sont conservés dans À examiner. Corriger la ligne ou écarter un doublon avec un motif, puis valider le lot corrigé. Aucun dossier existant n’est écrasé.'],
     ['Limites', 'Classeur XLSX de 10 Mo maximum ; 2 000 lignes ; 200 sessions et 2 000 inscriptions par lot. Droits : administration, DCH ou Académie.'],
 ]
 help_sheet = sheet('Aide', ['Champ / sujet', 'Consigne'], help_rows)
@@ -89,3 +89,4 @@ sheet('Exemples', headers, [
 target = Path(__file__).resolve().parents[1] / 'web/documents/Modele_import_multiformations_CDL.xlsx'
 wb.save(target)
 print(target)
+

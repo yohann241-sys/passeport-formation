@@ -8,8 +8,9 @@ const referenceKey=value=>text(value).normalize('NFD').replace(/[\u0300-\u036f]/
 export const MIXED_TRAINING_COLUMNS=['matricule','nom','prenom','email','service','code_formation','intitule_formation','date_seance','heure_debut','heure_fin','formateur_organisme','lieu','modalite','statut','presence','formation_externe','organisme_externe','justificatif','certificat_fichier','reference_session','date_demande','notes'];
 const aliases={reference_session:['reference','référence de session','id session'],code_formation:['code'],intitule_formation:['formation','intitulé','titre de formation'],date_seance:['date','date formation','date de formation'],heure_debut:['début','heure de début'],heure_fin:['fin','heure de fin'],formateur_organisme:['formateur','organisme formateur','formateur / organisme'],email:['courriel','email salarié','e-mail'],prenom:['prénoms'],presence:['présence'],certificat_fichier:['nom du certificat','fichier certificat'],organisme_externe:['prestataire externe']};
 const columns=new Map(MIXED_TRAINING_COLUMNS.flatMap(column=>[column,...(aliases[column]||[])].map(alias=>[key(alias),column])));
+export const mixedImportField=header=>columns.get(key(header));
 const mapRow=row=>{
- const mapped={};for(const [column,value] of Object.entries(row)){const field=columns.get(key(column));if(!field)continue;if(Object.hasOwn(mapped,field))throw Error('Plusieurs colonnes désignent le champ '+field+' : gardez une seule colonne.');mapped[field]=value;}
+ const mapped={};for(const [column,value] of Object.entries(row)){const field=columns.get(key(column));if(!field)continue;if(Object.hasOwn(mapped,field)&&text(mapped[field])&&text(value)&&text(mapped[field])!==text(value))throw Error('Plusieurs colonnes désignent le champ '+field+' : gardez une seule valeur.');if(!Object.hasOwn(mapped,field)||text(value))mapped[field]=value;}
  return mapped;
 };
 function automaticReference(row,course){
@@ -70,3 +71,4 @@ export function analyzeMixedTrainingRows(rows,employees,courses,existingSessions
  const employeeCount=new Set(entries.map(entry=>entry.employeeId)).size,courseCount=new Set(entries.map(entry=>entry.courseId||key(entry.title))).size;
  return {...report,errors,entries,employeeCount,courseCount,lineCount:entries.length,format:'mixed'};
 }
+

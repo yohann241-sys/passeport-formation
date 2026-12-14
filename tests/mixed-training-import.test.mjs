@@ -117,3 +117,4 @@ test('API multiformations : écriture persistée, rechargement, conflit de révi
   assert.equal((await pg.query('SELECT count(*) AS count FROM walyah_passport_v3_audit')).rows[0].count,2);
  }finally{await pg.close();}
 });
+

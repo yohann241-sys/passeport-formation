@@ -1,4 +1,5 @@
 import {addGroupTrainings} from '../../shared/group-training.mjs';
+import {processImportReview,validateImportReviews} from '../../shared/import-review.mjs';
 import {validateTrainingHistory,addHistoricalTraining,changeSessionDates,stampRequestDates} from '../../shared/training-history.mjs';
 import { removeEmployeeBatch } from '../../shared/employee-delete.mjs';
 import { validatePms, pmsScore } from '../../shared/pms.mjs';
@@ -7,7 +8,7 @@ import { summarizeDocument } from '../../shared/insights.mjs';
 import { channelsFor, canReadMessage, canReadNotification } from '../../shared/channels.mjs';
 import catalogue from './catalogue.json' with { type: 'json' };
 export const official=catalogue;
-export const emptyDocument=()=>({schema:3,pmsReviews:[],messages:[],notifications:[],employees:[],records:[],sessions:[],skills:[],courses:[],settings:{organization:'Centre Diagnostic de Libreville',issuer:'Walyah Académie',signer:'',signerTitle:'Responsable de formation',city:'Libreville'},audit:[],legacyArchive:[]});
+export const emptyDocument=()=>({schema:3,importReviews:[],pmsReviews:[],messages:[],notifications:[],employees:[],records:[],sessions:[],skills:[],courses:[],settings:{organization:'Centre Diagnostic de Libreville',issuer:'Walyah Académie',signer:'',signerTitle:'Responsable de formation',city:'Libreville'},audit:[],legacyArchive:[]});
 import { isDeepStrictEqual as equal } from 'node:util';
 const lower=s=>String(s||'').trim().toLowerCase();
 const fail=(message,status=422)=>{throw Object.assign(Error(message),{status})};
@@ -19,7 +20,7 @@ export function visibleDocument(doc,actor){
  if(['admin','dch','academie'].includes(actor.role))return {...structuredClone(doc),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel};
  const employees=doc.employees.filter(e=>actor.role==='manager'?lower(e.managerEmail)===actor.email:lower(e.email)===actor.email);
  const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));
- return {...structuredClone(doc),...channel,pmsReviews:structuredClone((doc.pmsReviews||[]).filter(r=>ids.has(r.employeeId)&&(actor.role!=='collaborateur'||r.status==='Validé'))),employees:structuredClone(employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id))),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer},legacyArchive:[],audit:[]};
+ return {...structuredClone(doc),...channel,importReviews:[],pmsReviews:structuredClone((doc.pmsReviews||[]).filter(r=>ids.has(r.employeeId)&&(actor.role!=='collaborateur'||r.status==='Validé'))),employees:structuredClone(employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id))),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer},legacyArchive:[],audit:[]};
 }
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const lastDate=s=>s?.occurrences?.map(o=>o.date).sort().at(-1)||'';
@@ -52,12 +53,17 @@ export function validateDocument(doc){
  for(const e of doc.employees){const rs=doc.records.filter(r=>r.employeeId===e.id&&r.sessionId);for(let i=0;i<rs.length;i++)for(let j=i+1;j<rs.length;j++){if(rs[i].sessionId===rs[j].sessionId)fail('Deux inscriptions au même module de session.');const a=doc.sessions.find(s=>s.id===rs[i].sessionId),b=doc.sessions.find(s=>s.id===rs[j].sessionId);if(a.status==='Annulée'||b.status==='Annulée')continue;if(a.occurrences.some(o=>b.occurrences.some(z=>z.date===o.date&&z.start<o.end&&z.end>o.start)))fail('Conflit de planning pour '+e.matricule);}}
  validatePms(doc,today());
  validateTrainingHistory(doc,today());
+ validateImportReviews(doc);
  return doc;
 }
 export function diffDocuments(before,after){const ops=[];for(const collection of ['courses','skills','employees','sessions','records','messages','notifications','pmsReviews']){const bs=new Map((before[collection]||[]).map(x=>[x.id,x])),as=new Map((after[collection]||[]).map(x=>[x.id,x]));for(const id of new Set([...bs.keys(),...as.keys()]))if(!equal(bs.get(id),as.get(id)))ops.push({collection,id,before:bs.get(id)||null,after:as.get(id)||null})}if(!equal(before.settings,after.settings))ops.push({collection:'settings',before:before.settings,after:after.settings});if(!equal(before.legacyArchive,after.legacyArchive))ops.push({collection:'legacyArchive',before:before.legacyArchive,after:after.legacyArchive});return structuredClone(ops)}
 export function importGroupTrainings(current,input,actor){
  const next=structuredClone(current),result=addGroupTrainings(next,input?.groups,actor,today(),official);
  validateDocument(next);next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),actorId:actor.id,text:'Import groupé de '+result.length+' session(s), '+result.reduce((n,g)=>n+g.participants,0)+' inscription(s) · '+actor.name}].slice(-500);return next;
+}
+export function reviewTrainingImport(current,input,actor){
+ const next=structuredClone(current),batch=processImportReview(next,input,actor,today(),official);
+ validateDocument(next);next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),actorId:actor.id,text:'Examen d’import · '+batch.name+' · '+input.action+' · '+actor.name}].slice(-500);return next;
 }
 export function registerHistoricalTraining(current,input,actor){
  const next=structuredClone(current),result=addHistoricalTraining(next,input,actor,today());

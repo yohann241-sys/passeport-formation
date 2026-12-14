@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
+import {reviewTrainingImport} from '../netlify/lib/domain.mjs';
 
 // Vérification du rendu JavaScript avec un DOM minimal, sans connexion ni données réelles.
 async function interfaceContext(){
- const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){}});return nodes.get(key);};
- const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
+ const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
+ const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -69,6 +70,23 @@ test('interface multiformations : choix du format, associations visibles et abse
  assert.equal(vm.runInContext('mixedReport.participantCount',ctx),4);const html=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(html,/Vérifier les associations salarié/);assert.match(html,/PREMIER Test/);assert.match(html,/3 formation\(s\) distincte/);assert.match(html,/Enregistrer dans les passeports/);
  vm.runInContext("mixedWorkbook.Sheets.Sessions=mixedWorkbook.Sheets.Exemples;mixedWorkbook.Sheets.Participants=mixedWorkbook.Sheets.Exemples;",ctx);assert.throws(()=>vm.runInContext('groupWorkbookReport(mixedWorkbook)',ctx),/Plusieurs formats/);
 });
+test('interface examen : onglet réservé, détails échappés et lignes écartées conservées dans l’export',async()=>{
+ const ctx=await interfaceContext();vm.runInContext(await readFile(new URL('../web/assets/xlsx.full.min.js',import.meta.url),'utf8'),ctx);
+ ctx.reviewFromNode=(json,input)=>JSON.stringify(reviewTrainingImport(JSON.parse(json),input,{id:'dch',name:'DCH',role:'dch',email:'dch@example.test'}));
+ vm.runInContext(`authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Marie',matricule:'001',skills:[]}];reviewRow={matricule:'001',code_formation:'F01',date_seance:'2025-01-01',heure_debut:'08:00',heure_fin:'10:00',formateur_organisme:'Académie',lieu:'CDL',modalite:'Présentiel',statut:'Réalisée',presence:'Présent',justificatif:'Registre'};reviewSource={format:'mixed',date1904:false,tables:[{name:'Formations',rows:[{line:2,values:reviewRow,excluded:false},{line:3,values:reviewRow,excluded:false}]}]};state=JSON.parse(reviewFromNode(JSON.stringify(state),{action:'save',name:'<script>test</script>.xlsx',source:reviewSource}));`,ctx);
+ for(const role of ['manager','direction','collaborateur']){vm.runInContext(`authUser.role='${role}'`,ctx);assert(!vm.runInContext("allowedNav().some(item=>item[0]==='imports')",ctx));assert(!vm.runInContext('importReviewsView()',ctx).includes('test</script>'));}
+ vm.runInContext("authUser.role='dch';reviewId=state.importReviews[0].id",ctx);const html=vm.runInContext('importReviewsView(reviewId)',ctx);assert.match(html,/&lt;script&gt;test&lt;\/script&gt;/);assert(!html.includes('<script>test'));assert.match(html,/Doublons/);assert.match(html,/Identités/);assert.match(html,/Examiner la ligne/);
+ vm.runInContext("state=JSON.parse(reviewFromNode(JSON.stringify(state),{action:'edit',id:reviewId,sheet:'Formations',line:3,values:reviewRow,excluded:true,reason:'Doublon confirmé'}));XLSX.writeFile=(book,name)=>{exportedReview=book;};exportImportReview(reviewId);",ctx);
+ assert.equal(vm.runInContext("XLSX.utils.sheet_to_json(exportedReview.Sheets.Formations).length",ctx),1);assert.equal(vm.runInContext("XLSX.utils.sheet_to_json(exportedReview.Sheets['À examiner']).length",ctx),2);assert(vm.runInContext("XLSX.utils.sheet_to_json(exportedReview.Sheets['À examiner']).some(row=>row.ecartee==='Oui')",ctx));
+});
+test('interface examen : un fichier avec doublon est automatiquement conservé, sans créer de parcours',async()=>{
+ const ctx=await interfaceContext();vm.runInContext(await readFile(new URL('../web/assets/xlsx.full.min.js',import.meta.url),'utf8'),ctx);
+ ctx.reviewFromNode=(json,input)=>JSON.stringify(reviewTrainingImport(JSON.parse(json),input,{id:'dch',name:'DCH',role:'dch',email:'dch@example.test'}));
+ vm.runInContext(`authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Marie',matricule:'001',skills:[]}];save=async(change,description,command)=>{state=JSON.parse(reviewFromNode(JSON.stringify(state),command.importReview));return true;};queueRow={matricule:'001',code_formation:'F01',date_seance:44000,heure_debut:8/24,heure_fin:10/24,formateur_organisme:'Académie',lieu:'CDL',modalite:'Présentiel',statut:'Réalisée',presence:'Présent',justificatif:'Registre'};queueBook=XLSX.utils.book_new();XLSX.utils.book_append_sheet(queueBook,XLSX.utils.json_to_sheet([queueRow,queueRow]),'Formations');queueBytes=XLSX.write(queueBook,{type:'array',bookType:'xlsx'});groupImportForm();document.querySelector('#group-import-file').files=[{name:'Doublons.xlsx',size:queueBytes.byteLength,arrayBuffer:async()=>queueBytes}];`,ctx);
+ await vm.runInContext("document.querySelector('#group-import-form').onsubmit({preventDefault(){}})",ctx);
+ assert.equal(vm.runInContext("document.querySelector('created:div').textContent",ctx),'');assert.equal(vm.runInContext('state.importReviews.length',ctx),1);assert.equal(vm.runInContext('state.importReviews[0].source.tables[0].rows.length',ctx),2);assert.equal(vm.runInContext('state.importReviews[0].source.tables[0].rows[0].values.date_seance',ctx),44000);assert.equal(vm.runInContext('state.records.length',ctx),0);assert.match(vm.runInContext('location.hash',ctx),/^imports\//);
+});
+
 test('interface import : un matricule non confirmé ouvre le relevé Analyse manuelle',async()=>{
  const ctx=await interfaceContext();vm.runInContext(await readFile(new URL('../web/assets/xlsx.full.min.js',import.meta.url),'utf8'),ctx);
  vm.runInContext(`authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',matricule:'001',nom:'PREMIER SECOND',prenom:'Test',service:'Accueil',skills:[]}];
@@ -81,3 +99,4 @@ test('interface import : un matricule non confirmé ouvre le relevé Analyse man
  assert.equal(review.ligne,2);assert.equal(review.matricule,'001');assert.equal(review.nom,'PREMIER');
  assert.match(review.motif,/Nom tronqué non confirmé/);
 });
+

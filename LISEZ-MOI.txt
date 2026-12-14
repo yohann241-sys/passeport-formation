@@ -1,6 +1,16 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.8
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.9
 
-NOUVEAUTÉ
+NOUVEAUTÉ V4.9
+Les fichiers avec doublons ou identités ambiguës sont conservés automatiquement
+pour examen manuel dans l’onglet À examiner. Le lot reste en attente.
+Corriger l’identité ou les cellules, ou écarter un doublon confirmé avec un motif.
+Les valeurs d’origine, motifs, auteurs et dates sont conservés.
+Valider ensuite le lot corrigé, ou classer sans suite. Un dossier classé peut être rouvert.
+L’export Excel fournit les lignes de travail, la feuille À examiner et l’historique.
+Accès : DCH, Académie et administration ; aucun accès aux autres rôles.
+La file est conservée dans la base existante sans nouvelle migration SQL.
+
+IMPORT MULTIFORMATIONS
 Un fichier Excel peut contenir plusieurs salariés et plusieurs formations distinctes.
 Format simple : feuille Formations, une ligne par salarié et par séance.
 Le même salarié peut apparaître pour plusieurs formations.
@@ -20,10 +30,10 @@ MISE À JOUR
 Dépôt : https://github.com/yohann241-sys/passeport-formation — branche main.
 Conserver le projet Netlify existant, sa base et ses comptes Identity.
 Node 22 ; npm run build ; publication dist ; fonctions netlify/functions.
-Le journal et le pied de page doivent afficher V4.8.
+Le journal et le pied de page doivent afficher V4.9.
 Aucune nouvelle migration n’est nécessaire au-delà de la V4.7.
 Ne pas déposer les vrais dossiers ou certificats des salariés sur GitHub.
 
 VALIDATION
-Build et 79 tests locaux, dont sauvegarde API, rechargement des dossiers,
+Build et 90 tests locaux, dont sauvegarde API, rechargement des dossiers,
 présences distinctes et refus du lot complet en cas d’erreur.

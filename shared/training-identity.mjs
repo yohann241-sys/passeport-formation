@@ -37,3 +37,4 @@ export function resolveTrainingIdentity(row,employees){
  return corroborated?{employee,matchedTruncation:true}
   :fail('unverified','Nom tronqué non confirmé : ajoutez un email unique ou le service et l’autre champ de nom exact.');
 }
+
