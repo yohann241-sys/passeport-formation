@@ -1,6 +1,18 @@
-# Passeport de formation CDL · Walyah Académie · V4.15
+# Passeport de formation CDL · Walyah Académie · V4.16
 
 Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
+
+## Création de services et affectation groupée V4.16
+
+Depuis **Passeports salariés → Créer un service**, choisir **Créer un nouveau service**, saisir le nom puis cocher les salariés déjà enregistrés. La création du service prend effet à l’enregistrement avec au moins un salarié sélectionné. Un intitulé équivalent à un service déjà connu (casse, accents, espaces) réutilise son libellé pour éviter une variante.
+
+On peut aussi cocher les salariés directement dans la liste principale puis cliquer sur **Affecter à un service**. Le formulaire permet de choisir un service existant ou d’en créer un. La sélection de la liste principale porte sur ses résultats affichés ; elle est proposée à l’ouverture du formulaire.
+
+Dans le formulaire, rechercher par nom, matricule ou métier, filtrer par service actuel, cocher des personnes de plusieurs services et utiliser **Tout sélectionner dans les résultats**. La sélection reste conservée entre recherches et pages ; **Sélectionnés uniquement** permet de la relire en effaçant les filtres de recherche. Les résultats sont présentés par pages de 100, avec le service actuel, le métier et la photo disponible. L’interface indique le nombre total sélectionné et les personnes sélectionnées hors des résultats filtrés. Limite de 5 000 salariés par enregistrement, dans la limite de taille des requêtes de l’application.
+
+**Enregistrer le service et les affectations** remplace le champ service des salariés sélectionnés dans leurs dossiers existants. Les métiers, responsables, identifiants, formations et évaluations restent rattachés aux mêmes personnes. Une seule sauvegarde transactionnelle est effectuée ; une erreur de validation ou une révision concurrente n’enregistre pas de groupe partiel. Après succès, la liste principale se filtre sur le service de destination, également proposé dans le formulaire individuel. Fermer sans enregistrer ne crée aucun service.
+
+La DCH, l’Académie et l’administration peuvent affecter les salariés. Les managers et les comptes en consultation ne disposent pas de cette action ; le serveur contrôle les droits de chaque dossier. La sélection de la liste principale est désormais disponible à l’Académie pour les affectations, tandis que la suppression reste réservée à la DCH et à l’administration. Le journal et les versions de document existants tracent les modifications. Aucun salarié, compte de connexion ou groupe indépendant des dossiers n’est créé ; aucune migration SQL ni dépendance n’est ajoutée.
 
 ## Menus service et métier avec ajout manuel V4.15
 

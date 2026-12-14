@@ -8,7 +8,7 @@ function assignmentChoices(values){
 function employeeAssignmentForm(id){
  if(!canEditEmployeeAssignment())return toast('La modification du service et du métier est réservée à la DCH, à l’Académie et à l’administration.');
  const e=emp(id);if(!e)return toast('Salarié introuvable. Rechargez les dossiers.');
- const services=assignmentChoices(['Accueil','Admissions et facturation','Call Center','Soins','Laboratoire','Pratique médicale','Imagerie','Qualité','DCH','Walyah Académie','Administration','Opérations','Restauration','Direction générale',...state.employees.map(e=>e.service)]);
+ const services=WalyahExperience.employeeServiceChoices(state);
  const jobs=assignmentChoices(state.employees.map(e=>e.poste));
  let newJobValue='__assignment_add_job__';while(jobs.includes(newJobValue))newJobValue+='_';
  const selectedService=services.find(value=>norm(value)===norm(assignmentLabel(e.service)))||'',selectedJob=jobs.find(value=>norm(value)===norm(assignmentLabel(e.poste)))||'';

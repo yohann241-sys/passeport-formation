@@ -208,6 +208,12 @@ body{font-size:15px}a:focus-visible,button:focus-visible,input:focus-visible,sel
 .btn.danger:disabled{opacity:.45;cursor:not-allowed}
 .employee-selection-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px;margin:0 0 18px;border:1px solid #e5d5d6;border-radius:12px;background:#fff8f8}
 .employee-selection-bar small{display:block;color:#73666a;font-size:12px;margin-top:5px}
+.employee-service-roster{margin-top:12px}
+.employee-service-scroll{max-height:420px;overflow:auto}
+.employee-service-scroll thead{position:sticky;top:0;background:#fff;z-index:1}
+.employee-service-scroll .person{min-width:220px}
+.employee-service-pages{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+#employee-service-count{margin-top:14px;line-height:1.7}
 .employee-check{width:48px;text-align:center}
 .employee-check input{width:18px;height:18px;accent-color:#a3202b;cursor:pointer}
 .employee-delete-list{max-height:230px;overflow:auto;line-height:1.8;padding-left:22px}
