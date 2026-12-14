@@ -1,6 +1,19 @@
-# Passeport de formation CDL · Walyah Académie · V4.7
+# Passeport de formation CDL · Walyah Académie · V4.8
 
 Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
+
+## Import simple de plusieurs salariés et de formations distinctes
+
+La V4.8 ajoute un format **une seule feuille Formations**. Une ligne associe un salarié à une séance : un même fichier peut contenir plusieurs salariés, plusieurs formations et plusieurs dates. Un salarié n’est inscrit qu’aux formations indiquées sur ses lignes. Les données sont enregistrées directement dans la base de l’application après vérification et confirmation. GitHub contient uniquement le code et les modèles vierges.
+
+- Télécharger **Modele_import_multiformations_CDL.xlsx** depuis **Planning & calendrier → Importer un groupe**. Les feuilles Aide et Exemples expliquent le format ; les exemples fictifs ne sont pas importés automatiquement.
+- Identifier un salarié existant par matricule (recommandé, format Texte), email unique, ou nom et prénom exacts. Les homonymes et informations contradictoires bloquent l’import. Aucun salarié n’est créé ou deviné.
+- Indiquer le code de formation ou un intitulé. Un intitulé exact et unique du catalogue retrouve son code ; une formation hors catalogue est créée avec ses éléments pédagogiques à compléter.
+- Renseigner date, horaires, formateur, lieu, modalité et statut. Une formation réalisée exige une référence de justificatif. Les formations internes et externes peuvent être mélangées ; pour une formation externe, indiquer son organisme et éventuellement le nom du certificat à joindre ensuite.
+- La référence de session est facultative pour une séance unique : le regroupement est calculé depuis la formation, les horaires, le formateur et le lieu. Pour plusieurs journées, renseigner une référence commune et une ligne pour chaque salarié et chaque séance. Les présences sont conservées séparément pour chaque jour.
+- Le récapitulatif affiche les sessions, les inscriptions et les associations salarié/formation avant confirmation. Toutes les erreurs doivent être corrigées. Les doublons et conflits de planning sont refusés ; les dossiers existants sont conservés.
+- L’écriture du lot est atomique et contrôlée côté serveur. Une révision périmée ou une erreur refuse tout le lot. L’import est réservé aux rôles admin, dch et academie.
+- Limites : XLSX de 10 Mo, 2 000 lignes, 200 sessions et 2 000 inscriptions. Le format antérieur Sessions + Participants reste accepté. Si plusieurs formats sont remplis dans un classeur, le fichier est refusé pour éviter une sélection implicite.
 
 ## Import et export groupés, formations externes et certificats originaux
 
@@ -114,12 +127,12 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.7.0` et `V4.7 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.8.0` et `V4.8 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
 
-**État de préparation :** version complète V4.7, avec reprise des fonctions V4.6 et ajout des imports/exports de groupe et des certificats externes. Compilation et 67 tests réussis localement. Publication prévue dans yohann241-sys/passeport-formation, branche main, depuis la connexion autorisée du propriétaire. Le statut final de publication est indiqué dans le message de livraison ; aucun certificat réel n’a été manipulé pendant les tests.
+**État de préparation :** version complète V4.8, avec import multiformations sur une feuille et reprise des fonctions historiques, PMS, exports groupés et certificats externes. Compilation et 79 tests réussis localement. Publication prévue dans yohann241-sys/passeport-formation, branche main, depuis la connexion autorisée du propriétaire. Le statut final de publication est indiqué dans le message de livraison ; aucun certificat réel n’a été manipulé pendant les tests.
 
 ## Développement et validation
 
@@ -129,8 +142,8 @@ npm run build
 npm run check
 ```
 
-67 tests vérifient la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes, le rendu JavaScript des nouvelles vues, la suppression des dossiers associés, les droits de suppression, la conservation des sessions partagées et la restauration après suppression.
+79 tests vérifient les associations salarié/formation, les identités ambiguës, les séances multiples et présences distinctes, les références stables, les limites et doublons, l’enregistrement API persistant et le rejet atomique, la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes, le rendu JavaScript des nouvelles vues, la suppression des dossiers associés, les droits de suppression, la conservation des sessions partagées et la restauration après suppression.
 
 La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer ; les tests de rendu utilisent un DOM minimal. Ces tests ne constituent pas une validation de production.
 
-Version 4.7.0 · 14 décembre 2026.
+Version 4.8.0 · 14 décembre 2026.

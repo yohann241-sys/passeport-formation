@@ -1,30 +1,29 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.7 COMPLÈTE
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.8
 
-NOUVEAUTÉS
-Import Excel d’une formation commune à plusieurs participants.
-Export du bilan Excel et des attestations internes PDF groupées.
-Formations externes, certificats originaux individuels ou collectifs.
-Export des originaux en PDF assemblé ou ZIP.
-Modèle d’import fourni dans web/documents et téléchargeable dans l’application.
-Les formations historiques, dates ajustables, PMS et suppressions restent inclus.
-
-INSTALLATION
-Dépôt : https://github.com/yohann241-sys/passeport-formation — main.
-Remplacer les fichiers à la racine, en conservant les dossiers.
-Conserver le même projet Netlify, sa base et ses utilisateurs Identity.
-Node 22 ; npm run build ; publication dist ; fonctions netlify/functions.
-La migration additive 20261214000100_external_certificates.sql crée la table des certificats.
-Le journal doit afficher walyah-passeport-formation@4.7.0 et V4.7.
+NOUVEAUTÉ
+Un fichier Excel peut contenir plusieurs salariés et plusieurs formations distinctes.
+Format simple : feuille Formations, une ligne par salarié et par séance.
+Le même salarié peut apparaître pour plusieurs formations.
+Les formations sont enregistrées directement dans les passeports après vérification.
+Les fonctions précédentes restent disponibles : PMS, historique, dates ajustables,
+exports groupés et certificats externes.
 
 UTILISATION
-Planning & calendrier > Importer un groupe ou Export groupé.
-Dans une session : bilan Excel, attestations internes PDF, certificats originaux PDF / ZIP.
-Pour une formation externe : joindre le certificat depuis le passeport ou par groupe.
-Classeur XLSX : Sessions et Participants reliées par reference_session.
-Modèle et exemples détaillés fournis ; lire la feuille Aide.
-Certificats : PDF, PNG, JPEG ; 3 Mo maximum par fichier.
+Planning & calendrier > Importer un groupe > Télécharger le modèle Excel simple.
+Remplir Formations ; consulter Aide et Exemples. Les exemples sont fictifs.
+Vérifier les associations, corriger les erreurs puis Enregistrer dans les passeports.
+Les salariés doivent déjà exister. Le matricule au format Texte est recommandé.
+Pour une session multijournées : référence commune, une ligne par salarié et séance.
+L’ancien format Sessions + Participants reste accepté.
+
+MISE À JOUR
+Dépôt : https://github.com/yohann241-sys/passeport-formation — branche main.
+Conserver le projet Netlify existant, sa base et ses comptes Identity.
+Node 22 ; npm run build ; publication dist ; fonctions netlify/functions.
+Le journal et le pied de page doivent afficher V4.8.
+Aucune nouvelle migration n’est nécessaire au-delà de la V4.7.
+Ne pas déposer les vrais dossiers ou certificats des salariés sur GitHub.
 
 VALIDATION
-Compilation et 67 tests réussis, dont import atomique, droits de téléchargement,
-stockage privé, versions de certificats, restauration, PDF groupé et ZIP.
-La publication nécessite un compte GitHub autorisé en écriture sur le dépôt.
+Build et 79 tests locaux, dont sauvegarde API, rechargement des dossiers,
+présences distinctes et refus du lot complet en cas d’erreur.

@@ -59,3 +59,13 @@ test('interface groupe : export Excel, attestations internes et certificats orig
 test('interface import groupé : modèle Excel directement accessible et format annoncé',async()=>{
  const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();groupImportForm();",ctx);const html=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(html,/Sessions et Participants/);assert.match(html,/Télécharger le modèle Excel/);assert.match(html,/accept=".xlsx"/);
 });
+test('interface multiformations : choix du format, associations visibles et absence d’import implicite des exemples',async()=>{
+ const ctx=await interfaceContext();vm.runInContext(await readFile(new URL('../web/assets/xlsx.full.min.js',import.meta.url),'utf8'),ctx);
+ vm.runInContext("authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',matricule:'001',nom:'PREMIER',prenom:'Test',service:'Accueil',skills:[]},{id:'e2',matricule:'002',nom:'DEUXIEME',prenom:'Test',service:'Soins',skills:[]}];",ctx);
+ ctx.modelBytes=(await readFile(new URL('../web/documents/Modele_import_multiformations_CDL.xlsx',import.meta.url))).toString('base64');
+ vm.runInContext("mixedWorkbook=XLSX.read(modelBytes,{type:'base64'});",ctx);
+ assert.throws(()=>vm.runInContext('groupWorkbookReport(mixedWorkbook)',ctx),/Aucune ligne à importer/);
+ vm.runInContext("mixedWorkbook.Sheets.Formations=mixedWorkbook.Sheets.Exemples;mixedReport=groupWorkbookReport(mixedWorkbook);groupImportPreview(mixedReport);",ctx);
+ assert.equal(vm.runInContext('mixedReport.participantCount',ctx),4);const html=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(html,/Vérifier les associations salarié/);assert.match(html,/PREMIER Test/);assert.match(html,/3 formation\(s\) distincte/);assert.match(html,/Enregistrer dans les passeports/);
+ vm.runInContext("mixedWorkbook.Sheets.Sessions=mixedWorkbook.Sheets.Exemples;mixedWorkbook.Sheets.Participants=mixedWorkbook.Sheets.Exemples;",ctx);assert.throws(()=>vm.runInContext('groupWorkbookReport(mixedWorkbook)',ctx),/Plusieurs formats/);
+});

@@ -6,6 +6,7 @@ const fail=(message,status=422)=>{throw Object.assign(Error(message),{status});}
 const uid=p=>p+'_'+crypto.randomUUID();
 export const GROUP_SESSION_COLUMNS=['reference_session','code_formation','intitule_formation','date_seance','heure_debut','heure_fin','formateur_organisme','lieu','modalite','statut','formation_externe','organisme_externe','justificatif','date_demande','notes'];
 export const GROUP_PARTICIPANT_COLUMNS=['reference_session','matricule','presence','certificat_fichier'];
+export const trainingOccurrenceKey=o=>o.date+'T'+o.start+'-'+o.end;
 export function importTime(v){
  if(typeof v==='number'){if(v<0||v>=1)return '';const minutes=Math.round(v*1440);return minutes<1440?String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'):'';}
  const m=/^(\d{1,2})[:h](\d{2})(?::00)?$/.exec(clean(v));return m&&Number(m[1])<24&&Number(m[2])<60?m[1].padStart(2,'0')+':'+m[2]:'';
@@ -72,18 +73,24 @@ export function addGroupTrainings(doc,groups,actor,today,official=[]){
   if(!Array.isArray(input.participants)||!input.participants.length||new Set(input.participants.map(p=>p?.employeeId)).size!==input.participants.length)fail('Participants absents ou répétés.');
   for(const p of input.participants){if(!doc.employees.some(e=>e.id===p?.employeeId)||!['Présent','Absent','Excusé','À renseigner'].includes(p.presence))fail('Participant ou présence invalide.');textField(p.certificateFile??'','nom du certificat');if(input.status!=='Réalisée'&&p.presence!=='À renseigner')fail('Présence confirmée sur une session non réalisée.');}
   if(!Array.isArray(input.occurrences)||!input.occurrences.length||input.occurrences.length>100||input.occurrences.some(o=>!o||!validTrainingDate(o.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(o.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(o.end)||o.end<=o.start))fail('Séances importées invalides.');
+  const occurrenceKeys=new Set(input.occurrences.map(trainingOccurrenceKey));
+  for(const p of input.participants)if(p.attendanceByOccurrence!==undefined){
+   const attendance=p.attendanceByOccurrence;
+   if(!attendance||typeof attendance!=='object'||Array.isArray(attendance)||Object.keys(attendance).length!==occurrenceKeys.size||Object.entries(attendance).some(([key,value])=>!occurrenceKeys.has(key)||!['Présent','Absent','Excusé','À renseigner'].includes(value)))fail('Présences par séance incomplètes ou invalides.');
+   if(input.status!=='Réalisée'&&Object.values(attendance).some(value=>value!=='À renseigner'))fail('Présence confirmée sur une session non réalisée.');
+  }
   for(let i=0;i<input.occurrences.length;i++)for(let j=i+1;j<input.occurrences.length;j++){const a=input.occurrences[i],b=input.occurrences[j];if(a.date===b.date&&a.start<b.end&&a.end>b.start)fail('Deux séances importées se chevauchent.');}
   if(input.courseId&&![...official,...doc.courses].some(c=>c.id===input.courseId))fail('Code de formation introuvable.');
-  let sessionId,courseId=input.courseId;
+  let sessionId,courseId=input.courseId||doc.courses.find(c=>norm(c.title)===norm(input.title)&&(c.group==='Historique'||c.source==='Import groupé'))?.id||'';
   if(input.status==='Réalisée'){
-   const result=addHistoricalTraining(doc,{...input,employeeIds:input.participants.map(p=>p.employeeId),attendanceConfirmed:false},actor,today);sessionId=result.sessionId;courseId=result.courseId;
+   const result=addHistoricalTraining(doc,{...input,courseId,employeeIds:input.participants.map(p=>p.employeeId),attendanceConfirmed:false},actor,today);sessionId=result.sessionId;courseId=result.courseId;
   }else{
    if(!courseId){const title=textField(input.title,'intitulé de formation',true,300),existing=doc.courses.find(c=>norm(c.title)===norm(title)&&c.source==='Import groupé');courseId=existing?.id||uid('IMP');if(!existing)doc.courses.push({id:courseId,title,group:'Formation importée',audience:'Salariés inscrits à la session.',objective:'Objectif à compléter avec le responsable de formation.',practice:'Pratique à compléter.',kpi:'Indicateur à définir.',j0:'Évaluation à définir.',terrain:'Observation terrain à définir.',hours:null,priority:'À arbitrer',source:'Import groupé',proposed:true});}
    sessionId=uid('session');doc.sessions.push({id:sessionId,courseId,trainer:input.trainer,location:input.location,mode:input.mode,status:input.status,coordinator:actor.name,notes:input.notes||'',occurrences:input.occurrences.map(o=>({...o,id:uid('occ')}))});
    for(const p of input.participants){let r=doc.records.find(r=>r.employeeId===p.employeeId&&r.courseId===courseId&&!r.sessionId&&!Object.keys(r.evaluations||{}).length&&r.decision!=='Refusée'&&r.origin!=='historical');if(!r){r={id:uid('rec'),employeeId:p.employeeId,courseId,createdDate:input.requestDate||today,registeredAt:new Date().toISOString(),proposer:actor.name,proposerRole:actor.role==='dch'?'DCH':actor.role==='academie'?'Académie':'Administration',reason:input.notes||'Inscription par import groupé.',priority:'À arbitrer',targetDate:'',skillLabel:'',evaluations:{},evaluationHistory:[],requestDateCorrections:[]};doc.records.push(r);}Object.assign(r,{sessionId,decision:'Validée',validatedBy:actor.name,validatedDate:today,attendance:{}});}
   }
   const s=doc.sessions.find(s=>s.id===sessionId);Object.assign(s,{importRef:ref,externalTraining:input.externalTraining,provider:input.externalTraining?input.provider.trim():''});
-  for(const r of doc.records.filter(r=>r.sessionId===sessionId)){const p=input.participants.find(p=>p.employeeId===r.employeeId);r.attendance=Object.fromEntries(s.occurrences.map(o=>[o.id,p.presence]));if(p.certificateFile)r.certificateFileHint=p.certificateFile;}
+  for(const r of doc.records.filter(r=>r.sessionId===sessionId)){const p=input.participants.find(p=>p.employeeId===r.employeeId);r.attendance=Object.fromEntries(s.occurrences.map(o=>[o.id,p.attendanceByOccurrence?.[trainingOccurrenceKey(o)]??p.presence]));if(p.certificateFile)r.certificateFileHint=p.certificateFile;}
   results.push({ref,sessionId,courseId,participants:input.participants.length});
  }
  return results;
