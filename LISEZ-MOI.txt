@@ -1,6 +1,13 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.12
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.13
 
-NOUVEAUTÉ V4.12 — GRILLES INDIVIDUELLES
+NOUVEAUTÉ V4.13 — SERVICE ET MÉTIER
+Passeports salariés > Service et métier, ou même bouton dans le dossier individuel.
+Modifier les deux champs puis enregistrer. Les valeurs existantes sont proposées ;
+un nouveau service ou métier peut être saisi. Le bilan d’entrée n’est pas demandé.
+Accès DCH, Académie et administration. Les parcours du salarié restent rattachés
+au même dossier. Aucun nouveau salarié n’est créé.
+
+GRILLES V4.12 — GRILLES INDIVIDUELLES
 Bilan d’entrée et évaluations avant / après formation : menus de niveaux, trames
 modifiables, prérequis, aptitudes, critères personnalisés, observations et actions.
 QCM avec libellés et points par question, tests pratiques, situations réelles et exercices.
