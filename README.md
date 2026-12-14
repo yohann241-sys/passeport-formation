@@ -1,10 +1,10 @@
-# Passeport de formation CDL · Walyah Académie · V4.13
+# Passeport de formation CDL · Walyah Académie · V4.14
 
 Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
 
-## Modification rapide du service et du métier V4.13
+## Modification du service et du métier par menus V4.14
 
-Dans **Passeports salariés**, le bouton **Service et métier** de la ligne ouvre un formulaire court pour modifier ces deux informations après création du salarié. Le même bouton est présent en tête du passeport individuel. Des suggestions reprennent les services et métiers existants ; une nouvelle valeur peut être saisie. **Modifier le dossier** ouvre toujours le formulaire complet.
+Dans **Passeports salariés**, le bouton **Service et métier** de la ligne ouvre un formulaire court pour modifier ces deux informations après création du salarié. Le même bouton est présent en tête du passeport individuel. Deux menus déroulants obligatoires reprennent les services de référence et les intitulés déjà enregistrés. Les métiers proviennent des dossiers existants. Chaque liste regroupe les variantes de casse, d’accents et d’espacement ; les autres libellés restent distincts. Le service et le métier actuels sont présélectionnés, y compris lorsqu’ils utilisent une variante. Ce formulaire impose un choix dans les listes ; il ne propose plus de saisie libre. Aucun dossier n’est renommé en masse. **Modifier le dossier** ouvre toujours le formulaire complet.
 
 L’enregistrement modifie uniquement les champs `service` et `poste` du salarié existant, sans exiger de compléter le bilan d’entrée ou les autres champs administratifs. L’identifiant, les formations, évaluations, photos et bilans sont conservés. Après succès, l’application ouvre le passeport du salarié et utilise les nouvelles valeurs dans ses vues, filtres et exports. Une erreur laisse le formulaire disponible pour correction. La DCH, l’Académie et l’administration conservent leurs droits de modification ; les autres comptes consultent les informations de leur périmètre. Le contrôle serveur existant, la révision partagée et le journal s’appliquent. Aucune migration SQL n’est nécessaire.
 
