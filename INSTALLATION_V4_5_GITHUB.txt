@@ -1,0 +1,66 @@
+PASSEPORT CDL — V4.5 — PMS ET SUPPRESSION DES EMPLOYÉS
+14 décembre 2026
+
+Mise à jour cumulative pour un projet Passeport CDL V4.3 ou V4.4 existant.
+Elle inclut le PMS et la suppression individuelle ou par sélection d’employés.
+
+ENVOI DANS GITHUB
+1. Décompresser cette archive.
+2. Ouvrir le dépôt existant Formation-cdl sur la branche main.
+3. Téléverser tout le contenu extrait à la racine du dépôt, en conservant les dossiers.
+   Remplacer les fichiers existants par les versions de cette archive.
+   Conserver tous les autres fichiers déjà présents dans le dépôt.
+4. Valider le commit : PMS et suppression individuelle ou par sélection des employés.
+5. Si Netlify est relié au dépôt, suivre le nouveau déploiement dans Deploys.
+
+Les dossiers web, shared, src, netlify, scripts et tests doivent rester des dossiers.
+Téléverser les fichiers extraits, pas seulement ce ZIP.
+Cette archive de mise à jour ne contient pas les ressources inchangées du projet.
+
+NETLIFY
+Conserver le site passeportcdl.netlify.app, sa base et son Identity.
+Node 22 / npm run build / publication dist / fonctions netlify/functions.
+Le build recrée dist automatiquement.
+Vérifier walyah-passeport-formation@4.5.0 et V4.5 dans le journal.
+
+UTILISER LA SUPPRESSION
+Accès : administrateur et DCH.
+- Un employé : bouton Supprimer sur sa ligne ou Supprimer l’employé dans sa fiche.
+- Plusieurs employés : cocher les lignes puis Supprimer la sélection.
+- Un service complet : filtrer le service, Tout sélectionner, Supprimer la sélection.
+- Tous les employés : retirer les filtres, Tout sélectionner, Supprimer la sélection.
+La fenêtre de confirmation affiche les employés et les nombres de dossiers associés.
+Les parcours de formation, présences, évaluations, attestations, bilans PMS,
+archives et notifications de dossier associés sont retirés.
+Les sessions partagées, le catalogue, les messages et les autres employés sont conservés.
+La sélection est supprimée en une seule transaction, avec contrôle des conflits.
+Le rôle et le calcul des dossiers associés sont vérifiés côté serveur.
+
+VÉRIFICATIONS
+Compilation réussie et 41 tests réussis, dont suppression par sélection,
+contrôles de droits, préservation des autres dossiers, conflits et restauration.
+Le rendu est testé par code avec un DOM minimal ; validation visuelle sur le site à faire.
+Cette version n’a pas été publiée par l’assistant. Aucun dossier réel n’a été effacé.
+
+FICHIERS À AJOUTER OU REMPLACER
+- LISEZ-MOI.txt
+- README.md
+- netlify/functions/passport.mjs
+- netlify/lib/domain.mjs
+- package-lock.json
+- package.json
+- scripts/build.mjs
+- shared/employee-delete.mjs
+- shared/insights.mjs
+- shared/pms.mjs
+- src/experience.js
+- tests/build.test.mjs
+- tests/employee-delete.test.mjs
+- tests/pms-ui.test.mjs
+- tests/pms.test.mjs
+- web/app.js
+- web/employee-delete.js
+- web/index.html
+- web/pms.js
+- web/ux.css
+- web/ux.js

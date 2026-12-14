@@ -1,7 +1,10 @@
-PASSEPORT DE FORMATION CDL — WALYAH ACADÉMIE — V4.4
+PASSEPORT DE FORMATION CDL — WALYAH ACADÉMIE — V4.5
 14 décembre 2026
 
-Ajout : PMS · Pilotage de la performance.
+Ajouts : PMS · Pilotage de la performance et suppression d’employés.
+La DCH et l’administrateur peuvent supprimer un salarié ou une sélection
+avec leurs dossiers de formation et leurs bilans PMS.
+Pour supprimer un service : filtrer le service, tout sélectionner, supprimer.
 Objectifs et indicateurs par collaborateur, actions de progrès, lien formation,
 soumission manager, validation DCH, synthèse direction et exports Excel.
 
@@ -11,7 +14,7 @@ INSTALLATION
    Ne pas envoyer seulement le ZIP. Ne pas créer une autre base Netlify.
 3. Conserver le site passeportcdl.netlify.app, son Identity et sa base.
 4. Node 22 / npm run build / publication dist / fonctions netlify/functions.
-5. Vérifier l'apparition de V4.4 dans le journal de build et de PMS dans l'accueil.
+5. Vérifier l'apparition de V4.5 dans le journal de build et de PMS dans l'accueil.
 
 Le build remet systématiquement le mode serveur de production.
 L'accès PMS et les données sont contrôlés côté serveur.

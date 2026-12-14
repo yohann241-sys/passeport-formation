@@ -9,7 +9,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){}});return nodes.get(key);};
  const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -27,4 +27,11 @@ test('interface PMS : rendu principal et raccourci depuis le passeport',async()=
  assert.match(vm.runInContext("document.querySelector('#main').innerHTML",ctx),/Pilotage de la performance/);
  assert.match(vm.runInContext("employeeView('e1')",ctx),/#pms\/employee:e1/);
  vm.runInContext("authUser.role='academie'",ctx);assert(!vm.runInContext("employeeView('e1')",ctx).includes('#pms/employee:'));
+});
+
+test('interface suppression : boutons réservés à la DCH et à l’admin, sélection limitée aux résultats filtrés',async()=>{
+ const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Un',matricule:'001',skills:[],service:'Accueil'},{id:'e2',nom:'TEST',prenom:'Deux',matricule:'002',skills:[],service:'Soins'}];",ctx);
+ const list=vm.runInContext('employeesView()',ctx);assert.match(list,/Supprimer la sélection/);assert.match(list,/data-employee-select="e1"/);assert.match(vm.runInContext("employeeView('e1')",ctx),/Supprimer l’employé/);
+ vm.runInContext("selectedEmployeeIds=new Set(['e1','e2']);filters.service='Accueil';employeesView();",ctx);assert.equal(vm.runInContext('selectedEmployeeIds.size',ctx),1);assert(vm.runInContext("selectedEmployeeIds.has('e1')",ctx));
+ for(const role of ['manager','academie','collaborateur']){vm.runInContext(`authUser.role='${role}'`,ctx);assert(!vm.runInContext('employeesView()',ctx).includes('employee-delete-selected'));assert(!vm.runInContext("employeeView('e1')",ctx).includes('Supprimer l’employé'));}
 });

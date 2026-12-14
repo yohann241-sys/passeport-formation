@@ -1,6 +1,20 @@
-# Passeport de formation CDL · Walyah Académie · V4.4
+# Passeport de formation CDL · Walyah Académie · V4.5
 
-Mise à jour du 14 décembre 2026 : ajout de **PMS · Pilotage de la performance** à la version V4.3 existante. Le site cible est https://passeportcdl.netlify.app/.
+Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette mise à jour cumulative s’applique au projet V4.3 ou V4.4 existant. Le site cible est https://passeportcdl.netlify.app/.
+
+## Supprimer des employés et leurs dossiers
+
+La DCH et l’administrateur peuvent supprimer un salarié depuis sa ligne dans la liste ou depuis son passeport individuel. Ils peuvent également cocher plusieurs salariés puis choisir **Supprimer la sélection**.
+
+Le bouton **Tout sélectionner** coche uniquement les résultats du filtre et de la recherche actifs. Pour supprimer un service complet : filtrer ce service, tout sélectionner, puis supprimer la sélection. Changer de filtre retire de la sélection les salariés qui ne sont plus affichés.
+
+Une seule fenêtre de confirmation récapitule le nombre de salariés, de parcours de formation, de bilans PMS et d’archives concernés. La suppression retire ces dossiers et les notifications qui pointent vers eux. Les sessions partagées, le catalogue, les messages et les dossiers des autres salariés sont conservés.
+
+Les contrôles de rôle et le calcul des dossiers associés sont effectués côté serveur. La suppression d’une sélection est atomique : tous les dossiers sélectionnés sont retirés dans la même transaction, ou aucune suppression n’est appliquée. Une révision périmée ou un identifiant absent provoque un refus sans suppression partielle.
+
+Le journal conserve l’auteur et les identifiants supprimés. Comme pour les autres écritures, la version précédente du document est conservée dans l’historique de base. Il n’y a pas de corbeille individuelle dans l’interface. Les sauvegardes et l’opération de restauration complète administrateur restent disponibles.
+
+Les comptes managers, Académie, direction et collaborateurs ne peuvent pas supprimer les employés. La suppression directe d’un bilan PMS isolé reste bloquée ; ses données sont retirées lorsque son salarié est supprimé.
 
 ## Rubrique PMS
 
@@ -12,7 +26,7 @@ Accès depuis l’accueil, la navigation secondaire et chaque passeport individu
 - Les cibles et les poids sont définis pour chaque bilan. Aucun seuil de classement des salariés n’est imposé.
 - Création et modification du brouillon par le manager de l’équipe, la DCH ou l’administration. Une mesure renseignée exige une source. Les périodes futures permettent de préparer les objectifs, sans résultat mesuré.
 - Soumission à la DCH après fin de période, mesures complètes et appréciation du manager. Le manager ne peut plus retoucher un bilan soumis.
-- Validation DCH avec une appréciation distincte. Les scores sont figés lors de la validation. La DCH peut rouvrir un brouillon ; les versions précédentes sont conservées. Pas de suppression d’un bilan PMS par les opérations courantes.
+- Validation DCH avec une appréciation distincte. Les scores sont figés lors de la validation. La DCH peut rouvrir un brouillon ; les versions précédentes sont conservées. Un bilan PMS isolé ne peut pas être supprimé ; il est retiré avec le dossier de son salarié lors d’une suppression d’employé.
 - Notifications internes lors de la soumission et de la validation.
 - Filtres par service, statut et bornes de période. Export Excel des bilans et indicateurs du périmètre sélectionné.
 - Synthèses direction par service et période, portant sur les bilans validés. Les moyennes globales portent sur toutes les périodes et peuvent compter plusieurs bilans pour une même personne.
@@ -56,12 +70,12 @@ Dépôt connu : https://github.com/yohann241-sys/Formation-cdl · branche `main`
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.4.0` et `V4.4 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.5.0` et `V4.5 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
 
-**État de livraison :** version préparée et testée localement. Aucune publication de V4.4 n’a été réalisée : le dépôt renvoie 404 avec la connexion GitHub disponible. Le site en ligne a été observé en V4.3 ; ses dossiers n’ont pas été modifiés.
+**État de livraison :** version préparée et testée localement. Aucune publication de V4.5 n’a été réalisée : le dépôt renvoie 404 avec la connexion GitHub disponible. Le site en ligne a été observé en V4.3 ; ses dossiers n’ont pas été modifiés.
 
 ## Développement et validation
 
@@ -71,8 +85,8 @@ npm run build
 npm run check
 ```
 
-36 tests vérifient la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes et le rendu JavaScript des nouvelles vues.
+41 tests vérifient la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes, le rendu JavaScript des nouvelles vues, la suppression des dossiers associés, les droits de suppression, la conservation des sessions partagées et la restauration après suppression.
 
-La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer : l’aperçu local n’était pas accessible depuis le navigateur distant. Ces tests ne constituent pas une validation de production.
+La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer ; les tests de rendu utilisent un DOM minimal. Ces tests ne constituent pas une validation de production.
 
-Version 4.4.0 · 14 décembre 2026.
+Version 4.5.0 · 14 décembre 2026.

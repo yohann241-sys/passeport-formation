@@ -19,7 +19,7 @@ test('un build depuis les seules sources recrée tout dist et remplace les sorti
     const cwd = join(temp, 'other'); await mkdir(cwd);
     const script = join(temp, 'scripts/build.mjs');
     const first = await exec(process.execPath, [script], { cwd });
-    assert.match(first.stdout, /V4.4 : dist reconstruit/);
+    assert.match(first.stdout, /V4.5 : dist reconstruit/);
     const files = ['index.html','app.js','data.js','style.css','assets/logo-walyah.png','assets/mark.svg','assets/xlsx.full.min.js','documents/catalogue-walyah-v2.1.pdf','documents/referentiel-evaluation-v2.1.pdf'];
     for (const file of files) assert.deepEqual(await readFile(join(temp,'dist',file)), await readFile(join(temp,'web',file)), file);
     assert.match(await readFile(join(temp,'dist/config.js'),'utf8'), /mode: "server"/);

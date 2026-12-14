@@ -1,3 +1,4 @@
+import { removeEmployeeBatch } from '../../shared/employee-delete.mjs';
 import { validatePms, pmsScore } from '../../shared/pms.mjs';
 import { randomUUID } from 'node:crypto';
 import { summarizeDocument } from '../../shared/insights.mjs';
@@ -51,6 +52,15 @@ export function validateDocument(doc){
  return doc;
 }
 export function diffDocuments(before,after){const ops=[];for(const collection of ['courses','skills','employees','sessions','records','messages','notifications','pmsReviews']){const bs=new Map((before[collection]||[]).map(x=>[x.id,x])),as=new Map((after[collection]||[]).map(x=>[x.id,x]));for(const id of new Set([...bs.keys(),...as.keys()]))if(!equal(bs.get(id),as.get(id)))ops.push({collection,id,before:bs.get(id)||null,after:as.get(id)||null})}if(!equal(before.settings,after.settings))ops.push({collection:'settings',before:before.settings,after:after.settings});if(!equal(before.legacyArchive,after.legacyArchive))ops.push({collection:'legacyArchive',before:before.legacyArchive,after:after.legacyArchive});return structuredClone(ops)}
+export function deleteEmployeeBatch(current,ids,actor){
+ if(!['admin','dch'].includes(actor.role))fail('La suppression des employés est réservée à l’administration et à la DCH.',403);
+ if(!Array.isArray(ids)||!ids.length||ids.length>15000||ids.some(id=>typeof id!=='string'||!id||id.length>150)||new Set(ids).size!==ids.length)fail('Sélection d’employés invalide.');
+ const known=new Set(current.employees.map(e=>e.id));if(ids.some(id=>!known.has(id)))fail('La sélection contient un employé absent. Rechargez les dossiers.',409);
+ const next=structuredClone(current),summary=removeEmployeeBatch(next,ids);
+ validateDocument(next);
+ next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),text:'Suppression de '+summary.employees.length+' employé(s), '+summary.records.length+' parcours et '+summary.pms.length+' bilans PMS · '+actor.name+' ('+actor.role+')',actorId:actor.id}].slice(-500);
+ return next;
+}
 function authorize(op,current,next,actor){const {collection,before:b,after:a}=op,privileged=['admin','dch','academie'].includes(actor.role);
  if(['messages','notifications'].includes(collection)){
   if(!a)fail('La suppression du canal interne est interdite.',403);
@@ -113,6 +123,7 @@ function authorize(op,current,next,actor){const {collection,before:b,after:a}=op
  if(b.sessionId&&Object.keys(b.evaluations).length&&a.sessionId!==b.sessionId)fail('La session est verrouillée dès la première mesure.');
  if(b.evaluations.j0&&(!equal(b.attendance,a.attendance)||a.sessionId!==b.sessionId))fail('La présence et la session sont verrouillées après J0.');return;
  }
+ if(collection==='employees'&&!a)fail('Utilisez la suppression groupée des dossiers employés.',403);
  if(!privileged)fail('Cette opération nécessite un rôle DCH ou Académie.',403);
  if(collection==='legacyArchive'&&actor.role!=='admin'&&actor.role!=='dch')fail('La reprise d’archives est réservée à la DCH.',403);
  if(collection==='sessions'&&b){const locked=current.records.some(r=>r.sessionId===b.id&&Object.keys(r.evaluations).length);if(locked&&(!a||!equal(a.occurrences,b.occurrences)||a.courseId!==b.courseId))fail('La session est verrouillée par des évaluations existantes.');if(b.status==='Réalisée'&&current.records.some(r=>r.sessionId===b.id&&r.evaluations.j0)&&a?.status!=='Réalisée')fail('La réalisation est verrouillée après J0.');}
