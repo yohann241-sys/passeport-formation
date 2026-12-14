@@ -1,6 +1,16 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.11
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.12
 
-NOUVEAUTÉ V4.11
+NOUVEAUTÉ V4.12 — GRILLES INDIVIDUELLES
+Bilan d’entrée et évaluations avant / après formation : menus de niveaux, trames
+modifiables, prérequis, aptitudes, critères personnalisés, observations et actions.
+QCM avec libellés et points par question, tests pratiques, situations réelles et exercices.
+Notes pondérées séparées sur 20 pour les compétences et les épreuves.
+N/O et QCM incomplets exclus de la note ; un zéro obtenu reste pris en compte.
+Préremplissage des champs vides, conclusion choisie par l’évaluateur.
+Détails dans le passeport imprimé et la feuille Excel Grilles individuelles.
+Stockage partagé, contrôle des droits et historique ; aucune migration supplémentaire.
+
+ACCÈS DIRECT V4.11
 Bilan d’entrée à compléter est cliquable dans la liste des salariés.
 Le clic ouvre le formulaire du bon salarié et le positionne sur les champs du bilan.
 Après enregistrement, retour à Compétences & bilan d’entrée.

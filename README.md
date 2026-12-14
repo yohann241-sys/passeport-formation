@@ -1,6 +1,21 @@
-# Passeport de formation CDL · Walyah Académie · V4.11
+# Passeport de formation CDL · Walyah Académie · V4.12
 
 Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
+
+## Grilles d’évaluation individuelle V4.12
+
+Dans **Passeports salariés → Bilan d’entrée à compléter**, ou **Compétences & bilan d’entrée → Modifier le bilan d’entrée**, la grille permet de positionner les prérequis, compétences et aptitudes au poste. Dans **Évaluations & impact → Ouvrir**, la même saisie est disponible à l’état initial, à J0 et pour l’observation manager. Le bilan DCH restitue les grilles des étapes précédentes en consultation.
+
+- Choisir une trame (socle du poste, aptitudes professionnelles, accueil / parcours patient, activité pratique), puis adapter ses libellés. Ajouter une trame conserve les lignes déjà saisies et ignore les libellés identiques. On peut aussi ajouter un critère personnalisé.
+- Chaque critère a une famille, un niveau attendu de 1 à 4, un niveau observé de 0 à 4 ou N/O, un coefficient de 0,1 à 10, une observation / preuve et une action de progrès.
+- Les épreuves peuvent être un QCM, un test de connaissances, un test pratique, une mise en situation réelle, un exercice ou un entretien structuré. Saisir intitulé / consigne, note, barème, coefficient et conditions / référence du justificatif.
+- Un QCM peut être saisi en note globale ou détaillé par question : libellé, points obtenus, points possibles et réponse / correction. Avec des questions, sa note et son barème sont calculés depuis celles-ci. Si une question reste sans note, l’épreuve entière reste incomplète et est exclue de la moyenne.
+- La note de compétences sur 20 est la moyenne pondérée des niveaux observés divisés par 4, multipliée par 20. Les écarts au niveau attendu sont comptés séparément. La note des épreuves sur 20 est la moyenne pondérée des ratios note / barème. Les deux notes restent séparées ; N/O est exclu, un vrai zéro est conservé. Une grille vide ne produit aucune note. Aucun seuil ne conclut automatiquement à une aptitude professionnelle.
+- **Préremplir les champs vides avec la grille** reporte les faits, scores, acquis au niveau attendu et actions dans les champs libres correspondants. Les textes déjà saisis sont conservés. L’évaluateur complète son appréciation et choisit la conclusion pédagogique.
+- Enregistrer le formulaire conserve la grille dans la base partagée. Les droits de chaque intervenant, les étapes verrouillées et les contrôles de révision restent appliqués. Le serveur vérifie les notes et recalcule les totaux. Le bilan d’entrée conserve ses 100 versions de grille précédentes, visibles dans son onglet ; les avis de formation utilisent l’historique existant.
+- **Évaluations & impact → Exporter le suivi** ajoute la feuille **Grilles individuelles** : critères, niveaux, notes, barèmes, observations, actions et questions des QCM. L’impression du passeport inclut ces détails. Les informations individuelles restent dans la base et les exports autorisés ; aucun dossier réel n’est envoyé dans GitHub.
+
+Limites : 100 critères, 30 épreuves par grille et 100 questions par QCM ; 4 000 caractères par champ texte. Les anciennes données sans grille restent compatibles. Aucune migration SQL ni nouvelle dépendance n’est nécessaire.
 
 ## Accès direct au bilan d’entrée
 

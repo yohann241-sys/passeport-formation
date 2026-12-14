@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -111,3 +111,22 @@ test('interface photos : aperçu et gestion réservés aux rôles de gestion des
  for(const role of ['manager','direction','collaborateur']){vm.runInContext(`authUser.role='${role}';document.querySelector('#modal-body').innerHTML='non ouvert';employeePhotoForm('e1');`,ctx);assert.equal(vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx),'non ouvert');assert.equal(vm.runInContext('employeePhotoActions(state.employees[0])',ctx),'');}
 });
 
+
+test('interface grille : bilan et évaluation affichent les menus, le détail QCM et les synthèses échappées',async()=>{
+ const ctx=await interfaceContext();
+ vm.runInContext(`authUser={id:'dch',name:'DCH',role:'dch'};state=blankState();
+   testGrid={version:1,criteria:[{id:'c',category:'Prérequis du poste',label:'<script>Critère</script>',expected:3,level:2,weight:1,comment:'Observation',action:'Tutorat'}],tests:[{id:'t',type:'QCM',label:'Connaissances',score:0,max:1,weight:1,comment:'Version A',questions:[{id:'q',label:'Que faut-il vérifier ?',score:0,max:1,answer:'Réponse donnée'}]}]};
+   state.employees=[{id:'e',nom:'TEST',prenom:'Exemple',matricule:'001',service:'Accueil',skills:[],baselineGrid:testGrid}];
+   state.records=[{id:'r',employeeId:'e',courseId:'F01',decision:'Proposée',evaluations:{},attendance:{}}];employeeForm('e',true);`,ctx);
+ const form=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);
+ assert.match(form,/Ajouter une trame de critères/);assert.match(form,/Niveau attendu au poste/);assert.match(form,/Niveau observé/);assert.match(form,/Mise en situation réelle/);assert.match(form,/Que faut-il vérifier/);assert.match(form,/Points obtenus/);assert.match(form,/N\/O · Non évalué/);assert(!form.includes('<script>Critère</script>'));
+ const report=vm.runInContext("assessmentReportHTML(testGrid)",ctx);assert.match(report,/10 \/ 20/);assert.match(report,/0 \/ 20/);assert.match(report,/À développer/);assert.match(report,/Réponse donnée/);assert(!report.includes('<script>Critère</script>'));
+ vm.runInContext("openEvaluation('r','initial')",ctx);assert.match(vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx),/Grille d’évaluation individuelle/);
+ vm.runInContext("authUser.role='collaborateur';openEvaluation('r','initial')",ctx);assert.match(vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx),/<fieldset disabled/);
+});
+test('interface export : les grilles du bilan et des formations figurent dans une feuille Excel dédiée',async()=>{
+ const ctx=await interfaceContext();vm.runInContext(await readFile(new URL('../web/assets/xlsx.full.min.js',import.meta.url),'utf8'),ctx);
+ vm.runInContext(`state=blankState();state.employees=[{id:'e',matricule:'001',nom:'TEST',prenom:'Exemple',service:'Accueil',skills:[],baselineGrid:{version:1,criteria:[{id:'c',category:'Prérequis du poste',label:'Critère initial',expected:3,level:null,weight:1,comment:'Pas encore observé',action:''}],tests:[]}}];XLSX.writeFile=(book,name)=>{exportedAssessment=book;};evaluationExport();`,ctx);
+ assert.equal(vm.runInContext("XLSX.utils.sheet_to_json(exportedAssessment.Sheets['Grilles individuelles'])[0].libelle",ctx),'Critère initial');
+ assert.equal(vm.runInContext("XLSX.utils.sheet_to_json(exportedAssessment.Sheets['Grilles individuelles'])[0].niveau",ctx),'N/O');
+});

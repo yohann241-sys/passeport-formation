@@ -1,3 +1,4 @@
+import {ASSESSMENT_CATEGORIES,ASSESSMENT_LEVELS,ASSESSMENT_TEST_TYPES,ASSESSMENT_TEMPLATES,assessmentScore,assessmentTestResult,validateAssessmentGrid,validateAssessmentGrids,assessmentExportRows} from '../shared/assessment-grid.mjs';
 import {GROUP_SESSION_COLUMNS,GROUP_PARTICIPANT_COLUMNS,analyzeGroupWorkbook,addGroupTrainings,sessionExportRows} from '../shared/group-training.mjs';
 import {MIXED_TRAINING_COLUMNS,analyzeMixedTrainingRows,mixedImportField} from '../shared/mixed-training-import.mjs';
 import {validateEmployeePhotos} from '../shared/employee-photo.mjs';
@@ -7,4 +8,4 @@ import {removeEmployeeBatch,employeeDeletionSummary} from '../shared/employee-de
 import {PMS_CATEGORIES,pmsScore,validatePms,summarizePms} from '../shared/pms.mjs';
 import {employeeFields,suggestMapping,analyzeEmployees} from '../shared/employee-import.mjs';
 import {summarizeDocument} from '../shared/insights.mjs';
-window.WalyahExperience={validateEmployeePhotos,mixedImportField,analyzeImportSource,validateImportReviews,MIXED_TRAINING_COLUMNS,analyzeMixedTrainingRows,GROUP_SESSION_COLUMNS,GROUP_PARTICIPANT_COLUMNS,analyzeGroupWorkbook,addGroupTrainings,sessionExportRows,addHistoricalTraining,changeSessionDates,validateTrainingHistory,removeEmployeeBatch,employeeDeletionSummary,PMS_CATEGORIES,pmsScore,validatePms,summarizePms,employeeFields,suggestMapping,analyzeEmployees,summarizeDocument};
+window.WalyahExperience={ASSESSMENT_CATEGORIES,ASSESSMENT_LEVELS,ASSESSMENT_TEST_TYPES,ASSESSMENT_TEMPLATES,assessmentScore,assessmentTestResult,validateAssessmentGrid,validateAssessmentGrids,assessmentExportRows,validateEmployeePhotos,mixedImportField,analyzeImportSource,validateImportReviews,MIXED_TRAINING_COLUMNS,analyzeMixedTrainingRows,GROUP_SESSION_COLUMNS,GROUP_PARTICIPANT_COLUMNS,analyzeGroupWorkbook,addGroupTrainings,sessionExportRows,addHistoricalTraining,changeSessionDates,validateTrainingHistory,removeEmployeeBatch,employeeDeletionSummary,PMS_CATEGORIES,pmsScore,validatePms,summarizePms,employeeFields,suggestMapping,analyzeEmployees,summarizeDocument};
