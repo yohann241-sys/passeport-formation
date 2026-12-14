@@ -1,13 +1,21 @@
-PASSEPORT DE FORMATION WALYAH ACADEMIE CDL — VERSION 3
+PASSEPORT DE FORMATION CDL — WALYAH ACADÉMIE — V4.4
+14 décembre 2026
 
-Cette archive est un projet complet GitHub/Netlify avec base partagée,
-connexion, fonctions serveur et migrations SQL. Ce n’est plus un simple
-fichier HTML à déposer seul sur Netlify.
+Ajout : PMS · Pilotage de la performance.
+Objectifs et indicateurs par collaborateur, actions de progrès, lien formation,
+soumission manager, validation DCH, synthèse direction et exports Excel.
 
-Placer l’ensemble du contenu à la racine du dépôt GitHub relié au site
-Netlify du passeport. Le fichier netlify.toml définit le build et la publication.
-Lire README.md pour le raccordement, les rôles et la reprise des anciens dossiers.
+INSTALLATION
+1. Sauvegarder les données depuis l'application actuelle avec un compte admin.
+2. Extraire ce ZIP puis remplacer les sources à la racine du dépôt GitHub existant.
+   Ne pas envoyer seulement le ZIP. Ne pas créer une autre base Netlify.
+3. Conserver le site passeportcdl.netlify.app, son Identity et sa base.
+4. Node 22 / npm run build / publication dist / fonctions netlify/functions.
+5. Vérifier l'apparition de V4.4 dans le journal de build et de PMS dans l'accueil.
 
-La connexion et la base en production doivent être activées sur le site Netlify.
-Aucun compte ou mot de passe de démonstration n’est fourni.
-Le déploiement distant reste à vérifier après le push sur le bon dépôt.
+Le build remet systématiquement le mode serveur de production.
+L'accès PMS et les données sont contrôlés côté serveur.
+Les cibles et le poids formation sont définis dans chaque bilan.
+
+Lire README.md pour les calculs, les rôles et les vérifications après publication.
+Version préparée et testée ; pas encore publiée (accès GitHub indisponible).

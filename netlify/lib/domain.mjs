@@ -1,13 +1,23 @@
+import { validatePms, pmsScore } from '../../shared/pms.mjs';
 import { randomUUID } from 'node:crypto';
+import { summarizeDocument } from '../../shared/insights.mjs';
+import { channelsFor, canReadMessage, canReadNotification } from '../../shared/channels.mjs';
 import catalogue from './catalogue.json' with { type: 'json' };
 export const official=catalogue;
-export const emptyDocument=()=>({schema:3,employees:[],records:[],sessions:[],skills:[],courses:[],settings:{organization:'Centre Diagnostic de Libreville',issuer:'Walyah Académie',signer:'',signerTitle:'Responsable de formation',city:'Libreville'},audit:[],legacyArchive:[]});
+export const emptyDocument=()=>({schema:3,pmsReviews:[],messages:[],notifications:[],employees:[],records:[],sessions:[],skills:[],courses:[],settings:{organization:'Centre Diagnostic de Libreville',issuer:'Walyah Académie',signer:'',signerTitle:'Responsable de formation',city:'Libreville'},audit:[],legacyArchive:[]});
 import { isDeepStrictEqual as equal } from 'node:util';
 const lower=s=>String(s||'').trim().toLowerCase();
 const fail=(message,status=422)=>{throw Object.assign(Error(message),{status})};
-export function roleFor(user){const roles=(user?.roles||user?.app_metadata?.roles||user?.appMetadata?.roles||[]).map(lower);for(const [role,aliases] of Object.entries({admin:['admin','administrateur'],dch:['dch','drh','rh'],academie:['academie','académie','academy','formateur'],manager:['manager','chef_service','chef de service'],collaborateur:['collaborateur','employee','salarie']}))if(roles.some(r=>aliases.includes(r)))return role;return null}
+export function roleFor(user){const roles=(user?.roles||user?.app_metadata?.roles||user?.appMetadata?.roles||[]).map(lower);for(const [role,aliases] of Object.entries({admin:['admin','administrateur'],dch:['dch','drh','rh'],academie:['academie','académie','academy','formateur'],direction:['direction','directeur','direction_generale','dg'],manager:['manager','chef_service','chef de service'],collaborateur:['collaborateur','employee','salarie']}))if(roles.some(r=>aliases.includes(r)))return role;return null}
 export function actorFor(user){const role=roleFor(user);if(!user||!role)fail('Ce compte ne possède pas de rôle autorisé pour le passeport.',403);return {id:user.id,email:lower(user.email),name:user.name||user.user_metadata?.full_name||user.userMetadata?.full_name||user.email,role}}
-export function visibleDocument(doc,actor){if(['admin','dch','academie'].includes(actor.role))return structuredClone(doc);const employees=doc.employees.filter(e=>actor.role==='manager'?lower(e.managerEmail)===actor.email:lower(e.email)===actor.email);const ids=new Set(employees.map(e=>e.id));const records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));return {...structuredClone(doc),employees:structuredClone(employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id))),legacyArchive:[],audit:[]}}
+export function visibleDocument(doc,actor){
+ const channel=channelsFor(doc,actor);
+ if(actor.role==='direction')return {...emptyDocument(),...channel,analytics:summarizeDocument(doc,today())};
+ if(['admin','dch','academie'].includes(actor.role))return {...structuredClone(doc),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel};
+ const employees=doc.employees.filter(e=>actor.role==='manager'?lower(e.managerEmail)===actor.email:lower(e.email)===actor.email);
+ const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));
+ return {...structuredClone(doc),...channel,pmsReviews:structuredClone((doc.pmsReviews||[]).filter(r=>ids.has(r.employeeId)&&(actor.role!=='collaborateur'||r.status==='Validé'))),employees:structuredClone(employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id))),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer},legacyArchive:[],audit:[]};
+}
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const lastDate=s=>s?.occurrences?.map(o=>o.date).sort().at(-1)||'';
 const isDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s+'T12:00:00Z'))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s;
@@ -17,7 +27,11 @@ const timeHours=o=>{const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3));retu
 export const hasFullAttendance=(r,doc)=>{const s=doc.sessions.find(s=>s.id===r.sessionId);return s?.status==='Réalisée'&&s.occurrences.every(o=>r.attendance[o.id]==='Présent')};
 export function validateDocument(doc){
  if(doc?.schema!==3)fail('Format de document incompatible.');
- for(const key of ['employees','records','sessions','courses','skills','audit','legacyArchive']){if(!Array.isArray(doc[key])||doc[key].length>15000)fail('Collection invalide : '+key);if(!['audit','legacyArchive'].includes(key)){const ids=doc[key].map(x=>x.id);if(ids.some(x=>typeof x!=='string'||!x||x.length>150)||new Set(ids).size!==ids.length)fail('Identifiants invalides : '+key)}}
+ doc.messages??=[];doc.notifications??=[];doc.pmsReviews??=[];
+ for(const key of ['employees','records','sessions','courses','skills','pmsReviews','audit','legacyArchive']){if(!Array.isArray(doc[key])||doc[key].length>15000)fail('Collection invalide : '+key);if(!['audit','legacyArchive'].includes(key)){const ids=doc[key].map(x=>x.id);if(ids.some(x=>typeof x!=='string'||!x||x.length>150)||new Set(ids).size!==ids.length)fail('Identifiants invalides : '+key)}}
+ for(const key of ['messages','notifications'])if(!Array.isArray(doc[key])||doc[key].length>15000||new Set(doc[key].map(x=>x.id)).size!==doc[key].length)fail('Canal interne invalide.');
+ for(const m of doc.messages){for(const key of ['id','subject','body','senderId','senderName','senderEmail','senderRole','createdAt'])nonempty(m[key],key);if(m.subject.length>160||m.body.length>4000||!Array.isArray(m.readBy)||!m.audience||!Array.isArray(m.audience.roles)||!Array.isArray(m.audience.emails))fail('Message interne invalide.');}
+ for(const n of doc.notifications)if(!n.id||!n.audience||!Array.isArray(n.readBy))fail('Notification invalide.');
  for(const [k,v] of Object.entries(doc.settings||{}))if(typeof v!=='string'||v.length>1000)fail('Paramètres invalides.');for(const k of ['organization','issuer','city','signerTitle'])nonempty(doc.settings?.[k],k);
  const cs=new Set([...official,...doc.courses].map(c=>c.id)),es=new Set(doc.employees.map(e=>e.id)),ss=new Set(doc.sessions.map(s=>s.id)),matricules=new Set();
  if(cs.size!==official.length+doc.courses.length)fail('Un module utilise un code officiel déjà existant.');
@@ -33,10 +47,59 @@ export function validateDocument(doc){
   }
  }
  for(const e of doc.employees){const rs=doc.records.filter(r=>r.employeeId===e.id&&r.sessionId);for(let i=0;i<rs.length;i++)for(let j=i+1;j<rs.length;j++){if(rs[i].sessionId===rs[j].sessionId)fail('Deux inscriptions au même module de session.');const a=doc.sessions.find(s=>s.id===rs[i].sessionId),b=doc.sessions.find(s=>s.id===rs[j].sessionId);if(a.status==='Annulée'||b.status==='Annulée')continue;if(a.occurrences.some(o=>b.occurrences.some(z=>z.date===o.date&&z.start<o.end&&z.end>o.start)))fail('Conflit de planning pour '+e.matricule);}}
+ validatePms(doc,today());
  return doc;
 }
-export function diffDocuments(before,after){const ops=[];for(const collection of ['courses','skills','employees','sessions','records']){const bs=new Map(before[collection].map(x=>[x.id,x])),as=new Map(after[collection].map(x=>[x.id,x]));for(const id of new Set([...bs.keys(),...as.keys()]))if(!equal(bs.get(id),as.get(id)))ops.push({collection,id,before:bs.get(id)||null,after:as.get(id)||null})}if(!equal(before.settings,after.settings))ops.push({collection:'settings',before:before.settings,after:after.settings});if(!equal(before.legacyArchive,after.legacyArchive))ops.push({collection:'legacyArchive',before:before.legacyArchive,after:after.legacyArchive});return structuredClone(ops)}
-function authorize(op,current,next,actor){const {collection,before:b,after:a}=op,privileged=['admin','dch','academie'].includes(actor.role);if(actor.role==='collaborateur')fail('Ce compte possède un accès en consultation uniquement.',403);if(collection==='records'){
+export function diffDocuments(before,after){const ops=[];for(const collection of ['courses','skills','employees','sessions','records','messages','notifications','pmsReviews']){const bs=new Map((before[collection]||[]).map(x=>[x.id,x])),as=new Map((after[collection]||[]).map(x=>[x.id,x]));for(const id of new Set([...bs.keys(),...as.keys()]))if(!equal(bs.get(id),as.get(id)))ops.push({collection,id,before:bs.get(id)||null,after:as.get(id)||null})}if(!equal(before.settings,after.settings))ops.push({collection:'settings',before:before.settings,after:after.settings});if(!equal(before.legacyArchive,after.legacyArchive))ops.push({collection:'legacyArchive',before:before.legacyArchive,after:after.legacyArchive});return structuredClone(ops)}
+function authorize(op,current,next,actor){const {collection,before:b,after:a}=op,privileged=['admin','dch','academie'].includes(actor.role);
+ if(['messages','notifications'].includes(collection)){
+  if(!a)fail('La suppression du canal interne est interdite.',403);
+  if(b){
+   const allowed=collection==='messages'?canReadMessage(b,actor):canReadNotification(b,actor);
+   if(!allowed)fail('Ce message ne vous est pas destiné.',403);
+   const expected={...b,readBy:[...new Set([...(b.readBy||[]),actor.id])]};
+   if(!equal(a,expected))fail('Vous pouvez uniquement marquer votre lecture.',403);
+   return;
+  }
+  if(collection==='notifications')fail('Les notifications sont créées automatiquement.',403);
+  if(!a.audience||a.audience.roles?.length+a.audience.emails?.length!==1)fail('Choisissez un destinataire.');
+  if(a.audience.roles.length&&!['dch','academie','direction'].includes(a.audience.roles[0]))fail('Destinataire non autorisé.',403);
+  if(a.audience.emails.length){
+   const email=lower(a.audience.emails[0]);
+   const scope=visibleDocument(current,actor).employees;
+   if(!scope.some(e=>lower(e.email)===email||lower(e.managerEmail)===email)&&!(current.messages||[]).some(m=>lower(m.senderEmail)===email&&canReadMessage(m,actor)))fail('Ce destinataire ne fait pas partie de votre périmètre.',403);
+   a.audience.emails=[email];
+  }
+  const clean={id:op.id,subject:String(a.subject||'').trim(),body:String(a.body||'').trim(),audience:structuredClone(a.audience),senderId:actor.id,senderEmail:actor.email,senderName:actor.name,senderRole:actor.role,createdAt:new Date().toISOString(),readBy:[actor.id]};
+  Object.keys(a).forEach(k=>delete a[k]);Object.assign(a,clean);return;
+ }
+ if(collection==='pmsReviews'){
+  const forbidden=message=>fail(message,403);
+  if(!['admin','dch','manager'].includes(actor.role))forbidden('La saisie PMS est réservée au manager et à la DCH.');
+  const employee=current.employees.find(e=>e.id===(a||b)?.employeeId);
+  if(!employee||actor.role==='manager'&&!owns(actor,employee))forbidden('Ce salarié ne relève pas de votre périmètre PMS.');
+  if(!a)forbidden('Un bilan PMS ne peut pas être supprimé.');
+  if(actor.role==='manager'&&(a.reviewNote||'')!==(b?.reviewNote||''))forbidden('L’appréciation DCH est réservée à la DCH.');
+  if(b&&a.employeeId!==b.employeeId)forbidden('Le salarié du bilan PMS est immuable.');
+  if(!b&&a.status!=='Brouillon')forbidden('Créez d’abord un brouillon PMS.');
+  if(b?.status==='Validé'){
+   if(!['admin','dch'].includes(actor.role)||a.status!=='Brouillon')forbidden('Le bilan PMS validé est verrouillé. La DCH peut le rouvrir.');
+   const clean={...b,status:'Brouillon'};for(const k of ['validatedBy','validatedAt','snapshot'])delete clean[k];
+   Object.keys(a).forEach(k=>delete a[k]);Object.assign(a,clean);
+  }else if(b?.status==='À valider'&&actor.role==='manager')forbidden('Le bilan PMS soumis est en attente de la DCH.');
+  if(a.status==='Validé'){
+   if(!['admin','dch'].includes(actor.role)||b?.status!=='À valider')forbidden('La validation PMS est réservée à la DCH après soumission.');
+   const expected={...b,status:'Validé',reviewNote:a.reviewNote};
+   if(!equal(a,expected))forbidden('Validez le bilan soumis sans modifier ses mesures. Rouvrez-le pour les corriger.');
+   a.validatedBy=actor.name;a.validatedAt=new Date().toISOString();a.snapshot=pmsScore(a,current,true);
+  }else{delete a.validatedBy;delete a.validatedAt;delete a.snapshot;}
+  a.history=structuredClone(b?.history||[]);
+  if(b){const previous=structuredClone(b);delete previous.history;a.history.push(previous);a.history=a.history.slice(-100);}
+  a.updatedBy=actor.name;a.updatedAt=new Date().toISOString();a.actorId=actor.id;
+  return;
+ }
+ if(['collaborateur','direction'].includes(actor.role))fail('Ce compte possède un accès en consultation uniquement.',403);
+ if(collection==='records'){
  const employee=next.employees.find(e=>e.id===(a||b)?.employeeId)||current.employees.find(e=>e.id===(a||b)?.employeeId);
  if(!privileged&&!owns(actor,employee))fail('Ce salarié ne relève pas de votre périmètre.',403);
  if(!a){if(actor.role!=='admin')fail('La suppression d’un parcours est réservée à l’administrateur.',403);return}
@@ -55,10 +118,31 @@ function authorize(op,current,next,actor){const {collection,before:b,after:a}=op
  if(collection==='sessions'&&b){const locked=current.records.some(r=>r.sessionId===b.id&&Object.keys(r.evaluations).length);if(locked&&(!a||!equal(a.occurrences,b.occurrences)||a.courseId!==b.courseId))fail('La session est verrouillée par des évaluations existantes.');if(b.status==='Réalisée'&&current.records.some(r=>r.sessionId===b.id&&r.evaluations.j0)&&a?.status!=='Réalisée')fail('La réalisation est verrouillée après J0.');}
  if(!a&&collection!=='settings'&&collection!=='legacyArchive'&&actor.role!=='admin')fail('Suppression réservée à l’administrateur.',403);
 }
-export function applyOperations(current,operations,actor,description){if(!Array.isArray(operations)||!operations.length||operations.length>5000)fail('Liste de modifications invalide.');const next=structuredClone(current),keys=new Set();
- for(const raw of operations){const op=structuredClone(raw);if(!['courses','skills','employees','sessions','records','settings','legacyArchive'].includes(op.collection))fail('Collection non autorisée.');const key=op.collection+':'+(op.id||'');if(keys.has(key))fail('Modification en double.');keys.add(key);if(['settings','legacyArchive'].includes(op.collection)){if(!equal(current[op.collection],op.before))fail('Les données ont changé. Rechargez avant de réessayer.',409);next[op.collection]=op.after}else{const i=next[op.collection].findIndex(x=>x.id===op.id),actual=i>=0?next[op.collection][i]:null;if(!equal(actual,op.before))fail('Le dossier a été modifié entre-temps.',409);if(op.after&&op.after.id!==op.id)fail('Identifiant incohérent.');if(op.after){if(i>=0)next[op.collection][i]=op.after;else next[op.collection].push(op.after)}else if(i>=0)next[op.collection].splice(i,1)}}
+export function applyOperations(current,operations,actor,description){if(!Array.isArray(operations)||!operations.length||operations.length>5000)fail('Liste de modifications invalide.');const next=structuredClone(current),keys=new Set();next.messages??=[];next.notifications??=[];next.pmsReviews??=[];
+ for(const raw of operations){const op=structuredClone(raw);if(!['courses','skills','employees','sessions','records','settings','legacyArchive','messages','notifications','pmsReviews'].includes(op.collection))fail('Collection non autorisée.');const key=op.collection+':'+(op.id||'');if(keys.has(key))fail('Modification en double.');keys.add(key);if(['settings','legacyArchive'].includes(op.collection)){if(!equal(current[op.collection],op.before))fail('Les données ont changé. Rechargez avant de réessayer.',409);next[op.collection]=op.after}else{const i=next[op.collection].findIndex(x=>x.id===op.id),actual=i>=0?next[op.collection][i]:null;if(!equal(actual,op.before))fail('Le dossier a été modifié entre-temps.',409);if(op.after&&op.after.id!==op.id)fail('Identifiant incohérent.');if(op.after){if(i>=0)next[op.collection][i]=op.after;else next[op.collection].push(op.after)}else if(i>=0)next[op.collection].splice(i,1)}}
  for(const op of operations){const actual={...op,after:['settings','legacyArchive'].includes(op.collection)?next[op.collection]:next[op.collection].find(x=>x.id===op.id)||null};authorize(actual,current,next,actor)}
  // Les dossiers d’autres équipes ne peuvent pas être détournés par un changement d’affectation.
  if(actor.role==='manager')for(const op of operations)if(op.collection==='employees'||op.collection==='sessions')fail('Affectation de salarié réservée à la DCH.',403);
+ createNotifications(current,next,operations,actor);
  validateDocument(next);next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),text:description+' · '+actor.name+' ('+actor.role+')',actorId:actor.id}].slice(-500);return next;
+}
+
+function createNotifications(current,next,operations,actor){
+ const push=(title,text,audience,view,id)=>{if(!audience.roles.length&&!audience.emails.length)return;next.notifications.push({id:randomUUID(),title,text,audience,view,targetId:id,createdAt:new Date().toISOString(),actorId:actor.id,readBy:[]});};
+ for(const op of operations){
+  const a=op.after,b=op.before;if(!a)continue;
+  if(op.collection==='messages'&&!b){const m=next.messages.find(m=>m.id===a.id);push('Nouveau message',m.subject,m.audience,'messages',m.id);}
+  if(op.collection==='pmsReviews'&&a.status!==b?.status&&a.status!=='Brouillon'){
+   const r=next.pmsReviews.find(r=>r.id===a.id),e=next.employees.find(e=>e.id===r.employeeId);
+   push(r.status==='Validé'?'Bilan PMS validé':'Bilan PMS à valider',r.periodStart+' → '+r.periodEnd,{roles:['dch','admin'],emails:[e?.managerEmail,...(r.status==='Validé'?[e?.email]:[])].filter(Boolean).map(lower)},'pms',r.id);
+  }
+  if(op.collection==='records'){
+   const r=next.records.find(r=>r.id===a.id),e=next.employees.find(e=>e.id===r.employeeId);
+   const audience={roles:['dch','academie','admin'],emails:[e?.managerEmail,e?.email].filter(Boolean).map(lower)};
+   if(!b)push(r.decision==='Proposée'?'Nouvelle demande de formation':'Formation ajoutée au plan',r.courseId+' · '+(e?.prenom||'')+' '+(e?.nom||''),audience,'employees',r.employeeId);
+   else if(a.decision!==b.decision)push('Décision sur une formation',r.courseId+' · '+a.decision,audience,'employees',r.employeeId);
+   else if(a.sessionId!==b.sessionId)push('Planning de formation actualisé',r.courseId+' · Consultez les dates dans le passeport.',audience,'employees',r.employeeId);
+   else if(!equal(a.evaluations,b.evaluations))push('Évaluation mise à jour',r.courseId+' · Une appréciation vient d’être enregistrée.',audience,'employees',r.employeeId);
+  }
+ }
 }

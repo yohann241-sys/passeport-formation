@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
+
+// Vérification du rendu JavaScript avec un DOM minimal, sans connexion ni données réelles.
+async function interfaceContext(){
+ const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){}});return nodes.get(key);};
+ const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
+ context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/app.js']){
+  let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
+ }
+ return context;
+}
+test('interface PMS : navigation, rendu des bilans, échappement et périmètres de rôles',async()=>{
+ const ctx=await interfaceContext();vm.runInContext(`state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',service:'Accueil',skills:[]}];authUser={id:'m',role:'manager'};state.pmsReviews=[{id:'p1',employeeId:'e1',periodStart:'2026-01-01',periodEnd:'2026-01-31',status:'Brouillon',trainingWeight:0,comments:'<script>test</script>',reviewNote:'',metrics:[{id:'m1',category:'Qualité',label:'Conformité',baseline:60,target:80,actual:60,weight:1,evidence:'Contrôle',action:'',dueDate:'',recordId:''}]}];`,ctx);
+ assert(vm.runInContext('allowedNav().some(n=>n[0]===\'pms\')',ctx));
+ const list=vm.runInContext('pmsView()',ctx);assert.match(list,/Nouveau bilan PMS/);assert.match(list,/75 %/);
+ const detail=vm.runInContext('pmsView(\'p1\')',ctx);assert.match(detail,/Soumettre à la DCH/);assert.match(detail,/&lt;script&gt;test&lt;\/script&gt;/);assert(!detail.includes('<script>test'));
+ vm.runInContext("authUser.role='academie'",ctx);assert(!vm.runInContext('allowedNav().some(n=>n[0]===\'pms\')',ctx));
+ vm.runInContext("authUser.role='direction'",ctx);const summary=vm.runInContext('pmsView()',ctx);assert.match(summary,/Performance par service/);assert(!summary.includes('Exemple TEST'));assert(!summary.includes('Nouveau bilan'));
+});
+test('interface PMS : rendu principal et raccourci depuis le passeport',async()=>{
+ const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',matricule:'001',skills:[],service:'Accueil'}];render();",ctx);
+ assert.match(vm.runInContext("document.querySelector('#main').innerHTML",ctx),/Pilotage de la performance/);
+ assert.match(vm.runInContext("employeeView('e1')",ctx),/#pms\/employee:e1/);
+ vm.runInContext("authUser.role='academie'",ctx);assert(!vm.runInContext("employeeView('e1')",ctx).includes('#pms/employee:'));
+});

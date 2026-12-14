@@ -1,0 +1,55 @@
+MISE À JOUR PMS — PASSEPORT CDL — V4.3 VERS V4.4
+
+Cette archive contient uniquement les fichiers modifiés et les nouveaux fichiers.
+Elle s’applique au projet Passeport de formation CDL V4.3 existant.
+Les fichiers déjà présents qui ne sont pas dans cette archive doivent rester dans le dépôt.
+
+INSTALLATION DANS GITHUB
+1. Décompresser cette archive sur votre ordinateur.
+2. Ouvrir le dépôt existant Formation-cdl sur la branche main.
+3. Choisir l’ajout / téléversement de fichiers.
+4. Glisser TOUT le contenu du dossier décompressé dans la page d’envoi :
+   les dossiers web, shared, src, netlify, scripts et tests,
+   ainsi que les fichiers présents à leur côté.
+   Conserver les dossiers et leurs sous-dossiers.
+   Les fichiers doivent arriver à la racine du dépôt existant, pas dans un dossier supplémentaire.
+5. Valider le commit avec le message : Ajout PMS - pilotage de la performance.
+6. Si le dépôt est déjà relié au site Netlify, le commit sur main déclenche le build.
+
+Ne pas téléverser seulement le ZIP : GitHub doit recevoir les fichiers extraits.
+Ne pas déposer les fichiers de chaque sous-dossier directement à la racine.
+Ne pas supprimer les autres fichiers du projet.
+
+NETLIFY
+Conserver le site passeportcdl.netlify.app, son Identity et sa base existante.
+Node : 22
+Build : npm run build
+Publication : dist
+Fonctions : netlify/functions
+Le dossier dist est recréé par le build : il n’est pas inclus dans cette mise à jour.
+
+VÉRIFICATION APRÈS PUBLICATION
+Le journal affiche walyah-passeport-formation@4.4.0 et V4.4 : dist reconstruit.
+La rubrique PMS apparaît dans l’accueil et le menu.
+Créer un bilan, définir ses indicateurs, puis tester la soumission manager et la validation DCH.
+Les 36 tests et la compilation ont réussi avant livraison.
+La publication de cette version reste à effectuer.
+
+FICHIERS À AJOUTER OU REMPLACER
+- LISEZ-MOI.txt
+- README.md
+- netlify/lib/domain.mjs
+- package-lock.json
+- package.json
+- scripts/build.mjs
+- shared/insights.mjs
+- shared/pms.mjs
+- src/experience.js
+- tests/build.test.mjs
+- tests/pms-ui.test.mjs
+- tests/pms.test.mjs
+- web/app.js
+- web/index.html
+- web/pms.js
+- web/ux.css
+- web/ux.js

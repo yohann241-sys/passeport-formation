@@ -1,106 +1,78 @@
-# Passeport de formation — Walyah Académie CDL · V3
+# Passeport de formation CDL · Walyah Académie · V4.4
 
-Application de gestion des compétences à l’embauche, des plans individuels, du calendrier de formation et de l’évaluation des acquis et de l’impact.
+Mise à jour du 14 décembre 2026 : ajout de **PMS · Pilotage de la performance** à la version V4.3 existante. Le site cible est https://passeportcdl.netlify.app/.
 
-## Ce qui est intégré
+## Rubrique PMS
 
-- Catalogue V2.1 fourni : 27 modules F01–F27, 7 parcours, publics, objectifs, pratiques, durées et priorités publiées. Les durées F24–F27 et les priorités non renseignées dans le catalogue restent à définir.
-- Positionnement d’embauche : compétences déjà présentes à cocher, preuve et auteur du bilan ; possibilité d’ajouter une compétence et de proposer des modules au salarié.
-- Propositions DCH, Académie ou manager ; validation et plan individuel ; ajout de formations complémentaires avec leur propre référentiel.
-- Calendrier mensuel et liste, séances sur plusieurs dates, participants reliés aux passeports, contrôle des conflits, export calendrier ICS au fuseau de Libreville.
-- Présence par séance et par salarié ; attestations préremplies avec le logo Walyah fourni, le code et le titre, la durée effective, les dates, le formateur et les signatures à apposer. Impression ou enregistrement en PDF depuis le navigateur.
-- État initial du KPI puis trois appréciations distinctes : Académie/J0, manager/J+30–J+45, DCH/bilan. Auteur, date, rôle, preuves, échantillon, cible, appréciations et actions restent séparés.
-- N/O exclu du transfert observé ; échelle 1–4 ; aucune assimilation de la seule présence à une compétence maîtrisée. Évolution avant/après affichée avec échantillons et facteurs extérieurs.
-- Exports JSON et Excel ; import Excel/CSV des salariés ; reprise explicite des salariés et historiques de l’ancienne application, sans anciens comptes ni mots de passe.
-- Les écrans PMS et les anciens comptes de démonstration sont retirés du parcours actif. Les archives PMS éventuellement importées restent uniquement consultables.
+Accès depuis l’accueil, la navigation secondaire et chaque passeport individuel. Un bilan correspond à un collaborateur et une période. Une même combinaison salarié / début / fin ne peut être créée deux fois.
 
-Les deux PDF sources se trouvent dans `dist/documents/`. Le logo original est dans `dist/assets/logo-walyah.png`.
+- Indicateurs personnalisés regroupés en assiduité, qualité, productivité, parcours patient, conformité et objectifs.
+- Pour chaque indicateur : taux initial facultatif, cible, taux mesuré, poids, source de la mesure, action de progrès, échéance et formation du passeport liée à l’action.
+- Les valeurs sont des **taux de réussite ou de conformité**, entre 0 et 100. Une valeur plus élevée traduit un meilleur résultat. Exemple : taux de dossiers conformes, taux de présences, taux de prises en charge dans le délai attendu. Transformer un délai brut ou un nombre d’incidents en taux de respect de l’objectif avant saisie.
+- Les cibles et les poids sont définis pour chaque bilan. Aucun seuil de classement des salariés n’est imposé.
+- Création et modification du brouillon par le manager de l’équipe, la DCH ou l’administration. Une mesure renseignée exige une source. Les périodes futures permettent de préparer les objectifs, sans résultat mesuré.
+- Soumission à la DCH après fin de période, mesures complètes et appréciation du manager. Le manager ne peut plus retoucher un bilan soumis.
+- Validation DCH avec une appréciation distincte. Les scores sont figés lors de la validation. La DCH peut rouvrir un brouillon ; les versions précédentes sont conservées. Pas de suppression d’un bilan PMS par les opérations courantes.
+- Notifications internes lors de la soumission et de la validation.
+- Filtres par service, statut et bornes de période. Export Excel des bilans et indicateurs du périmètre sélectionné.
+- Synthèses direction par service et période, portant sur les bilans validés. Les moyennes globales portent sur toutes les périodes et peuvent compter plusieurs bilans pour une même personne.
 
-## Architecture GitHub → Netlify → base partagée
+Les anciennes archives PMS importées sont conservées. Elles ne sont pas converties automatiquement en nouveaux bilans, leurs mesures et échelles pouvant être différentes.
 
-Le projet est conçu pour le site Netlify existant. Il n’a pas été publié ni raccordé à un dépôt distant tant que le dépôt du passeport n’a pas été identifié.
+## Calculs
 
-- Interface : HTML, CSS et JavaScript dans `dist/`.
-- Connexion : Netlify Identity avec `@netlify/identity`, sans comptes de test en production.
-- API : `netlify/functions/passport.mjs`, accessible via `/api/passport`.
-- Base : Netlify Database/Postgres via `@netlify/database`.
-- Migration additive : `netlify/database/migrations/20261028000100_passport_v3.sql`. Elle ajoute les tables V3 sans modifier les tables préexistantes.
-- Le document partagé est conservé en JSONB avec un numéro de révision. Chaque écriture utilise une transaction et un verrou de ligne ; une révision périmée est refusée avec HTTP 409.
-- Les versions précédentes et le journal serveur sont conservés dans des tables distinctes. Les écritures et leurs auteurs sont contrôlés côté serveur.
-- L’interface de production ne remplace jamais un échec de la base par une sauvegarde locale silencieuse. Une indisponibilité ou un refus d’accès est visible.
+**Atteinte d’un indicateur** = minimum de 100 et (taux mesuré / cible × 100). La cible est strictement positive.
 
-Les données précédemment enregistrées uniquement dans le navigateur ne sont pas déjà dans la nouvelle base. Elles se reprennent via Paramètres → Importer l’ancienne application, sur l’appareil où elles sont présentes ou depuis leur export JSON.
+**Score PMS** = moyenne des atteintes des indicateurs mesurés, pondérée par les poids saisis. Une valeur absente est exclue du calcul ; zéro est une mesure réelle. La couverture (indicateurs mesurés / total) reste affichée. Un brouillon incomplet présente un résultat provisoire.
 
-## Raccordement au dépôt existant
+**Indice formation** = nombre de formations avec transfert observé de niveau 3 ou 4 et présence complète à une session réalisée / nombre de formations observées de niveau 1 à 4 × 100. La date de l’avis manager doit appartenir à la période du bilan et les formations refusées sont exclues. Les N/O sont exclus du dénominateur.
 
-1. Vérifier que le dépôt choisi est celui relié à `passeportcdl.netlify.app`, et conserver ses paramètres Netlify, ses domaines et ses données.
-2. Placer les fichiers de cette archive à la racine du dépôt. Ne pas importer seulement `dist/` : les fonctions, migrations et fichiers de dépendances sont nécessaires.
-3. Dans Netlify, conserver ou créer la liaison avec ce dépôt GitHub et sa branche de production. `netlify.toml` fournit : commande `npm run build`, dossier publié `dist`, fonctions `netlify/functions`, Node 22.
-4. Vérifier que Netlify Database est disponible et activé sur le projet. Le SDK installé permet le provisionnement et les migrations natives. Une base déjà présente reste utilisée ; les nouvelles tables ont des noms distincts. La compatibilité avec un ancien schéma doit être vérifiée avant une éventuelle reprise de ses données.
-5. Activer ou conserver Netlify Identity sur le même site, en mode invitation uniquement. Ne pas activer l’inscription publique pour les données RH.
-6. Inviter les intervenants et attribuer les rôles dans les métadonnées administratives Identity. Les rôles ne sont pas définis dans les données de profil que les utilisateurs peuvent modifier eux-mêmes.
-7. Pousser le code. Si la liaison Git et la publication automatique sont activées, Netlify lance le build, applique les migrations natives puis publie. Un échec de migration bloque la publication.
-8. Vérifier le statut du déploiement Netlify puis ouvrir le site : connexion avec un compte invité, création d’un passeport test, enregistrement et consultation depuis un autre compte habilité.
+**Score global** = score PMS × (100 − poids formation) / 100 + indice formation × poids formation / 100. Le poids formation est laissé vide à la création : la DCH et le manager le définissent. Sans pondération, les deux indices restent séparés. Une composante requise absente laisse le score global non calculé. Un poids de 0 utilise uniquement le PMS ; un poids de 100 utilise uniquement l’indice formation.
 
-Aucun jeton GitHub, jeton Netlify ou identifiant de base ne doit être placé dans le code ou le navigateur. Le SDK résout la connexion de la base dans l’environnement Netlify. Les secrets éventuels se configurent dans Netlify.
+## Accès
 
-Le fichier GitHub Actions `.github/workflows/verification.yml` vérifie le projet à chaque push sur `main` et à chaque pull request. Le déploiement est assuré par la liaison native GitHub/Netlify ; le workflow ne crée pas de deuxième déploiement.
-
-## Rôles d’accès
-
-| Rôle Identity | Accès |
+| Rôle Identity | Accès PMS |
 | --- | --- |
-| `admin` | Administration, opérations des intervenants, restauration complète. |
-| `dch` | Tous les passeports, positionnement, propositions, planification, bilan DCH et reprise d’archives. |
-| `academie` | Tous les passeports, catalogue, propositions, sessions, présences et appréciation Académie/J0. |
-| `manager` | Passeports des salariés dont l’email manager correspond à l’email du compte ; propositions et appréciation terrain/état initial. |
-| `collaborateur` | Consultation du passeport dont l’email salarié correspond à l’email du compte. |
+| admin | Tous les bilans ; administration et validation tracées. |
+| dch | Tous les bilans ; saisie, validation et réouverture. |
+| manager | Bilans des salariés rattachés par `managerEmail` ; brouillon et soumission. |
+| collaborateur | Consultation de ses propres bilans validés. |
+| direction | Agrégats des bilans validés, sans dossiers individuels, preuves ou commentaires. |
+| academie | Les évaluations de formation restent accessibles ; les bilans PMS individuels ne sont pas retournés. |
 
-Les alias `drh`, `rh`, `academy`, `formateur`, `chef_service`, `employee` et `salarie` sont également reconnus. Si un compte cumule des rôles, la priorité est `admin`, puis `dch`, `academie`, `manager`, `collaborateur`. Pour exercer plusieurs responsabilités dans ce premier modèle, attribuer `admin` à la personne expressément habilitée. L’Académie ne renseigne pas l’avis manager ; la DCH ne renseigne pas l’avis Académie. L’administrateur peut intervenir, avec son identité tracée.
+Les contrôles sont effectués côté serveur. Le sélecteur de tableau de bord administrateur ne change pas les droits du compte connecté. Aucun import ne crée un compte ni n’attribue un rôle.
 
-Le nom affiché sert à la lisibilité ; l’identifiant Identity et l’email du compte authentifié sont enregistrés côté serveur sur les appréciations. Les avis précédents sont verrouillés après l’étape suivante. Un renforcement s’ouvre dans un nouveau cycle de formation, en conservant le précédent.
+## Fonctions existantes conservées
 
-## Utilisation
+Menu circulaire V4.3, tableaux de bord par rôle, catalogue officiel de 27 formations, import Excel/CSV des salariés, passeports et positionnement, calendrier et présences, évaluations Académie → manager → DCH, attestations, messages et notifications internes. Le pied de page utilise « Parcours patient ».
 
-1. **Passeports salariés → Nouveau salarié** : identité, poste, date d’embauche, manager et email du manager ; compétences déjà présentes ; premières propositions du catalogue.
-2. **Plan individuel** : décision sur chaque proposition, priorité et échéance.
-3. **Planifier** : dates et horaires de toutes les séances, formateur, lieu, salariés inscrits. Le calendrier et les passeports utilisent les mêmes sessions.
-4. **État initial** : indicateur, période, échantillon, valeur de départ et cible validée avec la DCH. La mesure doit précéder la formation. Un échantillon nul reste explicitement non mesuré.
-5. **Session réalisée** : confirmer les présences. Une attestation est disponible lorsque toutes les séances ont été suivies.
-6. **Académie/J0** : épreuve, score/grille, acquis, écarts et recommandations. Cette étape déclenche la fenêtre manager calculée depuis la dernière séance.
-7. **Manager/terrain** : situations et échantillon observés, indicateur, niveau 1–4 ou N/O, appréciation et plan de progrès. Les avis précoces et hors délai sont identifiés.
-8. **DCH/bilan** : avis de développement, besoins et actions ; clôture si le transfert observé est de niveau 3 ou 4, sinon maintien du suivi ou renforcement. Une échéance de contrôle peut figurer dans le calendrier.
+Les données sont stockées dans la base Netlify existante. Chaque écriture passe par une transaction et un contrôle de révision. Les tables et la migration SQL existantes sont conservées ; la nouvelle collection documentaire `pmsReviews` est ajoutée sans effacer les salariés ni les parcours. Les sauvegardes V3 et V4 sans PMS restent compatibles.
 
-Les indicateurs et modalités de l’annexe sont proposés : validation avec la DCH et les responsables médicaux ou techniques habilités. Aucune donnée nominative de patient n’est à saisir.
+## Installer sur le site existant
 
-## Sauvegarde, restauration et disponibilité
+Dépôt connu : https://github.com/yohann241-sys/Formation-cdl · branche `main`.
 
-- Export JSON depuis Paramètres. Une restauration complète en production nécessite le rôle `admin` et une confirmation dans l’interface.
-- Les versions de la base V3 sont conservées automatiquement avant chaque écriture. Une politique de rétention peut être ajoutée selon le volume réel.
-- Le format JSONB choisi regroupe ce périmètre de formation dans un document transactionnel. L’API limite les requêtes à 8 Mio ; les limites de plateforme Netlify peuvent être inférieures. Pour une population ou des historiques volumineux, normaliser progressivement les collections en tables et paginer les opérations avant d’atteindre ces limites.
-- À l’ouverture, les données sont chargées depuis la base. Le bouton de rechargement récupère les dernières modifications. Un formulaire resté ouvert pendant une modification par un autre utilisateur est protégé par le contrôle de révision.
-- En conflit, une copie de travail peut être téléchargée avant rechargement ; elle n’est pas considérée comme enregistrée dans la base.
+1. Sauvegarder les données actuelles depuis un compte administrateur avant la mise à jour.
+2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
+3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
+4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
+5. Vérifier la compilation `walyah-passeport-formation@4.4.0` et `V4.4 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
-## Développement et vérification
+Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
+
+**État de livraison :** version préparée et testée localement. Aucune publication de V4.4 n’a été réalisée : le dépôt renvoie 404 avec la connexion GitHub disponible. Le site en ligne a été observé en V4.3 ; ses dossiers n’ont pas été modifiés.
+
+## Développement et validation
 
 ```sh
 npm ci
-npm run check
 npm run build
+npm run check
 ```
 
-Les tests utilisent PGlite, un moteur Postgres local, pour appliquer réellement la migration et vérifier les transactions, conflits, historiques, contrôles d’accès et restauration. Ils ne se connectent pas à la base de production. Les tests du domaine couvrent le parcours complet des trois intervenants, N/O, les champs de preuve, les verrous et les conflits de planning.
+36 tests vérifient la reconstruction du build, les transactions PostgreSQL locales via PGlite, les conflits de révision, les évaluations existantes, l’import, les messages, les permissions, les calculs PMS, le circuit de validation, les scores figés, l’historique, les anciennes sauvegardes et le rendu JavaScript des nouvelles vues.
 
-Pour un aperçu visuel local uniquement, remplacer temporairement `dist/config.js` par `window.WALYAH_CONFIG = { mode: "demo" };` et servir `dist/` avec un serveur local. Cet aperçu utilise une clé locale distincte de l’ancienne application ; aucun compte ni dossier exemple n’est préchargé. `npm run build` rétablit toujours le mode serveur pour la production. Cet aperçu n’est pas un moyen d’accéder à la base.
+La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer : l’aperçu local n’était pas accessible depuis le navigateur distant. Ces tests ne constituent pas une validation de production.
 
-Pour tester l’intégration Netlify localement, utiliser une version récente de Netlify CLI et `netlify dev` avec le projet lié. Une vérification de build réussie ne démontre pas qu’un site distant a été déployé, qu’Identity est activé ou qu’une base distante est accessible.
-
-## Sources techniques officielles consultées
-
-- https://docs.netlify.com/build/data-and-storage/netlify-database/
-- https://docs.netlify.com/build/data-and-storage/netlify-database/migrations/
-- https://docs.netlify.com/build/data-and-storage/netlify-database/api/
-- https://docs.netlify.com/manage/security/secure-access-to-sites/identity/get-started/
-- https://docs.netlify.com/manage/security/secure-access-to-sites/identity/use-identity-in-functions/
-
-Version : 28 octobre 2026.
+Version 4.4.0 · 14 décembre 2026.
