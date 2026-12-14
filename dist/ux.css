@@ -235,3 +235,6 @@ body{font-size:15px}a:focus-visible,button:focus-visible,input:focus-visible,sel
 .employee-photo-editor{display:flex;align-items:center;gap:24px;margin-bottom:24px}
 .employee-photo-editor p{max-width:440px}
 @media(max-width:600px){.employee-photo-editor{flex-direction:column;text-align:center}.profile-head>.employee-avatar{width:76px;height:76px}}
+
+button.baseline-link{padding:0;border:0;border-radius:2px;background:none;color:var(--red);font-size:10px;font-weight:600;text-align:left;white-space:normal;text-decoration:underline;text-underline-offset:3px}
+button.baseline-link:hover{background:none;color:var(--red-dark)}

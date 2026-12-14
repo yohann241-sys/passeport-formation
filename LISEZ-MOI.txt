@@ -1,6 +1,12 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.10
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.11
 
-NOUVEAUTÉ V4.10
+NOUVEAUTÉ V4.11
+Bilan d’entrée à compléter est cliquable dans la liste des salariés.
+Le clic ouvre le formulaire du bon salarié et le positionne sur les champs du bilan.
+Après enregistrement, retour à Compétences & bilan d’entrée.
+Les comptes en consultation ouvrent l’onglet sans possibilité de modifier le bilan.
+
+PHOTOS V4.10
 Photo de chaque salarié, visible dans la liste et sur son passeport individuel.
 Passeports salariés > Photo ; ou dossier individuel > Ajouter / Modifier la photo.
 Images JPG, PNG ou WebP, 3 Mo maximum ; vérifier l’aperçu puis enregistrer.
@@ -40,7 +46,7 @@ MISE À JOUR
 Dépôt : https://github.com/yohann241-sys/passeport-formation — branche main.
 Conserver le projet Netlify existant, sa base et ses comptes Identity.
 Node 22 ; npm run build ; publication dist ; fonctions netlify/functions.
-Le journal et le pied de page doivent afficher V4.10.
+Le journal et le pied de page doivent afficher V4.11.
 Aucune nouvelle migration n’est nécessaire au-delà de la V4.7.
 Ne pas déposer les vrais dossiers ou certificats des salariés sur GitHub.
 

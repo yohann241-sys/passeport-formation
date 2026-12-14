@@ -1,6 +1,12 @@
-# Passeport de formation CDL · Walyah Académie · V4.10
+# Passeport de formation CDL · Walyah Académie · V4.11
 
 Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
+
+## Accès direct au bilan d’entrée
+
+Dans la liste des passeports, **Bilan d’entrée à compléter** est cliquable. Les comptes admin, dch et academie accèdent directement au formulaire du salarié, positionné sur les champs du bilan : date, auteur, compétences, justificatifs et observations. Le bouton **Enregistrer le bilan d’entrée** conserve le bilan et revient à l’onglet **Compétences & bilan d’entrée** du même salarié.
+
+Cet onglet propose également un bouton pour compléter ou modifier le bilan. Les comptes en consultation accèdent à l’onglet du salarié sans ouverture du formulaire de modification. Les droits d’écriture existants sont conservés.
 
 ## Photos des salariés
 
@@ -154,7 +160,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.10.0` et `V4.10 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.11.0` et `V4.11 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
@@ -173,4 +179,4 @@ npm run check
 
 La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer ; les tests de rendu utilisent un DOM minimal. Ces tests ne constituent pas une validation de production.
 
-Version 4.10.0 · 14 décembre 2026.
+Version 4.11.0 · 14 décembre 2026.
