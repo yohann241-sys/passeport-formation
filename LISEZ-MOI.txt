@@ -1,10 +1,12 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.14
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.15
 
-NOUVEAUTÉ V4.14 — MENUS SERVICE ET MÉTIER
+NOUVEAUTÉ V4.15 — AJOUT MANUEL D’UN MÉTIER
 Passeports salariés > Service et métier, ou même bouton dans le dossier individuel.
 Choisir les deux valeurs dans les menus déroulants puis enregistrer.
 Les intitulés existants sont repris, avec regroupement des variantes de casse,
-d’accents et d’espacement. La saisie libre est retirée de ce formulaire.
+d’accents et d’espacement. Si le métier manque : choisir + Ajouter un métier…
+puis saisir son intitulé et enregistrer. Le métier rejoint les choix communs.
+Un intitulé déjà présent est réutilisé pour éviter une variante supplémentaire.
 Le bilan d’entrée n’est pas demandé.
 Accès DCH, Académie et administration. Les parcours du salarié restent rattachés
 au même dossier. Aucun nouveau salarié n’est créé.
