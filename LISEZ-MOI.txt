@@ -1,6 +1,16 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.16
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.17
 
-NOUVEAUTÉ V4.16 — SERVICES ET AFFECTATION GROUPÉE
+NOUVEAUTÉ V4.17 — LISTES AUTOMATIQUES PAR SERVICE
+Passeports salariés affiche les listes déjà remplies depuis les fiches existantes.
+Services classés par ordre alphabétique ; salariés triés par nom puis prénom.
+Une inscription ou un import enregistré rejoint automatiquement sa liste de service.
+Un changement de service déplace le salarié dans la bonne liste.
+Inscrire un salarié depuis une liste présélectionne ce service dans le formulaire.
+Les dossiers sans service apparaissent dans Service à renseigner.
+Les filtres, la recherche et les sélections restent disponibles, selon les droits.
+Aucune nouvelle migration ni affectation manuelle supplémentaire n’est nécessaire.
+
+SERVICES ET AFFECTATION GROUPÉE V4.16
 Passeports salariés > Créer un service : saisir le nom et cocher les agents existants.
 Ou sélectionner des salariés dans la liste puis Affecter à un service.
 Choisir un service existant ou en créer un nouveau avec au moins un salarié.

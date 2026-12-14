@@ -1,6 +1,18 @@
-# Passeport de formation CDL · Walyah Académie · V4.16
+# Passeport de formation CDL · Walyah Académie · V4.17
 
-Mise à jour du 14 décembre 2026 : **PMS · Pilotage de la performance**, suppression individuelle et suppression par sélection d’employés. Cette archive complète remplace les sources du projet existant et inclut les ressources absentes des correctifs partiels. Le site cible est https://passeportcdl.netlify.app/.
+Mise à jour du 15 décembre 2026 : listes automatiques de salariés par service, tri alphabétique et inscription depuis une liste. Le projet complet conserve le PMS, les grilles d’évaluation, les imports et les exports groupés. Le site cible est https://passeportcdl.netlify.app/.
+
+## Listes automatiques par service V4.17
+
+**Passeports salariés** affiche directement une liste pour chaque service possédant des salariés enregistrés. Les services sont classés par ordre alphabétique ; dans chaque liste, les salariés sont triés par nom, puis prénom et matricule. Les variantes de casse, d’accents et d’espacement d’un service sont regroupées sous le même intitulé. L’affichage présente l’effectif du service ; avec une recherche, il précise le nombre affiché sur le total. Les dossiers sans service apparaissent à la fin dans **Service à renseigner**.
+
+Les listes sont calculées depuis les fiches existantes à chaque affichage : aucune constitution manuelle de liste n’est nécessaire. Une inscription enregistrée, un import ou un changement de service est reflété automatiquement. Un salarié figure dans une seule liste, d’après le service renseigné dans sa fiche. Le calcul de ces listes ne modifie ni les dossiers ni leurs affectations. Les listes d’un service sans salarié ne sont pas affichées.
+
+Le bouton **Inscrire un salarié** dans une liste ouvre le formulaire de création avec ce service présélectionné. **Nouveau salarié** reprend également le service du filtre actif. Après création, le passeport individuel s’ouvre et le filtre est positionné sur le service enregistré pour retrouver la liste en revenant aux passeports. Les autres champs d’inscription et leurs contrôles restent disponibles.
+
+La recherche, le filtre de service et la sélection multiple restent utilisables sur ces listes. La recherche affiche uniquement les personnes correspondantes au sein de leur service. Les actions **Affecter à un service**, **Service et métier**, photos, bilans et suppression restent proposées selon les droits existants. Les groupes d’un manager ou d’un salarié sont calculés sur son seul périmètre de données ; la direction conserve son accès agrégé. Les données modifiées par un autre compte sont reflétées lors de la synchronisation partagée habituelle.
+
+Aucune migration SQL ni collection supplémentaire : les listes dérivent des données de l’application, ce qui évite une deuxième inscription ou une liste périmée. Les sauvegardes existantes restent compatibles.
 
 ## Création de services et affectation groupée V4.16
 

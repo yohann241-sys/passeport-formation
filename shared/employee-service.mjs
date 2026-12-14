@@ -6,6 +6,16 @@ export function employeeServiceChoices(doc){
  const choices=new Map();for(const value of [...DEFAULT_EMPLOYEE_SERVICES,...doc.employees.map(e=>e.service)]){const label=cleanServiceLabel(value),key=serviceLabelKey(label);if(label&&!choices.has(key))choices.set(key,label);}
  return [...choices.values()].sort((a,b)=>a.localeCompare(b,'fr'));
 }
+const employeeNameOrder=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
+export function sortEmployeesByName(employees){
+ return [...employees].sort((a,b)=>{for(const field of ['nom','prenom','matricule','id']){const compared=employeeNameOrder.compare(String(a[field]??''),String(b[field]??''));if(compared)return compared;}return 0;});
+}
+export function employeeServiceGroups(doc,employees=doc.employees){
+ const labels=new Map(employeeServiceChoices(doc).map(label=>[serviceLabelKey(label),label])),totals=new Map(),groups=new Map();
+ for(const e of doc.employees){const key=serviceLabelKey(e.service);totals.set(key,(totals.get(key)||0)+1);}
+ for(const e of employees){const key=serviceLabelKey(e.service);if(!groups.has(key))groups.set(key,{key:key?'service:'+key:'unassigned',service:labels.get(key)||cleanServiceLabel(e.service),label:key?(labels.get(key)||cleanServiceLabel(e.service)):'Service à renseigner',unassigned:!key,total:totals.get(key)||0,employees:[]});groups.get(key).employees.push(e);}
+ return [...groups.values()].sort((a,b)=>Number(a.unassigned)-Number(b.unassigned)||employeeNameOrder.compare(a.label,b.label)).map(group=>({...group,employees:sortEmployeesByName(group.employees)}));
+}
 export function assignEmployeesToService(doc,input,actor){
  const fail=(message,status=422)=>{throw Object.assign(Error(message),{status});};
  if(!['admin','dch','academie'].includes(actor?.role))fail('Le rattachement aux services est réservé à la DCH, à l’Académie et à l’administration.',403);

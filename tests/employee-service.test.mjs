@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {readFile} from 'node:fs/promises';
-import {assignEmployeesToService,employeeServiceChoices} from '../shared/employee-service.mjs';
-import {emptyDocument,applyOperations,diffDocuments} from '../netlify/lib/domain.mjs';
+import {assignEmployeesToService,employeeServiceChoices,employeeServiceGroups,sortEmployeesByName} from '../shared/employee-service.mjs';
+import {emptyDocument,applyOperations,diffDocuments,visibleDocument} from '../netlify/lib/domain.mjs';
 import {createHandler} from '../netlify/functions/passport.mjs';
 const dch={id:'d',name:'DCH',email:'dch@example.test',role:'dch'};
 function fixture(){const doc=emptyDocument();doc.employees=[{id:'e1',matricule:'001',nom:'UN',service:'Accueil',poste:'Agent',managerEmail:'manager@example.test',baselineStatus:'À compléter',baselineNotes:'Bilan à faire',baselineGridHistory:[],skills:[]},{id:'e2',matricule:'002',nom:'DEUX',service:'Soins',poste:'Infirmier',baselineGridHistory:[],skills:[]},{id:'e3',matricule:'003',nom:'TROIS',service:'Équipe support',poste:'Technicien',baselineGridHistory:[],skills:[]}];doc.records=[{id:'r',employeeId:'e1',courseId:'F01',decision:'Proposée',sessionId:null,evaluations:{},attendance:{}}];return doc;}
@@ -42,4 +42,23 @@ test('API Postgres : affectation groupée persistée, révision concurrente et l
   const reloaded=await(await handler(request())).json();assert.equal(reloaded.revision,snapshot.revision);assert.deepEqual(reloaded.state,snapshot.state);
   const versions=await pg.query('SELECT revision FROM walyah_passport_v3_versions ORDER BY revision');assert.deepEqual(versions.rows.map(r=>r.revision),[0,1]);
  }finally{await pg.close();}
+});
+
+test('listes automatiques : services normalisés et salariés triés par nom, prénom et matricule sans modifier les dossiers',()=>{
+ const doc=emptyDocument();doc.employees=[{id:'e3',nom:'ÉBORI',prenom:'Marie',matricule:'003',service:'laboratoire'},{id:'e2',nom:'ABO',prenom:'Zoé',matricule:'001',service:'Laboratoire'},{id:'e1',nom:'ABO',prenom:'Anne',matricule:'2',service:'  LABORATOIRE '},{id:'e4',nom:'ZOLA',service:'Accueil'},{id:'e5',nom:'SANS SERVICE',service:''},{id:'e6',nom:'ABO',prenom:'Anne',matricule:'10',service:'Laboratoire'}];
+ const before=structuredClone(doc),groups=employeeServiceGroups(doc);assert.deepEqual(groups.map(g=>g.label),['Accueil','Laboratoire','Service à renseigner']);assert.deepEqual(groups[1].employees.map(e=>e.id),['e1','e6','e2','e3']);assert.equal(groups[1].total,4);assert.equal(groups[2].unassigned,true);assert.deepEqual(doc,before);assert.notEqual(sortEmployeesByName(doc.employees),doc.employees);
+});
+test('listes automatiques : inscription, transfert et suppression sont reflétés sans inscription supplémentaire dans une liste',()=>{
+ const doc=fixture();doc.employees.push({id:'e4',nom:'ABO',service:' SOINS ',matricule:'004',skills:[]},{id:'e5',nom:'AUTRE',service:'Nouveau pôle',matricule:'005',skills:[]});
+ let groups=employeeServiceGroups(doc);assert.equal(groups.find(g=>g.label==='Soins').employees.length,2);assert.equal(groups.find(g=>g.label==='Nouveau pôle').employees[0].id,'e5');assert.equal(groups.reduce((n,g)=>n+g.employees.length,0),5);
+ assignEmployeesToService(doc,{service:'Accueil',employeeIds:['e4']},dch);groups=employeeServiceGroups(doc);assert.deepEqual(groups.find(g=>g.label==='Accueil').employees.map(e=>e.id),['e4','e1']);assert.deepEqual(groups.find(g=>g.label==='Soins').employees.map(e=>e.id),['e2']);
+ doc.employees=doc.employees.filter(e=>!['e1','e4'].includes(e.id));groups=employeeServiceGroups(doc);assert(!groups.some(g=>g.label==='Accueil'));assert.equal(groups.reduce((n,g)=>n+g.employees.length,0),3);
+});
+test('listes filtrées : seules les personnes retenues sont affichées avec le total réel du service',()=>{
+ const doc=fixture();doc.employees.push({id:'e4',nom:'AUTRE',service:'Soins',matricule:'004',skills:[]});const groups=employeeServiceGroups(doc,[doc.employees[1]]);assert.equal(groups.length,1);assert.equal(groups[0].label,'Soins');assert.equal(groups[0].total,2);assert.deepEqual(groups[0].employees.map(e=>e.id),['e2']);
+});
+test('listes par service : les périmètres manager, salarié et direction restent ceux du document partagé',()=>{
+ const doc=fixture();doc.employees[0].email='salarie@example.test';
+ for(const actor of [{id:'m',role:'manager',email:'manager@example.test'},{id:'e',role:'collaborateur',email:'salarie@example.test'}]){const groups=employeeServiceGroups(visibleDocument(doc,actor));assert.deepEqual(groups.flatMap(g=>g.employees.map(e=>e.id)),['e1']);}
+ assert.deepEqual(employeeServiceGroups(visibleDocument(doc,{role:'direction',email:'dg@example.test'})),[]);
 });

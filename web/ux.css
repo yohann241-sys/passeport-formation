@@ -213,6 +213,9 @@ body{font-size:15px}a:focus-visible,button:focus-visible,input:focus-visible,sel
 .employee-service-scroll thead{position:sticky;top:0;background:#fff;z-index:1}
 .employee-service-scroll .person{min-width:220px}
 .employee-service-pages{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.employee-service-group{margin-bottom:22px}
+.employee-service-group .panel-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.employee-service-group .eyebrow{margin-bottom:6px}
 #employee-service-count{margin-top:14px;line-height:1.7}
 .employee-check{width:48px;text-align:center}
 .employee-check input{width:18px;height:18px;accent-color:#a3202b;cursor:pointer}
