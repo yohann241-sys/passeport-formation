@@ -1,4 +1,10 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.17
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.18
+
+NOUVEAUTÉ V4.18 — ACCUEIL COMPACT
+Les six rubriques sont regroupées en cartes lisibles, visibles dès l’ouverture sur ordinateur.
+Les actions à traiter sont affichées à côté du menu, puis en dessous sur tablette et téléphone.
+Les boutons PMS et d’import restent accessibles sur mobile.
+Aucune modification des données ni migration SQL n’est nécessaire.
 
 NOUVEAUTÉ V4.17 — LISTES AUTOMATIQUES PAR SERVICE
 Passeports salariés affiche les listes déjà remplies depuis les fiches existantes.

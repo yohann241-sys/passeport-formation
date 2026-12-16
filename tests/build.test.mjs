@@ -19,14 +19,15 @@ test('un build depuis les seules sources recrée tout dist et remplace les sorti
     const cwd = join(temp, 'other'); await mkdir(cwd);
     const script = join(temp, 'scripts/build.mjs');
     const first = await exec(process.execPath, [script], { cwd });
-    assert.match(first.stdout, /V4.17 : dist reconstruit/);
+    const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+    assert.ok(first.stdout.includes(`V${version.replace(/\.0$/, '')} : dist reconstruit`));
     const files = ['index.html','app.js','data.js','style.css','assets/logo-walyah.png','assets/mark.svg','assets/xlsx.full.min.js','documents/Modele_import_multiformations_CDL.xlsx','documents/catalogue-walyah-v2.1.pdf','documents/referentiel-evaluation-v2.1.pdf'];
     for (const file of files) assert.deepEqual(await readFile(join(temp,'dist',file)), await readFile(join(temp,'web',file)), file);
     assert.match(await readFile(join(temp,'dist/config.js'),'utf8'), /mode: "server"/);
     assert((await readFile(join(temp,'dist/assets/identity.js'))).length > 1000);
     assert.equal(JSON.parse(await readFile(join(temp,'netlify/lib/catalogue.json'),'utf8')).length,27);
     const index = await readFile(join(temp,'dist/index.html'),'utf8');
-    for (const [,asset] of index.matchAll(/(?:src|href)="([^"#]+)"/g)) if (!/^(https?:|data:)/.test(asset)) await access(join(temp,'dist',asset));
+    for (const [,asset] of index.matchAll(/(?:src|href)="([^"#]+)"/g)) if (!/^(https?:|data:)/.test(asset)) await access(join(temp,'dist',asset.split(/[?#]/)[0]));
     await writeFile(join(temp,'dist/obsolete.txt'),'ancienne sortie');
     await writeFile(join(temp,'dist/data.js'),'données périmées');
     await exec(process.execPath,[script],{cwd});

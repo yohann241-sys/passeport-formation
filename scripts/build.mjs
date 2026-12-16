@@ -53,4 +53,4 @@ await writeFile(resolve(output, 'config.js'), 'window.WALYAH_CONFIG = { mode: "s
 for (const file of [...required, 'assets/identity.js', 'assets/experience.js', 'assets/certificate-pdf.js', 'config.js']) {
   if (!(await stat(resolve(output, file))).isFile()) throw new Error(`Fichier de publication manquant : dist/${file}`);
 }
-console.log('V4.17 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');
+console.log('V4.18 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');

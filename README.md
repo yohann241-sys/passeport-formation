@@ -1,6 +1,12 @@
-# Passeport de formation CDL · Walyah Académie · V4.17
+# Passeport de formation CDL · Walyah Académie · V4.18
 
-Mise à jour du 15 décembre 2026 : listes automatiques de salariés par service, tri alphabétique et inscription depuis une liste. Le projet complet conserve le PMS, les grilles d’évaluation, les imports et les exports groupés. Le site cible est https://passeportcdl.netlify.app/.
+Mise à jour du 16 décembre 2026 : accueil compact avec six rubriques visibles sur les écrans d’ordinateur de faible hauteur. Le projet complet conserve le PMS, les listes par service, les grilles d’évaluation, les imports et les exports groupés. Le site cible est https://passeportcdl.netlify.app/.
+
+## Accueil adapté aux écrans V4.18
+
+Le menu circulaire est remplacé par six cartes disposées sur deux rangées sur ordinateur. Les accès, leurs descriptions et les messages non lus restent visibles sans hauteur fixe ni positionnement absolu. Les actions à traiter sont affichées à côté du menu, puis passent en dessous sur tablette. Sur téléphone, le menu utilise deux colonnes et les boutons PMS et d’import restent accessibles. Les grands caractères et le défilement naturel du document sont conservés, notamment avec le zoom du navigateur.
+
+Les vues DCH, manager, Académie et direction conservent leurs rubriques et leurs droits. Les ressources du nouvel accueil portent un numéro de version pour renouveler le cache après déploiement. Aucun changement de données ni migration de base n’est nécessaire.
 
 ## Listes automatiques par service V4.17
 
