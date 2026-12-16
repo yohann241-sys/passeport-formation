@@ -1,4 +1,10 @@
-PASSEPORT CDL — WALYAH ACADÉMIE — V4.18
+PASSEPORT CDL — WALYAH ACADÉMIE — V4.19
+
+NOUVEAUTÉ V4.19 — SERVICES CLIQUABLES ET CERCLE COMPACT
+Indicateurs par service : cliquer sur un service ouvre ses collaborateurs triés.
+Le filtre de service est déjà appliqué ; le lien fonctionne après rechargement.
+Les accès du menu principal retrouvent une disposition circulaire compacte.
+Les droits existants et les dossiers sont conservés, sans migration SQL.
 
 NOUVEAUTÉ V4.18 — ACCUEIL COMPACT
 Les six rubriques sont regroupées en cartes lisibles, visibles dès l’ouverture sur ordinateur.

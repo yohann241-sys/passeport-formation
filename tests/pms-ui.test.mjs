@@ -8,13 +8,50 @@ import {reviewTrainingImport} from '../netlify/lib/domain.mjs';
 // Vérification du rendu JavaScript avec un DOM minimal, sans connexion ni données réelles.
 async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
- const context={console,Intl,Date,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
+ const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
  for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
 }
+
+test('service : lien direct, caractères réservés, noms filtrés et recherche réinitialisée à la navigation',async()=>{
+ const ctx=await interfaceContext();
+ vm.runInContext(`authUser={role:'dch'};state=blankState();state.employees=[
+  {id:'e1',nom:'ZOLA',prenom:'Zoé',matricule:'01',service:'Imagerie / Écho & radio',skills:[]},
+  {id:'e2',nom:'ABESSOLO',prenom:'Ana',matricule:'02',service:'imagerie / echo & radio',skills:[]},
+  {id:'e3',nom:'AUTRE',prenom:'Service',matricule:'03',service:'Accueil',skills:[]}
+ ];filters.employees='recherche antérieure';location.hash=employeeServiceHref('Imagerie / Écho & radio');render();`,ctx);
+ assert.equal(vm.runInContext('route().service',ctx),'Imagerie / Écho & radio');
+ let html=vm.runInContext("document.querySelector('#main').innerHTML",ctx);
+ assert(html.includes('ZOLA'));assert(html.includes('ABESSOLO'));assert(!html.includes('AUTRE'));
+ assert(html.indexOf('ABESSOLO')<html.indexOf('ZOLA'));assert.equal(vm.runInContext('filters.employees',ctx),'');
+ vm.runInContext("filters.employees='Zola';render()",ctx);
+ html=vm.runInContext("document.querySelector('#main').innerHTML",ctx);assert(html.includes('ZOLA'));assert(!html.includes('ABESSOLO'));
+ vm.runInContext("location.hash=employeeServiceHref('Service supprimé');render()",ctx);
+ html=vm.runInContext("document.querySelector('#main').innerHTML",ctx);assert(html.includes('Aucun résultat'));assert(!html.includes('ZOLA'));assert(!html.includes('AUTRE'));
+ vm.runInContext("location.hash='#employees';render()",ctx);
+ html=vm.runInContext("document.querySelector('#main').innerHTML",ctx);assert(html.includes('AUTRE'));assert(html.includes('ZOLA'));
+});
+
+test('service : indicateurs cohérents avec les variantes de libellés, dossiers sans service et droits conservés',async()=>{
+ const ctx=await interfaceContext();
+ vm.runInContext(`authUser={role:'manager'};state=blankState();state.employees=[
+  {id:'e1',nom:'ABESSOLO',matricule:'01',service:'Accueil',skills:[]},
+  {id:'e2',nom:'ZOLA',matricule:'02',service:' accueil ',skills:[]},
+  {id:'e3',nom:'SANS_SERVICE',matricule:'03',service:'',skills:[]}
+ ];`,ctx);
+ const services=vm.runInContext('WalyahExperience.summarizeDocument(state,today()).services',ctx);
+ assert.equal(services.length,2);assert.equal(services.find(s=>!s.unassigned).employees,2);
+ assert.equal(services.find(s=>s.unassigned).employees,1);
+ let html=vm.runInContext('serviceDashboard(WalyahExperience.summarizeDocument(state,today()))',ctx);assert(html.includes('#employees?service=Accueil'));
+ vm.runInContext("location.hash=employeeServiceHref('',true);render()",ctx);
+ html=vm.runInContext("document.querySelector('#main').innerHTML",ctx);assert(html.includes('SANS_SERVICE'));assert(!html.includes('ABESSOLO'));
+ vm.runInContext("authUser.role='direction'",ctx);
+ html=vm.runInContext('serviceDashboard(WalyahExperience.summarizeDocument(state,today()))',ctx);assert(!html.includes('#employees'));
+ assert.equal(vm.runInContext('route().view',ctx),'dashboard');
+});
 test('interface PMS : navigation, rendu des bilans, échappement et périmètres de rôles',async()=>{
  const ctx=await interfaceContext();vm.runInContext(`state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',service:'Accueil',skills:[]}];authUser={id:'m',role:'manager'};state.pmsReviews=[{id:'p1',employeeId:'e1',periodStart:'2026-01-01',periodEnd:'2026-01-31',status:'Brouillon',trainingWeight:0,comments:'<script>test</script>',reviewNote:'',metrics:[{id:'m1',category:'Qualité',label:'Conformité',baseline:60,target:80,actual:60,weight:1,evidence:'Contrôle',action:'',dueDate:'',recordId:''}]}];`,ctx);
  assert(vm.runInContext('allowedNav().some(n=>n[0]===\'pms\')',ctx));

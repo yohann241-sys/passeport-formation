@@ -1,6 +1,14 @@
-# Passeport de formation CDL · Walyah Académie · V4.18
+# Passeport de formation CDL · Walyah Académie · V4.19
 
-Mise à jour du 16 décembre 2026 : accueil compact avec six rubriques visibles sur les écrans d’ordinateur de faible hauteur. Le projet complet conserve le PMS, les listes par service, les grilles d’évaluation, les imports et les exports groupés. Le site cible est https://passeportcdl.netlify.app/.
+Mise à jour du 16 décembre 2026 : accès aux collaborateurs depuis les indicateurs par service et retour du menu circulaire dans une disposition compacte. Le projet complet conserve le PMS, les listes par service, les grilles d’évaluation, les imports et les exports groupés. Le site cible est https://passeportcdl.netlify.app/.
+
+## Accès directs par service et menu circulaire V4.19
+
+Dans **Vue par service → Indicateurs par service**, cliquer sur le nom d’un service ouvre les passeports de ses collaborateurs, triés par nom puis prénom. Le nom du service apparaît en titre, son filtre est sélectionné et la recherche antérieure est effacée. Le lien contient le service : il reste utilisable après rechargement et dans l’historique du navigateur. Le menu de service permet ensuite de changer de liste ou de revenir à tous les services. Un service supprimé affiche une liste vide, sans basculer sur tous les salariés.
+
+Les indicateurs regroupent les variantes d’accents, de casse et d’espacement comme les listes existantes. **Service à renseigner** ouvre les collaborateurs sans affectation. Les périmètres des comptes restent appliqués côté serveur ; le rôle direction conserve sa synthèse agrégée, sans accès nominatif supplémentaire.
+
+Le menu principal retrouve six accès autour d’un centre discret, avec les actions à traiter à droite. La hauteur est bornée à la place disponible. Les écrans très bas utilisent des icônes réduites et les libellés essentiels. Sur téléphone, les accès passent en deux colonnes pour conserver des noms lisibles et des zones de clic confortables. Aucune migration SQL ni modification des dossiers n’est nécessaire.
 
 ## Accueil adapté aux écrans V4.18
 
