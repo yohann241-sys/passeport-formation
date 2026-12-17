@@ -1,5 +1,5 @@
 'use strict';
-const pmsCanWrite=()=>['admin','dch','manager'].includes(realRole());
+const pmsCanWrite=()=>['admin','dch'].includes(realRole());
 const pmsCanValidate=()=>['admin','dch'].includes(realRole());
 const pmsValue=v=>v==null?'Non calculé':hfmt(v)+' %';
 const pmsReview=id=>(state.pmsReviews||[]).find(r=>r.id===id);

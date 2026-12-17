@@ -227,3 +227,26 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
 .service-dashboard-link strong{font-size:14px}
 .service-dashboard-link span{font-size:12px;color:#626b77}
 .service-dashboard-link:hover strong{text-decoration:underline}
+
+/* Registre, reporting et consultation par service */
+.ac-tabs,.ac-period{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.ac-tabs a{font-size:14px;color:#475569;background:#fff;border:1px solid #e6ded8;text-decoration:none;padding:10px 14px;border-radius:9px;font-weight:600}
+.ac-tabs a[aria-current],.ac-tabs a:hover{color:#a12231;background:#f9edef;border-color:#ebc4c8}
+.ac-period label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ac-period input{width:auto}
+.ac-card{margin-bottom:16px;overflow-wrap:anywhere}
+.ac-card small{display:block;margin-top:4px;color:#536477}
+.ac-card p{line-height:1.5;margin:8px 0 16px}
+.ac-team,.ac-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:14px}
+.ac-team a{display:flex;align-items:center;gap:12px;border:1px solid #e9e1db;border-radius:10px;color:#223144;text-decoration:none;padding:12px}
+.ac-team a:hover{background:#fff6f5;border-color:#dbb2b5}
+.ac-team img{width:38px;height:38px;object-fit:cover;border-radius:50%}
+.ac-card details,.ac-grant,#ac-notes{border-top:1px solid #eae3df;padding:15px 0}
+.ac-card summary{cursor:pointer;font-weight:600}
+.ac-grant{display:grid;grid-template-columns:1fr 1.4fr auto;gap:18px;align-items:center}
+.ac-summary{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:18px 0}
+#ac-notes .field{margin-bottom:14px}
+#ac-pad{display:block;width:100%;height:auto;background:linear-gradient(#fcfcfd 76%,#d5dfea 76%,#d5dfea 77%,#fcfcfd 77%);border:1px dashed #728398;border-radius:10px;touch-action:none;cursor:crosshair}
+.ac-ink{width:124px;height:44px;display:block}
+@media(max-width:680px){.ac-grant{grid-template-columns:1fr;gap:8px}.ac-card .table-wrap table{min-width:520px}.ac-tabs a{flex:1 1 42%;text-align:center;padding:9px}}
+@media print{#print-area .ac-card .table-wrap{overflow:visible}#print-area .ac-card table{min-width:0;width:100%;table-layout:fixed}#print-area .ac-card tr{break-inside:avoid}#print-area .ac-card td,#print-area .ac-card th{white-space:normal;padding:7px;font-size:11px;height:48px}#print-area .ac-summary{font-size:12px}}

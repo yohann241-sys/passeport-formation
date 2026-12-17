@@ -20,7 +20,7 @@ test('migration SQL, écriture transactionnelle, conflit et restauration sur un 
  const restored=await handler(request({revision:1,operations:diffDocuments(intact.state,emptyDocument()),restore:emptyDocument()}));assert.equal(restored.status,200);assert.equal((await restored.json()).revision,2);
  const versions=await pg.query('SELECT revision FROM walyah_passport_v3_versions ORDER BY revision');assert.deepEqual(versions.rows.map(r=>r.revision),[0,1]);const audit=await pg.query('SELECT actor_id,actor_role FROM walyah_passport_v3_audit');assert.equal(audit.rows.length,2);assert.equal(audit.rows[0].actor_id,user.id);await pg.close();
 });
-test('API : demande manager, notification DCH, échange interne et synthèse direction persistés',async()=>{
+test('API : demande administrateur, notification DCH, échange interne et synthèse direction persistés',async()=>{
  const pg=new PGlite();
  try{
   await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
@@ -30,12 +30,12 @@ test('API : demande manager, notification DCH, échange interne et synthèse dir
   const update=async(snapshot,mutate)=>{const next=structuredClone(snapshot.state);mutate(next);const response=await handler(request({revision:snapshot.revision,operations:diffDocuments(snapshot.state,next)}));assert.equal(response.status,200,await response.clone().text());return response.json();};
   let snapshot=await load();
   await update(snapshot,n=>n.employees.push({id:'e1',matricule:'001',nom:'CONFIDENTIEL',prenom:'Test',service:'Accueil',email:'salarie@example.test',managerEmail:'manager@example.test',skills:[]}));
-  identity={id:'m',email:'manager@example.test',name:'Manager',roles:['manager']};snapshot=await load();
+  identity={id:'m',email:'manager@example.test',name:'Manager',roles:['manager']};snapshot=await load();assert.equal((await handler(request({revision:snapshot.revision,operations:[]}))).status,403);identity=user;snapshot=await load();
   snapshot=await update(snapshot,n=>n.records.push({id:'r1',employeeId:'e1',courseId:'F01',decision:'Proposée',sessionId:null,evaluations:{},attendance:{}}));
   identity={id:'d',email:'dch@example.test',name:'DCH',roles:['dch']};snapshot=await load();assert.equal(snapshot.state.notifications.length,1);
   snapshot=await update(snapshot,n=>n.notifications[0].readBy.push('d'));assert(snapshot.state.notifications[0].readBy.includes('d'));
   snapshot=await update(snapshot,n=>n.messages.push({id:'message',subject:'Planning proposé',body:'Prévoir une séance.',audience:{roles:['direction'],emails:[]},readBy:[]}));
   identity={id:'dg',email:'direction@example.test',name:'Direction',roles:['direction']};snapshot=await load();assert.equal(snapshot.state.analytics.employees,1);assert.deepEqual(snapshot.state.employees,[]);assert(!JSON.stringify(snapshot.state).includes('CONFIDENTIEL'));assert.equal(snapshot.state.messages.length,1);assert.equal(snapshot.state.notifications.length,1);
-  snapshot=await update(snapshot,n=>n.messages[0].readBy.push('dg'));assert(snapshot.state.messages[0].readBy.includes('dg'));
+  assert.equal((await handler(request({revision:snapshot.revision,operations:[]}))).status,403);
  }finally{await pg.close();}
 });

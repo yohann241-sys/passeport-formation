@@ -13,8 +13,8 @@ const academy={id:'aca',email:'aca@example.test',name:'Académie',role:'academie
 const change=(doc,actor,fn)=>{const next=structuredClone(doc);fn(next);return applyOperations(doc,diffDocuments(doc,next),actor,'Suivi PMS');};
 function fixture(){const d=emptyDocument();d.employees=[{id:'e1',matricule:'001',nom:'CONFIDENTIEL',prenom:'Test',service:'Accueil',email:employee.email,managerEmail:manager.email,skills:[]},{id:'e2',matricule:'002',nom:'AUTRE',service:'Soins',managerEmail:'other@example.test',skills:[]}];return d;}
 function review(){return {id:'p1',employeeId:'e1',periodStart:'2026-01-01',periodEnd:'2026-01-31',status:'Brouillon',trainingWeight:0,comments:'Résultats observés sur les dossiers.',reviewNote:'',metrics:[{id:'m1',category:'Qualité',label:'Dossiers conformes',baseline:60,target:80,actual:60,weight:1,evidence:'Registre de contrôle, 30 dossiers sur 50.',action:'Contrôle croisé',dueDate:'2026-02-28',recordId:''}]};}
-const created=()=>change(fixture(),manager,d=>d.pmsReviews.push(review()));
-function approved(){let d=created();d=change(d,manager,n=>n.pmsReviews[0].status='À valider');return change(d,dch,n=>{n.pmsReviews[0].status='Validé';n.pmsReviews[0].reviewNote='Consolider le contrôle croisé.';});}
+const created=()=>change(fixture(),dch,d=>d.pmsReviews.push(review()));
+function approved(){let d=created();d=change(d,dch,n=>n.pmsReviews[0].status='À valider');return change(d,dch,n=>{n.pmsReviews[0].status='Validé';n.pmsReviews[0].reviewNote='Consolider le contrôle croisé.';});}
 
 test('PMS : cibles pondérées, absence distincte de zéro et composantes manquantes',()=>{
  const r=review(),d=fixture();r.metrics.push({...r.metrics[0],id:'m2',actual:0,weight:3});
@@ -44,11 +44,11 @@ test('PMS : isolation des équipes, consultation salariée et droits de saisie',
  assert.throws(()=>change(d,manager,n=>n.pmsReviews[0].reviewNote='Faux avis DCH'),{status:403});
  assert.throws(()=>change(d,manager,n=>n.pmsReviews[0].employeeId='e2'),{status:403});
 });
-test('PMS : soumission complète et validation DCH distincte de la saisie manager',()=>{
- const incomplete=created();incomplete.pmsReviews[0].metrics[0].actual=null;assert.throws(()=>change(incomplete,manager,n=>n.pmsReviews[0].status='À valider'),/complet/);
- let d=created();assert.equal(d.pmsReviews[0].updatedBy,manager.name);
+test('PMS : soumission complète et validation DCH, accès manager en lecture seule',()=>{
+ const incomplete=created();incomplete.pmsReviews[0].metrics[0].actual=null;assert.throws(()=>change(incomplete,dch,n=>n.pmsReviews[0].status='À valider'),/complet/);
+ let d=created();assert.equal(d.pmsReviews[0].updatedBy,dch.name);
  assert.throws(()=>change(d,manager,n=>{n.pmsReviews[0].status='Validé';n.pmsReviews[0].reviewNote='Faux';}),{status:403});
- d=change(d,manager,n=>n.pmsReviews[0].status='À valider');assert.throws(()=>change(d,manager,n=>n.pmsReviews[0].comments='Retouche'),{status:403});
+ d=change(d,dch,n=>n.pmsReviews[0].status='À valider');assert.throws(()=>change(d,manager,n=>n.pmsReviews[0].comments='Retouche'),{status:403});
  assert.throws(()=>change(d,dch,n=>{n.pmsReviews[0].status='Validé';n.pmsReviews[0].reviewNote='Avis';n.pmsReviews[0].metrics[0].actual=100;}),{status:403});
 });
 test('PMS : scores validés figés, historique vérifié, réouverture DCH et notification',()=>{
@@ -63,7 +63,7 @@ test('PMS : direction limitée aux agrégats validés et sauvegardes anciennes c
  const d=approved(),view=visibleDocument(d,direction);assert.deepEqual(view.pmsReviews,[]);assert.equal(view.analytics.pms.reviews,1);assert.equal(view.analytics.pms.performance,75);assert.equal(view.analytics.pms.periods.length,1);
  assert(!JSON.stringify(view).includes('CONFIDENTIEL'));assert(!JSON.stringify(view).includes('Registre de contrôle'));assert(!JSON.stringify(view).includes('Consolider le contrôle'));
  const old=fixture();delete old.pmsReviews;validateDocument(old);assert.deepEqual(old.pmsReviews,[]);assert.equal(summarizePms(old).performance,null);
- const saved=change(old,manager,n=>n.pmsReviews.push(review()));assert.equal(saved.employees.length,2);
+ const saved=change(old,dch,n=>n.pmsReviews.push(review()));assert.equal(saved.employees.length,2);
 });
 test('API PMS : cycle complet et conflit de révision persistés dans Postgres',async()=>{
  const pg=new PGlite();try{
@@ -74,7 +74,7 @@ test('API PMS : cycle complet et conflit de révision persistés dans Postgres',
   const load=async()=>(await handler(request())).json();
   const update=async(s,fn)=>{const after=structuredClone(s.state);fn(after);const result=await handler(request({revision:s.revision,operations:diffDocuments(s.state,after)}));assert.equal(result.status,200,await result.clone().text());return result.json();};
   let s=await load();s=await update(s,n=>n.employees=fixture().employees);
-  identity={...manager,roles:['manager']};s=await load();s=await update(s,n=>n.pmsReviews.push(review()));const stale=structuredClone(s);
+  s=await load();s=await update(s,n=>n.pmsReviews.push(review()));const stale=structuredClone(s);
   s=await update(s,n=>n.pmsReviews[0].status='À valider');
   const conflict=await handler(request({revision:stale.revision,operations:[]}));assert.equal(conflict.status,409);
   identity={...dch,roles:['dch']};s=await load();s=await update(s,n=>{n.pmsReviews[0].status='Validé';n.pmsReviews[0].reviewNote='Validé après contrôle.';});

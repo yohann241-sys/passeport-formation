@@ -9,6 +9,7 @@ const mapping=suggestMapping(headers);
 const manager={id:'mgr',email:'manager@example.test',name:'Manager vérifié',role:'manager'};
 const dch={id:'dch',email:'dch@example.test',name:'DCH vérifiée',role:'dch'};
 const direction={id:'dg',email:'direction@example.test',name:'Direction',role:'direction'};
+const editor={id:'admin',role:'admin',name:'Service formation',email:'admin@example.test'};
 const other={...manager,id:'other',email:'other@example.test'};
 const change=(doc,actor,fn)=>{const next=structuredClone(doc);fn(next);return applyOperations(doc,diffDocuments(doc,next),actor,'Contrôle');};
 function fixture(){const d=emptyDocument();d.employees=[{id:'e1',nom:'IDENTITE_PRIVEE',prenom:'Test',matricule:'001',service:'Accueil',email:'salarie@example.test',managerEmail:manager.email,skills:[]}];return d;}
@@ -38,28 +39,28 @@ test('indicateurs : dossiers N/O exclus et dénominateurs cohérents',()=>{
  const a=summarizeDocument(d,'2026-03-01');assert.equal(a.observed,1);assert.equal(a.transferred,1);assert.equal(a.expected,2);assert.equal(a.onTime,2);assert.equal(a.hours,4);assert.equal(a.withPlan,1);
 });
 test('messagerie : auteur vérifié, destinataires filtrés et notification réservée aux destinataires',()=>{
- const d=change(fixture(),manager,n=>n.messages.push(msg()));const m=d.messages[0];assert.equal(m.senderId,manager.id);assert.equal(m.senderName,manager.name);assert.equal(m.senderRole,'manager');assert.equal(d.notifications.length,1);
- assert.equal(visibleDocument(d,dch).messages.length,1);assert.equal(visibleDocument(d,dch).notifications.length,1);assert.equal(visibleDocument(d,other).messages.length,0);assert.equal(visibleDocument(d,other).notifications.length,0);assert.equal(visibleDocument(d,manager).messages.length,1);assert.equal(visibleDocument(d,manager).notifications.length,0);
+ const d=change(fixture(),editor,n=>n.messages.push(msg()));const m=d.messages[0];assert.equal(m.senderId,editor.id);assert.equal(m.senderName,editor.name);assert.equal(m.senderRole,'admin');assert.equal(d.notifications.length,1);
+ assert.equal(visibleDocument(d,dch).messages.length,1);assert.equal(visibleDocument(d,dch).notifications.length,1);assert.equal(visibleDocument(d,other).messages.length,0);assert.equal(visibleDocument(d,other).notifications.length,0);assert.equal(visibleDocument(d,editor).messages.length,1);assert.equal(visibleDocument(d,manager).notifications.length,0);
 });
 test('messagerie : consultation par destinataire, falsification et lecture d’autrui refusées',()=>{
- let d=change(fixture(),manager,n=>n.messages.push(msg()));
+ let d=change(fixture(),editor,n=>n.messages.push(msg()));
  d=change(d,dch,n=>n.messages[0].readBy.push(dch.id));assert(d.messages[0].readBy.includes(dch.id));
  assert.throws(()=>change(d,dch,n=>n.messages[0].body='Changé'),{status:403});assert.throws(()=>change(d,other,n=>n.messages[0].readBy.push(other.id)),{status:403});assert.throws(()=>change(d,dch,n=>n.messages[0].readBy.push('autre-id')),{status:403});
  const n=d.notifications[0];d=change(d,dch,x=>x.notifications[0].readBy.push(dch.id));assert(d.notifications[0].readBy.includes(dch.id));assert.throws(()=>change(d,other,x=>x.notifications[0].readBy.push(other.id)),{status:403});assert.throws(()=>change(d,dch,x=>x.notifications[0].title='Faux'),{status:403});assert.equal(d.notifications[0].title,n.title);
 });
-test('messagerie : échanges direction et réponses autorisés sans ouvrir les passeports',()=>{
- let d=change(fixture(),manager,n=>n.messages.push(msg('direction')));
+test('messagerie : réception par la direction en lecture seule sans ouvrir les passeports',()=>{
+ let d=change(fixture(),editor,n=>n.messages.push(msg('direction')));
  const response={...msg(),id:'m2',audience:{roles:[],emails:[manager.email]}};
- d=change(d,direction,n=>n.messages.push(response));assert.equal(visibleDocument(d,direction).messages.length,2);assert.equal(visibleDocument(d,manager).messages.length,2);assert.deepEqual(visibleDocument(d,direction).employees,[]);
+ assert.throws(()=>change(d,direction,n=>n.messages.push(response)),{status:403});assert.equal(visibleDocument(d,direction).messages.length,1);assert.equal(visibleDocument(d,manager).messages.length,0);assert.deepEqual(visibleDocument(d,direction).employees,[]);
  assert.throws(()=>change(d,other,n=>n.messages.push({...msg(),id:'m3',audience:{roles:[],emails:['salarie@example.test']}})),{status:403});
  assert.throws(()=>change(d,manager,n=>n.notifications.push({id:'forged',audience:{roles:['dch'],emails:[]},readBy:[]})),{status:403});
 });
 test('demandes et décisions : notifications automatiques sans fuite vers une autre équipe',()=>{
- let d=change(fixture(),manager,n=>n.records.push({id:'r',employeeId:'e1',courseId:'F01',decision:'Proposée',sessionId:null,evaluations:{},attendance:{}}));
+ let d=change(fixture(),editor,n=>n.records.push({id:'r',employeeId:'e1',courseId:'F01',decision:'Proposée',sessionId:null,evaluations:{},attendance:{}}));
  assert.equal(visibleDocument(d,dch).notifications[0].title,'Nouvelle demande de formation');assert.equal(visibleDocument(d,other).notifications.length,0);
- d=change(d,dch,n=>n.records[0].decision='Validée');assert.equal(visibleDocument(d,manager).notifications[0].title,'Décision sur une formation');
+ d=change(d,dch,n=>n.records[0].decision='Validée');assert.equal(visibleDocument(d,manager).notifications.at(-1).title,'Décision sur une formation');
 });
 test('documents V3 : collections de messages ajoutées sans changer les dossiers existants',()=>{
  const old=fixture();delete old.messages;delete old.notifications;const before=structuredClone(old.employees);
- const d=change(old,manager,n=>{n.messages=[msg()];n.notifications=[];});assert.deepEqual(d.employees,before);assert.equal(d.messages.length,1);
+ const d=change(old,editor,n=>{n.messages=[msg()];n.notifications=[];});assert.deepEqual(d.employees,before);assert.equal(d.messages.length,1);
 });

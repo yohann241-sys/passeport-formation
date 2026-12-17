@@ -1,3 +1,4 @@
+import {inScope} from './scope.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 export const MAX_CERTIFICATE_BYTES=3*1024*1024;
 const fail=(message,status=422)=>{throw Object.assign(Error(message),{status});};
@@ -24,7 +25,7 @@ export async function attachExternalCertificate(client,current,input,actor){
 
 export async function externalCertificateResponse(client,doc,actor,id){
  const r=doc.records.find(r=>r.externalCertificate?.id===id||r.certificateHistory?.some(c=>c.id===id)),employee=doc.employees.find(e=>e.id===r?.employeeId);
- const allowed=r&&employee&&(['admin','dch','academie'].includes(actor.role)||actor.role==='manager'&&lower(employee.managerEmail)===actor.email||actor.role==='collaborateur'&&lower(employee.email)===actor.email);
+ const allowed=r&&employee&&(['admin','dch','academie'].includes(actor.role)||inScope(doc,actor,employee));
  if(!allowed)fail('Certificat introuvable ou inaccessible.',404);
  const {rows:[file]}=await client.query('SELECT record_id,file_name,mime_type,file_bytes FROM walyah_passport_v3_certificates WHERE id=$1',[id]);
  if(!file||file.record_id!==r.id)fail('Certificat introuvable.',404);

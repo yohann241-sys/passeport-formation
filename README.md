@@ -1,6 +1,14 @@
-# Passeport de formation CDL · Walyah Académie · V4.19
+# Passeport de formation CDL · Walyah Académie · V4.20
 
-Mise à jour du 16 décembre 2026 : accès aux collaborateurs depuis les indicateurs par service et retour du menu circulaire dans une disposition compacte. Le projet complet conserve le PMS, les listes par service, les grilles d’évaluation, les imports et les exports groupés. Le site cible est https://passeportcdl.netlify.app/.
+## Pilotage et reporting · 17 décembre 2026
+
+Le compte professionnel du responsable et les rôles Identity `academie`, `académie` et `academy` disposent de la super administration. Le rôle `formateur` conserve ses droits pédagogiques antérieurs. Le rôle `admin` seul ne donne pas accès au registre. Le contrôle a lieu dans la fonction Netlify.
+
+1. Dans **Pilotage et reporting → Accès managers**, saisir les adresses de connexion des responsables de chaque service et enregistrer. Le compte doit déjà avoir le rôle Manager dans Netlify Identity. Une liste vide désactive l’accès du service. Chaque service attribué suit automatiquement les entrées et les changements d’affectation. Les anciens liens par fiche restent actifs en dehors des services et comptes configurés.
+2. Dans **Mes services**, le manager consulte les collaborateurs autorisés, leurs passeports, évaluations et bilans. La Direction consulte les indicateurs agrégés. Ces deux rôles sont en lecture seule. Leurs lectures de messages sont marquées localement pour la vue en cours.
+3. Dans **Registre et émargement**, ouvrir la feuille créée pour chaque séance. Dès le jour prévu, faire signer chaque participant sur l’appareil de l’Académie pour une session confirmée ou réalisée. La validation inscrit la présence. Renseigner les absences dans la session réalisée. L’impression PDF inclut les signatures. Le registre Excel reprend leurs horodatages. Le serveur conserve les tracés dans la table walyah_attendance_ink créée par la migration 20261217000100. La sauvegarde JSON ne contient pas les tracés. Une restauration conserve le registre privé, les affectations et la messagerie de la base.
+4. Dans **Rapport hebdomadaire**, choisir un jour de la semaine du lundi au dimanche. Les séances réalisées sont regroupées par session. Chaque collaborateur présent est compté une seule fois. Les heures dispensées additionnent les durées des séances. Les heures-participants multiplient chaque durée par l’effectif présent. Le statut externe suit le champ Formation externe de la session.
+5. Enregistrer les trois observations ou vérifier la synthèse et confirmer sa transmission. Chaque feuille réalisée de la semaine doit compter au moins un présent, toutes les présences doivent être renseignées et tous les présents doivent avoir signé. La Direction reçoit la synthèse par messagerie interne. Les archives gardent les versions transmises. Les signatures invalidées par une correction y figurent séparément.
 
 ## Accès directs par service et menu circulaire V4.19
 
@@ -147,7 +155,7 @@ La date réelle de réalisation et la date de saisie sont conservées séparéme
 
 Une demande de formation peut également être créée avec sa **date réelle de demande**, passée ou du jour, et sa date cible souhaitée. Le serveur conserve l’horodatage réel d’enregistrement au lieu d’écraser la date de demande par la date du jour.
 
-Chaque bloc de demande comporte **Modifier la demande** pour les comptes habilités. Le manager peut modifier une demande de son équipe tant qu’elle est proposée, sans session ni évaluation. L’administration, la DCH et l’Académie peuvent modifier les demandes dans leur périmètre. Les corrections de date de demande ou de date cible exigent un motif, et leur avant/après est enregistré avec l’auteur et la date réelle de correction.
+Chaque bloc de demande comporte **Modifier la demande** pour les comptes habilités. Le manager consulte les demandes de son équipe. L’administration, la DCH et l’Académie peuvent modifier les demandes dans leur périmètre. Les corrections de date de demande ou de date cible exigent un motif, et leur avant/après est enregistré avec l’auteur et la date réelle de correction.
 
 Le bouton **Corriger les dates** permet aux comptes administrateur, DCH et Académie d’ajuster les dates d’une session, y compris lorsqu’elle possède des évaluations. Les horaires, participants, présences et appréciations sont conservés. La modification concerne toute la session partagée. Le serveur vérifie les conflits de planning, les dates futures d’une session réalisée et la chronologie de l’état initial, de J0 et du suivi terrain. Une correction incompatible est refusée sans écriture partielle. Les dates antérieures et le motif sont consultables dans l’historique du bloc de formation.
 
@@ -163,7 +171,7 @@ Les contrôles de rôle et le calcul des dossiers associés sont effectués côt
 
 Le journal conserve l’auteur et les identifiants supprimés. Comme pour les autres écritures, la version précédente du document est conservée dans l’historique de base. Il n’y a pas de corbeille individuelle dans l’interface. Les sauvegardes et l’opération de restauration complète administrateur restent disponibles.
 
-Les comptes managers, Académie, direction et collaborateurs ne peuvent pas supprimer les employés. La suppression directe d’un bilan PMS isolé reste bloquée ; ses données sont retirées lorsque son salarié est supprimé.
+Les comptes managers, formateurs, direction et collaborateurs ne peuvent pas supprimer les employés. La suppression directe d’un bilan PMS isolé reste bloquée ; ses données sont retirées lorsque son salarié est supprimé.
 
 ## Rubrique PMS
 
@@ -173,7 +181,7 @@ Accès depuis l’accueil, la navigation secondaire et chaque passeport individu
 - Pour chaque indicateur : taux initial facultatif, cible, taux mesuré, poids, source de la mesure, action de progrès, échéance et formation du passeport liée à l’action.
 - Les valeurs sont des **taux de réussite ou de conformité**, entre 0 et 100. Une valeur plus élevée traduit un meilleur résultat. Exemple : taux de dossiers conformes, taux de présences, taux de prises en charge dans le délai attendu. Transformer un délai brut ou un nombre d’incidents en taux de respect de l’objectif avant saisie.
 - Les cibles et les poids sont définis pour chaque bilan. Aucun seuil de classement des salariés n’est imposé.
-- Création et modification du brouillon par le manager de l’équipe, la DCH ou l’administration. Une mesure renseignée exige une source. Les périodes futures permettent de préparer les objectifs, sans résultat mesuré.
+- Création et modification du brouillon par la DCH ou l’administration. Une mesure renseignée exige une source. Les périodes futures permettent de préparer les objectifs, sans résultat mesuré.
 - Soumission à la DCH après fin de période, mesures complètes et appréciation du manager. Le manager ne peut plus retoucher un bilan soumis.
 - Validation DCH avec une appréciation distincte. Les scores sont figés lors de la validation. La DCH peut rouvrir un brouillon ; les versions précédentes sont conservées. Un bilan PMS isolé ne peut pas être supprimé ; il est retiré avec le dossier de son salarié lors d’une suppression d’employé.
 - Notifications internes lors de la soumission et de la validation.
@@ -190,7 +198,7 @@ Les anciennes archives PMS importées sont conservées. Elles ne sont pas conver
 
 **Indice formation** = nombre de formations avec transfert observé de niveau 3 ou 4 et présence complète à une session réalisée / nombre de formations observées de niveau 1 à 4 × 100. La date de l’avis manager doit appartenir à la période du bilan et les formations refusées sont exclues. Les N/O sont exclus du dénominateur.
 
-**Score global** = score PMS × (100 − poids formation) / 100 + indice formation × poids formation / 100. Le poids formation est laissé vide à la création : la DCH et le manager le définissent. Sans pondération, les deux indices restent séparés. Une composante requise absente laisse le score global non calculé. Un poids de 0 utilise uniquement le PMS ; un poids de 100 utilise uniquement l’indice formation.
+**Score global** = score PMS × (100 − poids formation) / 100 + indice formation × poids formation / 100. Le poids formation est laissé vide à la création : la DCH et l’administration le définissent. Sans pondération, les deux indices restent séparés. Une composante requise absente laisse le score global non calculé. Un poids de 0 utilise uniquement le PMS ; un poids de 100 utilise uniquement l’indice formation.
 
 ## Accès
 
@@ -198,10 +206,10 @@ Les anciennes archives PMS importées sont conservées. Elles ne sont pas conver
 | --- | --- |
 | admin | Tous les bilans ; administration et validation tracées. |
 | dch | Tous les bilans ; saisie, validation et réouverture. |
-| manager | Bilans des salariés rattachés par `managerEmail` ; brouillon et soumission. |
+| manager | Consultation des seuls salariés de son périmètre. |
 | collaborateur | Consultation de ses propres bilans validés. |
 | direction | Agrégats des bilans validés, sans dossiers individuels, preuves ou commentaires. |
-| academie | Les évaluations de formation restent accessibles ; les bilans PMS individuels ne sont pas retournés. |
+| academie | Super administration, gestion du PMS, du registre et du reporting. |
 
 Les contrôles sont effectués côté serveur. Le sélecteur de tableau de bord administrateur ne change pas les droits du compte connecté. Aucun import ne crée un compte ni n’attribue un rôle.
 
@@ -219,7 +227,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.11.0` et `V4.11 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.20.0` et `V4.20 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.

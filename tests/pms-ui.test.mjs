@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -55,8 +55,8 @@ test('service : indicateurs cohérents avec les variantes de libellés, dossiers
 test('interface PMS : navigation, rendu des bilans, échappement et périmètres de rôles',async()=>{
  const ctx=await interfaceContext();vm.runInContext(`state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',service:'Accueil',skills:[]}];authUser={id:'m',role:'manager'};state.pmsReviews=[{id:'p1',employeeId:'e1',periodStart:'2026-01-01',periodEnd:'2026-01-31',status:'Brouillon',trainingWeight:0,comments:'<script>test</script>',reviewNote:'',metrics:[{id:'m1',category:'Qualité',label:'Conformité',baseline:60,target:80,actual:60,weight:1,evidence:'Contrôle',action:'',dueDate:'',recordId:''}]}];`,ctx);
  assert(vm.runInContext('allowedNav().some(n=>n[0]===\'pms\')',ctx));
- const list=vm.runInContext('pmsView()',ctx);assert.match(list,/Nouveau bilan PMS/);assert.match(list,/75 %/);
- const detail=vm.runInContext('pmsView(\'p1\')',ctx);assert.match(detail,/Soumettre à la DCH/);assert.match(detail,/&lt;script&gt;test&lt;\/script&gt;/);assert(!detail.includes('<script>test'));
+ const list=vm.runInContext('pmsView()',ctx);assert.doesNotMatch(list,/Nouveau bilan PMS/);assert.match(list,/75 %/);
+ const detail=vm.runInContext('pmsView(\'p1\')',ctx);assert.doesNotMatch(detail,/Soumettre à la DCH/);assert.match(detail,/&lt;script&gt;test&lt;\/script&gt;/);assert(!detail.includes('<script>test'));
  vm.runInContext("authUser.role='academie'",ctx);assert(!vm.runInContext('allowedNav().some(n=>n[0]===\'pms\')',ctx));
  vm.runInContext("authUser.role='direction'",ctx);const summary=vm.runInContext('pmsView()',ctx);assert.match(summary,/Performance par service/);assert(!summary.includes('Exemple TEST'));assert(!summary.includes('Nouveau bilan'));
 });
@@ -84,7 +84,7 @@ test('interface historique : actions de correction et de modification limitées 
  const ctx=await interfaceContext();vm.runInContext("authUser={role:'dch'};state=blankState();state.employees=[{id:'e1',nom:'TEST',matricule:'001',service:'Accueil',skills:[]}];state.sessions=[{id:'s1',courseId:'F01',status:'Réalisée',occurrences:[{id:'o',date:'2025-01-01',start:'08:00',end:'10:00'}]}];state.records=[{id:'r',employeeId:'e1',courseId:'F01',sessionId:'s1',decision:'Validée',createdDate:'2024-12-01',priority:'P1',targetDate:'',evaluations:{},attendance:{o:'Présent'}}];",ctx);
  assert.match(vm.runInContext('recordCard(state.records[0])',ctx),/Corriger les dates/);
  vm.runInContext("authUser.role='manager'",ctx);assert.equal(vm.runInContext('canEditTrainingRequest(state.records[0])',ctx),false);assert(!vm.runInContext('recordCard(state.records[0])',ctx).includes('session-dates-correct'));
- vm.runInContext("state.records[0].decision='Proposée';state.records[0].sessionId=null",ctx);assert.equal(vm.runInContext('canEditTrainingRequest(state.records[0])',ctx),true);
+ vm.runInContext("state.records[0].decision='Proposée';state.records[0].sessionId=null",ctx);assert.equal(vm.runInContext('canEditTrainingRequest(state.records[0])',ctx),false);
 });
 
 test('interface groupe : export Excel, attestations internes et certificats originaux séparés',async()=>{
@@ -166,4 +166,20 @@ test('interface export : les grilles du bilan et des formations figurent dans un
  vm.runInContext(`state=blankState();state.employees=[{id:'e',matricule:'001',nom:'TEST',prenom:'Exemple',service:'Accueil',skills:[],baselineGrid:{version:1,criteria:[{id:'c',category:'Prérequis du poste',label:'Critère initial',expected:3,level:null,weight:1,comment:'Pas encore observé',action:''}],tests:[]}}];XLSX.writeFile=(book,name)=>{exportedAssessment=book;};evaluationExport();`,ctx);
  assert.equal(vm.runInContext("XLSX.utils.sheet_to_json(exportedAssessment.Sheets['Grilles individuelles'])[0].libelle",ctx),'Critère initial');
  assert.equal(vm.runInContext("XLSX.utils.sheet_to_json(exportedAssessment.Sheets['Grilles individuelles'])[0].niveau",ctx),'N/O');
+});
+test('Accès au pilotage et espace manager selon le compte connecté',async()=>{
+ const ctx=await interfaceContext();
+ const run=source=>vm.runInContext(source,ctx);
+ run("state=blankState();state.employees=[{id:'e1',nom:'EXEMPLE',prenom:'Anne',service:'Accueil',matricule:'1',skills:[]}];authUser={role:'admin',academy:true};location.hash='#academy';");
+ assert.equal(run("route().view"),'academy');
+ assert.match(run('dashboardView()'),/Pilotage et reporting/);
+ assert.match(run("academyView('access')"),/Accueil/);
+ assert.match(run("academyView('week')"),/Actions correctives engagées/);
+ assert.match(run("academyView('archive')"),/Historique des transmissions/);
+ for(const role of ['manager','direction','dch','admin','academie','collaborateur']){
+  run("authUser={role:'"+role+"'};dashboardRole='academie';location.hash='#academy/week'");
+  assert.equal(run("route().view"),'dashboard');assert.equal(run("academyView('week')"),'');
+  run("location.hash='#services'");assert.equal(run('route().view'),role==='manager'?'services':'dashboard');
+  if(role==='manager'){assert.match(run('managerServices()'),/EXEMPLE/);assert.match(run('managerServices()'),/#employees\?service=Accueil/);}
+ }
 });

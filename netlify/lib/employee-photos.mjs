@@ -1,3 +1,4 @@
+import {inScope} from './scope.mjs';
 import sharp from 'sharp';
 import {createHash,randomUUID} from 'node:crypto';
 
@@ -45,7 +46,7 @@ export async function changeEmployeePhoto(client,current,input,actor){
 
 export async function employeePhotoResponse(client,doc,actor,id){
  const employee=doc.employees.find(employee=>employee.photo?.id===id);
- const allowed=employee&&(writers.includes(actor.role)||actor.role==='manager'&&lower(employee.managerEmail)===lower(actor.email)||actor.role==='collaborateur'&&lower(employee.email)===lower(actor.email));
+ const allowed=employee&&(writers.includes(actor.role)||inScope(doc,actor,employee));
  if(!allowed)fail('Photo introuvable ou inaccessible.',404);
  const {rows:[file]}=await client.query('SELECT employee_id,mime_type,file_bytes FROM walyah_passport_v3_employee_photos WHERE id=$1',[id]);
  if(!file||file.employee_id!==employee.id||file.mime_type!=='image/jpeg')fail('Photo introuvable.',404);

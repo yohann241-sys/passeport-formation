@@ -1,0 +1,172 @@
+'use strict';
+const acModel=()=>WalyahExperience.academy;
+const acData=()=>state.academyData||{};
+const acSheets=()=>acModel().sheets(state,courses());
+const acButton=(text,action,key='',kind='')=>`<button type="button" class="btn ${kind}" data-ac="${action}" data-key="${esc(key)}">${text}</button>`;
+const acTime=at=>new Date(at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Libreville'});
+let acDay='',acFilter='',acPerson='';
+function managerServices(){
+ if(realRole()!=='manager')return '';
+ const groups=WalyahExperience.employeeServiceGroups(state);
+ return heading('Mes services','Consultation des collaborateurs rattachés à votre compte.','','ESPACE MANAGER · LECTURE SEULE')+
+ (groups.map(g=>`<section class="panel ac-card"><div class="panel-head"><h2><a href="${esc(employeeServiceHref(g.service,g.unassigned))}">${esc(g.label)} · ${g.total} →</a></h2></div>
+ <div class="ac-team">${g.employees.map(e=>`<a href="#employees/${esc(e.id)}">${employeeAvatar(e,'small')}<span><strong>${esc(fullName(e))}</strong><small>${esc(e.poste)} · ${esc(e.matricule)}</small></span></a>`).join('')}</div></section>`).join('')||empty('Aucun rattachement','L’Académie peut associer votre adresse professionnelle à un service dans les accès managers.'));
+}
+function academyView(id){
+ if(!authUser?.academy)return '';
+ if(!id){acPerson='';acFilter='';}
+ const tab=['week','access','archive'].includes(id)?id:'register';
+ const tabs=[['register','Registre et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['access','Accès managers']];
+ return heading('Pilotage et reporting','Académie CDL · Accès réservé',btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
+ `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`+
+ (tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
+}
+function acGrants(){
+ const grants=acData().grants||[],groups=WalyahExperience.employeeServiceGroups(state).filter(g=>!g.unassigned);
+ const key=WalyahExperience.serviceLabelKey;
+ for(const g of grants)if(!groups.some(x=>key(x.service)===g.key))groups.push({service:g.service,total:0,employees:[]});
+ return `<section class="panel ac-card"><h2>Managers par service</h2><p>Utilisez l’adresse de connexion d’un compte disposant du rôle Manager. Une affectation donne accès en lecture à tous les collaborateurs du service, y compris les nouveaux arrivants.</p>
+ <p class="muted">Sans affectation explicite, chaque manager voit les fiches qui portent son adresse. Les affectations par service remplacent ces liens individuels pour le service et le manager concernés.</p>
+ ${groups.map(g=>{
+ const grant=grants.find(x=>x.key===key(g.service));
+ const existing=[...new Set(g.employees.map(e=>e.managerEmail?.trim().toLowerCase()).filter(Boolean))];
+ return `<form class="ac-grant" data-service="${esc(g.service)}"><div><strong>${esc(g.service)} · ${g.total}</strong><small>${grant?grant.emails.length?'Service attribué':'Accès désactivé':'Fiches individuelles · '+esc(existing.join(', ')||'aucun manager')}</small></div>
+ <label class="field"><span>Adresses séparées par une virgule</span><input name="emails" type="email" multiple placeholder="manager@centre-diagnostic.com" value="${esc(grant?.emails.join(', ')||'')}"></label>
+ <button class="btn" type="submit">Enregistrer</button></form>`;
+ }).join('')||'<p>Aucun service renseigné.</p>'}</section>`;
+}
+function acRegister(){
+ const all=acSheets(),person=acPerson&&emp(acPerson);
+ const items=all.map((s,i)=>({s,i})).filter(({s})=>(!person||s.rows.some(r=>r.employeeId===person.id))&&(!acFilter||!s.complete&&s.status==='Réalisée'));
+ return `<section class="panel ac-card"><div class="panel-head"><div><h2>${person?esc(fullName(person)):'Feuilles d’émargement'} · ${items.length}</h2><p>Une feuille par séance. La signature confirme la présence dans le passeport.</p></div><div class="actions">${person?acButton('Tous les salariés','all'):''}${acButton(acFilter?'Toutes les séances':'Réalisées à compléter','filter')}${items.length?acButton('Exporter le registre Excel','excel'):''}</div></div>
+ ${items.length?`<div class="table-wrap"><table><thead><tr><th>Date et durée</th><th>Thématique et formateur</th><th>Services</th><th>Émargement</th><th></th></tr></thead><tbody>${items.map(({s,i})=>`<tr><td>${fmt(s.date)}<small>${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</small></td><td><strong>${esc(s.theme)}</strong><small>${esc(s.trainer)} · ${s.external?'Externe':'Interne'}</small></td><td>${esc(s.services.join(', ')||'À renseigner')}</td><td>${pill(s.status!=='Réalisée'?s.status:s.complete?'Complète':'À compléter',s.complete?'green':'amber')}<small>${s.signed} signature(s) · ${s.rows.length} inscrit(s)</small></td><td>${acButton('Ouvrir','sheet',i,'small soft')}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucune séance à afficher','Les séances apparaissent automatiquement depuis le planning.')}</section>`;
+}
+function acSheet(s,index,print=false){
+ const signing=['Confirmée','Réalisée'].includes(s.status)&&s.date<=today();
+ return `<div class="ac-card"><div class="eyebrow">ACADÉMIE CDL · FEUILLE D’ÉMARGEMENT</div><h2>${esc(s.theme)}</h2>
+ <p><strong>${fmt(s.date)} · ${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</strong><br>${s.external?'Formateur externe':'Formateur interne'} · ${esc(s.trainer)} ${esc(s.provider)}<br>Services et unités · ${esc(s.services.join(', ')||'À compléter')}</p>
+ <p>${esc(s.status)} · ${s.signed} signature(s) · ${s.present} présent(s) · ${s.rows.length} inscrit(s)</p>
+ ${!print&&!signing?'<p class="note warn">La signature est ouverte à partir du jour prévu, pour une session confirmée ou réalisée.</p>':''}
+ <div class="table-wrap"><table><thead><tr><th>Nom et prénom</th><th>Service</th><th>Présence</th><th>Signature</th></tr></thead><tbody>${s.rows.map((r,j)=>`<tr><td>${esc(r.name)}<small>${esc(r.matricule)}</small></td><td>${esc(r.service||'À compléter')}</td><td>${esc(r.attendance)}</td><td>${r.signature?`<img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(r.signature.id)}" alt="Signature"><small>${acTime(r.signature.at)}</small>`:!print&&signing&&!['Absent','Excusé'].includes(r.attendance)?acButton('Signer','sign',index+','+j,'primary small'):'—'}</td></tr>`).join('')}</tbody></table></div>
+ ${print?'':`<div class="form-actions">${acButton('Session et absences','session',index)}${acButton('Imprimer / PDF','print',index,'soft')}</div>`}</div>`;
+}
+function acOpen(i){modal('Émargement',acSheet(acSheets()[i],i),'SUIVI ADMINISTRATIF');}
+async function acSave(command,label){
+ const editing=command.action==='sign'&&$('#ac-notes')?.dataset.dirty?acRead():null;
+ const ok=await save(()=>{},label,{academyCommand:command});
+ if(ok){
+  close();render();
+  const form=$('#ac-notes');
+  if(form&&editing&&form.dataset.start===editing.day){
+   for(const [key,value] of Object.entries(editing.notes))form.elements[key].value=value;
+   form.dataset.dirty='true';
+  }
+  toast(label);
+ }
+ return ok;
+}
+function acSign(i,j){
+ const s=acSheets()[i],r=s.rows[j];
+ modal('Signature du participant',`<div class="ac-card"><h2>${esc(r.name)}</h2><p>${esc(r.service)} · ${esc(r.matricule)}</p><p>Je confirme ma présence à la formation « ${esc(s.theme)} » du ${fmt(s.date)}, de ${s.start} à ${s.end}, animée par ${esc(s.trainer)}.</p>
+ <canvas id="ac-pad" width="600" height="210" aria-label="Tracer sa signature"></canvas><small>Signez avec le doigt, un stylet ou la souris.</small>
+ <div class="form-actions">${acButton('Retour','sheet',i)}<button class="btn" id="ac-erase">Effacer le tracé</button><button class="btn primary" id="ac-confirm" disabled>Valider ma signature</button></div></div>`,'ACADÉMIE CDL · ÉMARGEMENT');
+ const pad=$('#ac-pad'),ctx=pad.getContext('2d'),ink=[],confirm=$('#ac-confirm');
+ let pointer=null,total=0;
+ ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#132c50';
+ function draw(ev){
+  if(pointer!==ev.pointerId||total>=2400)return;
+  const b=pad.getBoundingClientRect(),stroke=ink.at(-1),last=stroke.at(-1);
+  const point=[Math.max(0,Math.min(600,Math.round((ev.clientX-b.left)*600/b.width))),Math.max(0,Math.min(210,Math.round((ev.clientY-b.top)*210/b.height)))];
+  if(last&&Math.hypot(point[0]-last[0],point[1]-last[1])<2)return;
+  if(last){ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(...point);ctx.stroke();}
+  stroke.push(point);confirm.disabled=++total<4;
+ }
+ pad.onpointerdown=ev=>{if(pointer!==null||ink.length>=96||total>=2400)return;pointer=ev.pointerId;pad.setPointerCapture(pointer);ink.push([]);draw(ev);};
+ pad.onpointermove=draw;pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=ev=>{if(pointer===ev.pointerId)pointer=null;};
+ $('#ac-erase').onclick=()=>{ink.length=total=0;pointer=null;ctx.clearRect(0,0,600,210);confirm.disabled=true;};
+ confirm.onclick=async()=>{
+  confirm.disabled=true;
+  if(await acSave({action:'sign',recordId:r.recordId,occurrenceId:s.occurrenceId,sessionId:s.sessionId,ink},'Signature enregistrée'))acOpen(i);
+  else confirm.disabled=false;
+ };
+}
+function acReport(){
+ const all=acSheets(),w=acModel().weekly(all,acDay||today()),data=acData();
+ const sent=data.sent?.filter(x=>x.start===w.start).at(-1),draft=data.drafts?.find(x=>x.start===w.start);
+ const notes=(draft||sent)?.notes||{};
+ const categories=[['Thématiques dispensées',w.themes],['Services et unités bénéficiaires',w.services],['Formateurs internes',w.internal],['Formateurs externes',w.external]];
+ return `<div class="ac-period">${acButton('←','previous')}<label>Semaine du <input class="control" type="date" id="ac-day" value="${w.start}"> au ${fmt(w.end)}</label>${acButton('→','next')}${acButton('Cette semaine','now')}${draft?pill('Brouillon du '+acTime(draft.at),'amber'):sent?pill('Transmis le '+acTime(sent.at),'green'):''}</div>
+ <div class="stats">${stat('Sessions réalisées',w.sessions,w.occurrences+' séance(s) cette semaine','calendar')}${stat('Collaborateurs formés',w.people,'Présents distincts','users')}${stat('Durée dispensée',acModel().duration(w.minutes),acModel().duration(w.personMinutes)+' cumulées par les participants','clock')}${stat('Émargements',w.signatures+' / '+w.presences,'Signatures sur présences','clipboard')}</div>
+ ${w.incomplete?`<div class="note warn">${w.incomplete} feuille(s) à compléter avant transmission. ${all.map((s,i)=>s.date>=w.start&&s.date<=w.end&&!s.complete&&s.status==='Réalisée'?acButton(esc(s.theme)+' · '+fmt(s.date),'sheet',i,'small'):'').join('')}</div>`:''}
+ <section class="panel ac-card"><div class="ac-columns">${categories.map(([label,items])=>`<div><h3>${label}</h3><p>${esc(items.join(' · ')||'Aucun')}</p></div>`).join('')}</div>
+ <form id="ac-notes" data-start="${w.start}">${[['issues','Difficultés et insuffisances constatées sur le terrain'],['actions','Actions correctives engagées'],['needs','Besoins de formation pour la semaine suivante']].map(([key,label])=>`<label class="field"><span>${label}</span><textarea rows="3" name="${key}" maxlength="900" required>${esc(notes[key]||'')}</textarea></label>`).join('')}
+ <p class="muted">La Direction reçoit uniquement la synthèse dans sa messagerie interne. N’inscrivez aucun nom de participant dans vos observations.</p>
+ <div class="form-actions">${acButton('Enregistrer le brouillon','draft')}${acButton('Imprimer / PDF','report-print')}<button class="btn primary" ${w.incomplete||w.start>today()?'disabled':''}>Vérifier avant transmission</button></div></form></section>`;
+}
+function acArchive(){
+ const older=(acData().signatures||[]).filter(s=>s.archivedAt);
+ const history=older.length?`<section class="panel ac-card"><h2>Émargements antérieurs à une correction</h2><p>Ces signatures restent attachées aux informations d’origine et sont exclues de la feuille en cours.</p>${older.slice().reverse().map(s=>`<details><summary>${fmt(s.date)} · ${esc(s.theme)} · ${esc(s.name)}</summary><p>${esc(s.service)} · ${esc(s.trainer)} · ${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</p><img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(s.id)}" alt="Signature archivée"><small>Signé le ${acTime(s.at)} · archivé le ${acTime(s.archivedAt)}</small></details>`).join('')}</section>`:'';
+ return `<section class="panel ac-card"><h2>Historique des transmissions à la Direction</h2>${(acData().sent||[]).map((v,i)=>`<details><summary>Semaine du ${fmt(v.start)} · transmis le ${acTime(v.at)}</summary><div class="ac-summary">${esc(v.body)}</div>${acButton('Imprimer / PDF','archive',i)}</details>`).reverse().join('')||'<p>Aucun rapport transmis.</p>'}</section>`+history;
+}
+function acRead(){
+ const form=$('#ac-notes'),day=form.dataset.start,notes=Object.fromEntries(new FormData(form));
+ return {day,notes,body:acModel().reportText(acModel().weekly(acSheets(),day),notes)};
+}
+function acPrint(body){printHTML(`<article class="print-passport"><h1>Rapport hebdomadaire</h1><div class="ac-summary">${esc(body)}</div></article>`,'Rapport hebdomadaire · Académie CDL');}
+function acExcel(){
+ const rows=[];
+ for(const s of acSheets()){
+  if(acFilter&&(s.complete||s.status!=='Réalisée'))continue;
+  for(const r of s.rows.length?s.rows:[{}]){
+   if(acPerson&&acPerson!==r.employeeId)continue;
+   rows.push({Session:s.sessionId,Date:s.date,Début:s.start,Fin:s.end,'Durée (minutes)':s.minutes,Thématique:s.theme,Formateur:s.trainer,Type:s.external?'Externe':'Interne',Statut:s.status,Matricule:r.matricule,'Nom et prénom':r.name,Service:r.service,Présence:r.attendance,'Signature recueillie le':r.signature?acTime(r.signature.at):''});
+  }
+ }
+ const wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Registre');
+ XLSX.writeFile(wb,'Registre_Academie_CDL_'+today()+'.xlsx');
+}
+document.addEventListener('submit',async ev=>{
+ if(!authUser?.academy)return;
+ const f=ev.target;
+ if(f.id==='ac-notes'){
+  ev.preventDefault();
+  const {body,day,notes}=acRead();
+  modal('Vérifier le rapport',`<div class="ac-summary">${esc(body)}</div><div class="form-actions"><button class="btn" data-action="close">Revenir au brouillon</button><button id="ac-send" class="btn primary">Transmettre à la Direction</button></div>`,'MESSAGERIE INTERNE');
+  $('#ac-send').onclick=()=>acSave({action:'send',day,notes},'Rapport transmis à la Direction');
+ }else if(f.classList.contains('ac-grant')){
+  ev.preventDefault();
+  const service=f.dataset.service,emails=f.elements.emails.value.split(',').map(v=>v.trim()).filter(Boolean);
+  const info=emails.length?'Autoriser la consultation de tout le service '+service+' pour les managers suivants ?\n'+emails.join(', '):'Désactiver l’accès de tous les managers au service '+service+' ?';
+  if(window.confirm(info))await acSave({action:'grant',service,emails},'Accès du service enregistrés');
+ }
+});
+function acMove(day){
+ if($('#ac-notes')?.dataset.dirty&&!window.confirm('Changer de semaine sans enregistrer les modifications ?')){ $('#ac-day').value=$('#ac-notes').dataset.start;return; }
+ acDay=day;render();
+}
+document.addEventListener('change',ev=>{if(authUser?.academy&&ev.target.id==='ac-day'&&ev.target.value)acMove(ev.target.value);});
+document.addEventListener('click',async ev=>{
+ const t=ev.target.closest('[data-ac]');
+ if(!t||!authUser?.academy)return;
+ const {ac,key}=t.dataset;
+ switch(ac){
+  case 'all':acPerson='';render();break;
+  case 'person':acPerson=key;acFilter='';location.hash='academy/register';break;
+  case 'filter':acFilter=!acFilter;render();break;
+  case 'excel':acExcel();break;
+  case 'sheet':acOpen(+key);break;
+  case 'session':openSession(acSheets()[key].sessionId);break;
+  case 'sign':acSign(...key.split(',').map(Number));break;
+  case 'print':{
+   const s=acSheets()[key];
+   const area=$('#print-area');area.innerHTML=acSheet(s,key,true);
+   try{await Promise.all($$('img',area).map(img=>img.decode()));}catch{toast('Une signature ne se charge pas. Rechargez les dossiers avant impression.');return;}
+   close();window.print();area.innerHTML='';acOpen(+key);break;
+  }
+  case 'report-print':acPrint(acRead().body);break;
+  case 'archive':acPrint(acData().sent[key].body);break;
+  case 'draft':{const {day,notes}=acRead();await acSave({action:'draft',day,notes},'Brouillon enregistré');break;}
+  case 'previous':case 'next':case 'now':acMove(ac==='now'?today():addDays($('#ac-notes').dataset.start,ac==='next'?7:-7));break;
+ }
+});

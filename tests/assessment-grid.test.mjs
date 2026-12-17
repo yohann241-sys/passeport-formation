@@ -39,9 +39,9 @@ test('grille d’entrée : auteurs vérifiés, versions précédentes conservée
  assert.equal(visibleDocument(doc,{...manager,email:'autre@example.test'}).employees.length,0);
 });
 test('grille formation : rôle et verrouillage de chaque appréciation conservés',()=>{
- let doc=change(base(),manager,n=>n.records[0].evaluations.initial=initial());
- assert.equal(doc.records[0].evaluations.initial.author,manager.name);assert.equal(doc.records[0].evaluations.initial.grid.summary.testScore,0);
- doc=change(doc,manager,n=>n.records[0].evaluations.initial.grid.criteria[0].level=4);
+ let doc=change(base(),admin,n=>n.records[0].evaluations.initial=initial());
+ assert.equal(doc.records[0].evaluations.initial.author,admin.name);assert.equal(doc.records[0].evaluations.initial.grid.summary.testScore,0);
+ doc=change(doc,admin,n=>n.records[0].evaluations.initial.grid.criteria[0].level=4);
  assert.equal(doc.records[0].evaluationHistory.length,1);assert.equal(doc.records[0].evaluationHistory[0].grid.criteria[0].level,3);
  assert.throws(()=>change(doc,{...manager,email:'autre@example.test'},n=>n.records[0].evaluations.initial.grid.criteria[0].level=2),{status:403});
  assert.throws(()=>change(doc,{...manager,role:'collaborateur'},n=>n.records[0].evaluations.initial.grid.criteria[0].level=2),{status:403});

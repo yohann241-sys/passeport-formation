@@ -1,0 +1,16 @@
+import {serviceLabelKey} from '../../shared/employee-service.mjs';
+const lower=s=>String(s||'').trim().toLowerCase();
+export function managersFor(doc,e){
+ if(!e)return [];
+ const grants=doc.academyData?.grants||[];
+ const service=grants.find(g=>g.key===serviceLabelKey(e.service));
+ if(service)return service.emails;
+ const address=lower(e.managerEmail);
+ // Une affectation explicite remplace les anciens rattachements individuels.
+ return address&&!doc.academyData?.managedEmails?.includes(address)&&!grants.some(g=>g.emails.includes(address))?[address]:[];
+}
+export function inScope(doc,actor,e){
+ const email=lower(actor.email);
+ if(!email||!e)return false;
+ return actor.role==='manager'?managersFor(doc,e).includes(email):actor.role==='collaborateur'&&lower(e.email)===email;
+}

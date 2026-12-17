@@ -1,7 +1,7 @@
 'use strict';
 const historyCanWrite=()=>['admin','dch','academie'].includes(realRole());
 const historyActor=()=>authUser||{id:'demo',name:'Administrateur · aperçu local',role:'admin'};
-function canEditTrainingRequest(r){return r.origin!=='historical'&&(historyCanWrite()||realRole()==='manager'&&r.decision==='Proposée'&&!r.sessionId&&!Object.keys(r.evaluations||{}).length);}
+function canEditTrainingRequest(r){return r.origin!=='historical'&&historyCanWrite();}
 
 function proposalForm(employeeId='',courseId='',parentRecordId='',recordId=''){
  const existing=record(recordId);

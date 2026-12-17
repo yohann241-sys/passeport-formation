@@ -20,16 +20,16 @@ function evaluated(){
 }
 
 test('demandes rétroactives : date réelle conservée et date de saisie serveur distincte',()=>{
- const d=change(base(),manager,n=>n.records.push(pending())),r=d.records[0];
- assert.equal(r.createdDate,'2025-05-01');assert.equal(r.targetDate,'2025-06-01');assert.equal(r.proposer,manager.name);assert.equal(new Date(r.registeredAt).getUTCFullYear(),new Date().getUTCFullYear());assert.deepEqual(r.requestDateCorrections,[]);
- assert.throws(()=>change(base(),manager,n=>n.records.push({...pending(),createdDate:'2099-01-01'})),/date de demande/);
- assert.throws(()=>change(base(),manager,n=>n.records.push({...pending(),createdDate:'2025-02-30'})),/date de demande/);
+ const d=change(base(),admin,n=>n.records.push(pending())),r=d.records[0];
+ assert.equal(r.createdDate,'2025-05-01');assert.equal(r.targetDate,'2025-06-01');assert.equal(r.proposer,admin.name);assert.equal(new Date(r.registeredAt).getUTCFullYear(),new Date().getUTCFullYear());assert.deepEqual(r.requestDateCorrections,[]);
+ assert.throws(()=>change(base(),admin,n=>n.records.push({...pending(),createdDate:'2099-01-01'})),/date de demande/);
+ assert.throws(()=>change(base(),admin,n=>n.records.push({...pending(),createdDate:'2025-02-30'})),/date de demande/);
 });
 test('modification de demande : dates passées, motif exigé et historique non falsifiable',()=>{
- let d=change(base(),manager,n=>n.records.push(pending())),at=d.records[0].registeredAt;
- assert.throws(()=>change(d,manager,n=>n.records[0].createdDate='2025-04-01'),/motif/);
- d=change(d,manager,n=>Object.assign(n.records[0],{createdDate:'2025-04-01',targetDate:'2025-07-01',dateChangeReason:'Correction selon le formulaire papier.',registeredAt:'2000-01-01',requestDateCorrections:[{author:'Usurpé'}]}));
- const r=d.records[0];assert.equal(r.registeredAt,at);assert.equal(r.requestDateCorrections.length,1);assert.equal(r.requestDateCorrections[0].author,manager.name);assert.equal(r.requestDateCorrections[0].before.createdDate,'2025-05-01');assert.equal(r.dateChangeReason,undefined);
+ let d=change(base(),admin,n=>n.records.push(pending())),at=d.records[0].registeredAt;
+ assert.throws(()=>change(d,admin,n=>n.records[0].createdDate='2025-04-01'),/motif/);
+ d=change(d,admin,n=>Object.assign(n.records[0],{createdDate:'2025-04-01',targetDate:'2025-07-01',dateChangeReason:'Correction selon le formulaire papier.',registeredAt:'2000-01-01',requestDateCorrections:[{author:'Usurpé'}]}));
+ const r=d.records[0];assert.equal(r.registeredAt,at);assert.equal(r.requestDateCorrections.length,1);assert.equal(r.requestDateCorrections[0].author,admin.name);assert.equal(r.requestDateCorrections[0].before.createdDate,'2025-05-01');assert.equal(r.dateChangeReason,undefined);
  const validated=change(d,dch,n=>n.records[0].decision='Validée');assert.throws(()=>change(validated,manager,n=>n.records[0].reason='Autre'),{status:403});
  assert.throws(()=>change(d,{...manager,email:'other@example.test'},n=>n.records[0].reason='Autre'),{status:403});
 });
@@ -84,8 +84,8 @@ test('API : demande antérieure, reprise de groupe et correction de dates atomiq
   const request=body=>new Request('https://passeportcdl.netlify.app/api/passport',{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined});
   const send=body=>handler(request(body));let response=await send();let snap=await response.json();
   response=await send({revision:snap.revision,operations:[],restore:base()});assert.equal(response.status,200);snap=await response.json();
-  identity={...manager,roles:['manager']};const next=structuredClone(snap.state);next.records.push(pending());response=await send({revision:snap.revision,operations:diffDocuments(snap.state,next)});assert.equal(response.status,200);snap=await response.json();assert.equal(snap.state.records[0].createdDate,'2025-05-01');
-  assert.equal((await send({revision:snap.revision,historicalTraining:history()})).status,403);
+  const next=structuredClone(snap.state);next.records.push(pending());response=await send({revision:snap.revision,operations:diffDocuments(snap.state,next)});assert.equal(response.status,200);snap=await response.json();assert.equal(snap.state.records[0].createdDate,'2025-05-01');
+  identity={...manager,roles:['manager']};assert.equal((await send({revision:snap.revision,historicalTraining:history()})).status,403);
   identity={...dch,roles:['dch']};const previous=snap.revision;response=await send({revision:previous,operations:[],historicalTraining:history({employeeIds:['e1','e2']})});assert.equal(response.status,200,await response.clone().text());snap=await response.json();assert.equal(snap.state.records.length,3);assert.equal(snap.state.sessions.length,1);
   assert.equal((await send({revision:previous,historicalTraining:history()})).status,409);
   const s=snap.state.sessions[0];response=await send({revision:snap.revision,operations:[],sessionDateCorrection:{sessionId:s.id,dates:[{id:s.occurrences[0].id,date:'2025-06-02'}],reason:'Date vérifiée sur le registre.'}});assert.equal(response.status,200);snap=await response.json();assert.equal(snap.state.sessions[0].dateCorrections.length,1);

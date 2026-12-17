@@ -1,0 +1,92 @@
+import {randomUUID} from 'node:crypto';
+import {applyOperations,official,validateDocument} from './domain.mjs';
+import {sheets,weekly,reportText} from '../../shared/academy.mjs';
+import {serviceLabelKey,employeeServiceGroups} from '../../shared/employee-service.mjs';
+const fail=(message,status=422)=>{throw Object.assign(Error(message),{status})};
+function checkInk(ink){
+ const invalid=()=>fail('Tracez votre signature dans le cadre avant de valider.');
+ if(!Array.isArray(ink)||!ink.length||ink.length>96)invalid();
+ let points=0,length=0;
+ for(const stroke of ink){
+  if(!Array.isArray(stroke)||!stroke.length)invalid();
+  let last;
+  for(const p of stroke){
+   if(++points>2400||!Array.isArray(p)||p.length!==2||!p.every(Number.isInteger)||p[0]<0||p[0]>600||p[1]<0||p[1]>210)invalid();
+   if(last)length+=Math.hypot(p[0]-last[0],p[1]-last[1]);
+   last=p;
+  }
+ }
+ if(points<4||length<25)invalid();
+}
+export async function signatureResponse(client,doc,actor,id){
+ if(!actor.academy||!doc.academyData?.signatures?.some(s=>s.id===id))fail('Signature inaccessible.',403);
+ const {rows:[row]}=await client.query('SELECT strokes FROM walyah_attendance_ink WHERE id=$1',[id]);
+ if(!row)fail('Signature introuvable.',404);
+ checkInk(row.strokes);
+ const path=row.strokes.map(s=>'M'+s.map(p=>p.join(' ')).join(' L')).join(' ');
+ return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210"><path stroke="#132c50" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" d="'+path+'"/></svg>',{headers:{'Content-Type':'image/svg+xml','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'",'Cross-Origin-Resource-Policy':'same-origin'}});
+}
+// Une correction ne doit jamais réappliquer une ancienne signature.
+export function archiveChangedSignatures(doc){
+ const marks=doc.academyData?.signatures;
+ if(!marks?.length)return;
+ const valid=new Set(sheets(doc,[...official,...doc.courses]).flatMap(s=>s.rows.map(r=>r.signature?.id)));
+ for(const mark of marks)if(!mark.archivedAt&&!valid.has(mark.id))mark.archivedAt=new Date().toISOString();
+}
+export async function academyCommand(client,current,input,actor){
+ if(!actor.academy||actor.role!=='admin')fail('Accès réservé à l’Académie.',403);
+ let next=structuredClone(current);
+ const data=next.academyData??={};
+ const at=new Date().toISOString(),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville'}).format(new Date());
+ const stamp={id:randomUUID(),at,by:actor.id};
+ const all=()=>sheets(next,[...official,...next.courses]);
+ switch(input?.action){
+  case 'grant':{
+   const key=serviceLabelKey(input.service),grants=data.grants??=[];
+   const group=employeeServiceGroups(next).find(g=>serviceLabelKey(g.service)===key);
+   if(!key||(!group&&!grants.some(g=>g.key===key)))fail('Service inconnu.');
+   const emails=input.emails;
+   if(!Array.isArray(emails)||emails.length>20||emails.some(e=>typeof e!=='string'||e.length>254||!/^\S+@[^@\s]+\.[^@\s]+$/.test(e)))fail('Adresse de manager invalide.');
+   data.managedEmails=[...new Set([...(data.managedEmails||[]),...emails.map(e=>e.toLowerCase())])];
+   data.grants=grants.filter(g=>g.key!==key);
+   data.grants.push({...stamp,key,service:group?.service||grants.find(g=>g.key===key).service,emails:[...new Set(emails.map(e=>e.toLowerCase()))]});
+   break;
+  }
+  case 'sign':{
+   const sheet=all().find(s=>s.sessionId===input.sessionId&&s.occurrenceId===input.occurrenceId);
+   const row=sheet?.rows.find(r=>r.recordId===input.recordId);
+   if(!row||sheet.date>today||!['Confirmée','Réalisée'].includes(sheet.status))fail('Séance non ouverte à la signature.');
+   if(row.signature||['Absent','Excusé'].includes(row.attendance))fail('Présence incompatible ou signature déjà enregistrée.');
+   const e=next.employees.find(e=>e.id===row.employeeId);
+   if(!row.service||!e.prenom?.trim())fail('Complétez le prénom et le service du salarié.');
+   checkInk(input.ink);
+   const r=next.records.find(r=>r.id===row.recordId);
+   r.attendance[sheet.occurrenceId]='Présent';
+   const {rows,status,services,complete,present,signed,...meta}=sheet;
+   const {signature,attendance,...person}=row;
+   (data.signatures??=[]).push({...stamp,...meta,...person});
+   await client.query('INSERT INTO walyah_attendance_ink (id,strokes) VALUES ($1,$2::jsonb)',[stamp.id,JSON.stringify(input.ink)]);
+   break;
+  }
+  case 'draft':
+  case 'send':{
+   const w=weekly(all(),input.day),notes={};
+   for(const field of ['issues','actions','needs']){
+    const value=input.notes?.[field];
+    if(typeof value!=='string'||value.length>900)fail('Chaque rubrique est limitée à 900 caractères.');
+    notes[field]=value.trim();
+   }
+   data.drafts=(data.drafts||[]).filter(d=>d.start!==w.start);
+   if(input.action==='draft'){data.drafts.push({...stamp,start:w.start,notes});break;}
+   if(w.start>today||w.incomplete||Object.values(notes).some(v=>!v))fail('Complétez les feuilles d’émargement et les trois rubriques avant transmission.');
+   const body=reportText(w,notes);
+   if(body.length>4000)fail('La synthèse dépasse 4 000 caractères. Raccourcissez les observations.');
+   if((data.sent||[]).filter(x=>x.start===w.start).at(-1)?.body===body)fail('Ce rapport a déjà été transmis.');
+   (data.sent??=[]).push({...stamp,start:w.start,body,notes});
+   const message={id:stamp.id,subject:'Académie CDL · Rapport hebdomadaire du '+w.start.split('-').reverse().join('/'),body,audience:{roles:['direction'],emails:[]}};
+   return applyOperations(next,[{collection:'messages',id:stamp.id,before:null,after:message}],actor,'Transmission à la Direction');
+  }
+  default:fail('Commande Académie inconnue.');
+ }
+ return validateDocument(next);
+}
