@@ -32,10 +32,24 @@ test('API : demande administrateur, notification DCH, échange interne et synth�
   await update(snapshot,n=>n.employees.push({id:'e1',matricule:'001',nom:'CONFIDENTIEL',prenom:'Test',service:'Accueil',email:'salarie@example.test',managerEmail:'manager@example.test',skills:[]}));
   identity={id:'m',email:'manager@example.test',name:'Manager',roles:['manager']};snapshot=await load();assert.equal((await handler(request({revision:snapshot.revision,operations:[]}))).status,403);identity=user;snapshot=await load();
   snapshot=await update(snapshot,n=>n.records.push({id:'r1',employeeId:'e1',courseId:'F01',decision:'Proposée',sessionId:null,evaluations:{},attendance:{}}));
-  identity={id:'d',email:'dch@example.test',name:'DCH',roles:['dch']};snapshot=await load();assert.equal(snapshot.state.notifications.length,1);
+  identity={id:'d',email:'dch@example.test',name:'DCH',roles:['dch']};snapshot=await load();assert.equal(snapshot.state.notifications.length,2);
+  assert(snapshot.state.notifications.some(n=>n.view==='records'&&n.targetId==='r1'));
   snapshot=await update(snapshot,n=>n.notifications[0].readBy.push('d'));assert(snapshot.state.notifications[0].readBy.includes('d'));
   snapshot=await update(snapshot,n=>n.messages.push({id:'message',subject:'Planning proposé',body:'Prévoir une séance.',audience:{roles:['direction'],emails:[]},readBy:[]}));
   identity={id:'dg',email:'direction@example.test',name:'Direction',roles:['direction']};snapshot=await load();assert.equal(snapshot.state.analytics.employees,1);assert.deepEqual(snapshot.state.employees,[]);assert(!JSON.stringify(snapshot.state).includes('CONFIDENTIEL'));assert.equal(snapshot.state.messages.length,1);assert.equal(snapshot.state.notifications.length,1);
+  const notice=snapshot.state.notifications[0],message=snapshot.state.messages[0];
+  const receipt=async(kind,ids,extra={})=>handler(request({revision:0,notificationReceipt:{kind,ids},...extra}));
+  assert.equal((await receipt('notifications',[notice.id],{operations:[{collection:'employees',id:'e1',after:null}]})).status,422);
+  assert.equal((await receipt('notifications',['not-visible'])).status,403);
+  assert.equal((await receipt('notifications',[notice.id])).status,200);
+  assert.equal((await receipt('messages',[message.id])).status,200);
+  snapshot=await load();assert(snapshot.state.notifications[0].readBy.includes('dg'));assert(snapshot.state.messages[0].readBy.includes('dg'));
+  identity={id:'m',email:'manager@example.test',name:'Manager',roles:['manager']};snapshot=await load();
+  assert(snapshot.state.notifications.some(n=>n.view==='employees'&&n.targetId==='e1'));
+  const trainingNotice=snapshot.state.notifications.find(n=>n.view==='records');
+  assert.equal((await receipt('notifications',[trainingNotice.id])).status,200);
+  snapshot=await load();assert(snapshot.state.notifications.find(n=>n.id===trainingNotice.id).readBy.includes('m'));assert.equal(snapshot.state.employees[0].nom,'CONFIDENTIEL');
+  assert.equal((await receipt('notifications',[notice.id])).status,403);
   assert.equal((await handler(request({revision:snapshot.revision,operations:[]}))).status,403);
  }finally{await pg.close();}
 });

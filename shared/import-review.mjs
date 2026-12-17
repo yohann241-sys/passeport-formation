@@ -1,3 +1,4 @@
+import {analyzeEmployeeSync,applyEmployeeSync} from './employee-sync.mjs';
 import {analyzeMixedTrainingRows} from './mixed-training-import.mjs';
 import {analyzeGroupWorkbook,addGroupTrainings} from './group-training.mjs';
 
@@ -6,13 +7,13 @@ const required=(value,label,max=2000)=>{if(typeof value!=='string'||!value.trim(
 const bytes=value=>{let size=0;for(const char of JSON.stringify(value)){const code=char.codePointAt(0);size+=code<128?1:code<2048?2:code<65536?3:4;}return size;};
 export const canReviewImports=actor=>['admin','dch','academie'].includes(actor?.role);
 export function validateImportSource(source){
- if(!source||!['mixed','group'].includes(source.format)||typeof source.date1904!=='boolean'||!Array.isArray(source.tables))fail('Source d’import invalide.');
+ if(!source||!['mixed','group','employees'].includes(source.format)||typeof source.date1904!=='boolean'||!Array.isArray(source.tables))fail('Source d’import invalide.');
  const names=source.tables.map(table=>table?.name);
- if(source.format==='mixed'&&(names.length!==1||!['Formations','Import'].includes(names[0]))||source.format==='group'&&(names.length!==2||!names.includes('Sessions')||!names.includes('Participants')))fail('Feuilles d’import invalides.');
+ if(source.format==='employees'&&(names.length!==1||names[0]!=='Salariés')||source.format==='mixed'&&(names.length!==1||!['Formations','Import'].includes(names[0]))||source.format==='group'&&(names.length!==2||!names.includes('Sessions')||!names.includes('Participants')))fail('Feuilles d’import invalides.');
  for(const table of source.tables){
   if(!Array.isArray(table.rows)||table.rows.length>2000)fail('Limitez chaque feuille à 2 000 lignes.');
   const lines=new Set();for(const row of table.rows){
-   if(!row||!Number.isInteger(row.line)||row.line<2||row.line>2001||lines.has(row.line)||typeof row.excluded!=='boolean')fail('Lignes d’import invalides.');lines.add(row.line);
+   if(!row||!Number.isInteger(row.line)||row.line<2||row.line>2100||lines.has(row.line)||typeof row.excluded!=='boolean')fail('Lignes d’import invalides.');lines.add(row.line);
    validateImportValues(row.values);
    if(row.originalValues!==undefined)validateImportValues(row.originalValues);
    if(row.reason!==undefined&&(typeof row.reason!=='string'||row.reason.length>1000))fail('Motif de correction invalide.');
@@ -27,6 +28,7 @@ function validateImportValues(values){
 }
 export function analyzeImportSource(source,employees,courses,sessions=[],records=[]){
  validateImportSource(source);
+ if(source.format==='employees')return analyzeEmployeeSync(source,employees);
  const rows=name=>source.tables.find(table=>table.name===name).rows.filter(row=>!row.excluded).map(row=>{const values={...row.values};Object.defineProperty(values,'__rowNum__',{value:row.line-1});return values;});
  const options={date1904:source.date1904};
  const report=source.format==='mixed'?analyzeMixedTrainingRows(rows(source.tables[0].name),employees,courses,sessions,{...options,sheetName:source.tables[0].name}):analyzeGroupWorkbook(rows('Sessions'),rows('Participants'),employees,courses,sessions,options);
@@ -63,7 +65,24 @@ export function processImportReview(doc,input,actor,today,official=[]){
  if(!input||typeof input!=='object')fail('Action d’examen invalide.');
  doc.importReviews??=[];const at=new Date().toISOString();let batch;
  const event=(action,detail)=>{batch.history.push({at,by:actor.name,actorId:actor.id,action,detail});batch.history=batch.history.slice(-100);batch.updatedAt=at;};
- if(input.action==='save'){
+ if(input.action==='sync-employees'){
+  const name=required(input.name,'nom du fichier',180),source=structuredClone(validateImportSource(input.source));
+  if(source.format!=='employees'||source.tables[0].rows.some(r=>r.excluded)||!source.tables[0].rows.length)fail('Fichier de salariés invalide.');
+  const report=analyzeEmployeeSync(source,doc.employees);
+  const needsReview=new Set(report.entries.filter(e=>e.status==='review').map(e=>e.row));
+  const remaining=source.tables[0].rows.filter(r=>needsReview.has(r.line));
+  const previous=doc.importReviews.find(b=>b.status==='À examiner'&&b.source.format==='employees'&&b.name===name&&JSON.stringify(b.source.tables[0].rows)===JSON.stringify(remaining));
+  if(remaining.length&&!previous&&doc.importReviews.length>=100)fail('Limite de dossiers d’examen atteinte.');
+  const employeeIds=applyEmployeeSync(doc,report,actor,today);
+  if(remaining.length&&!previous){
+   source.tables[0].rows=remaining;
+   for(const r of remaining){delete r.originalValues;delete r.reason;delete r.editedAt;delete r.editedBy;}
+   batch={id:'import_'+crypto.randomUUID(),name,status:'À examiner',source,createdAt:at,createdBy:actor.name,createdById:actor.id,updatedAt:at,history:[]};
+   doc.importReviews.push(batch);event('Synchronisation partielle',remaining.length+' ligne(s) à examiner. Les lignes fiables ont été intégrées.');
+  }
+  validateImportReviews(doc);
+  return {name,id:batch?.id||previous?.id,employeeIds,stats:{creates:report.creates,updates:report.updates,unchanged:report.unchanged,review:report.review}};
+ }else if(input.action==='save'){
   const name=required(input.name,'nom du fichier',180),source=structuredClone(validateImportSource(input.source));
   if(doc.importReviews.length>=100)fail('Limite de 100 dossiers d’examen atteinte.');
   if(doc.importReviews.some(item=>item.status==='À examiner'&&item.name===name&&JSON.stringify(item.source)===JSON.stringify(source)))fail('Ce fichier est déjà conservé dans À examiner.');
@@ -89,6 +108,11 @@ export function processImportReview(doc,input,actor,today,official=[]){
     const report=analyzeImportSource(batch.source,doc.employees,[...official,...doc.courses],doc.sessions,doc.records);
     if(report.errors.length)fail('Ce dossier contient encore '+report.errors.length+' anomalie(s). Corrigez ou écartez les lignes concernées.');
     if(!report.groups.length)fail('Aucune ligne à importer. Classez le dossier sans suite si toutes les lignes ont été écartées.');
+    if(batch.source.format==='employees'){
+     batch.employeeIds=applyEmployeeSync(doc,report,actor,today);batch.status='Importé';batch.importedAt=at;batch.importedBy=actor.name;
+     event('Import validé',report.creates+' créé(s), '+report.updates+' actualisé(s), '+report.unchanged+' inchangé(s).');
+     validateImportReviews(doc);return batch;
+    }
     const result=addGroupTrainings(doc,report.groups,actor,today,official);batch.status='Importé';batch.importedAt=at;batch.importedBy=actor.name;batch.sessionIds=result.map(item=>item.sessionId);
     event('Import validé',result.length+' session(s) et '+result.reduce((sum,item)=>sum+item.participants,0)+' inscription(s) enregistrées après examen.');
    }else fail('Action d’examen inconnue.');

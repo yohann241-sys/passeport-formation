@@ -141,10 +141,20 @@ window.addEventListener('storage',e=>{if(demoMode&&e.key===KEY&&e.newValue&&!$('
 boot();
 
 // Les notifications sont rechargées sans fermer un formulaire ni écraser une saisie.
-setInterval(async()=>{if(demoMode||!authReady||saving||document.hidden||$('#modal').open||$('form[data-dirty]'))return;try{const result=await api();const changedUser=JSON.stringify(result.user)!==JSON.stringify(authUser);
- if(result.revision===cloudRevision&&!changedUser)return;
+let refreshingNotifications=false;
+async function refreshSharedState(){
+ if(demoMode||!authReady||saving||refreshingNotifications||document.hidden||$('#modal').open||$('form[data-dirty]'))return;
+ refreshingNotifications=true;
+ try{const result=await api();if(saving||$('#modal').open||$('form[data-dirty]')||result.revision<cloudRevision)return;
+ const changedUser=JSON.stringify(result.user)!==JSON.stringify(authUser);
+ if(result.revision===cloudRevision&&!changedUser&&JSON.stringify(result.state.notifications)===JSON.stringify(state.notifications))return;
  if(changedUser){selectedEmployeeIds.clear();conflictDraft=null;$('#modal-body').innerHTML='';$('#print-area').innerHTML='';}
- validateState(result.state);const previousCount=unreadNotifications();state=result.state;cloudRevision=result.revision;authUser=result.user;if(changedUser)showWorkspace();render();if(unreadNotifications()>previousCount)toast('Une nouvelle notification est disponible.');}catch(e){if([401,403].includes(e.status))clearWorkspace(e.message);}},30000);
+ validateState(result.state);const previous=new Set((state.notifications||[]).map(n=>n.id));state=result.state;cloudRevision=result.revision;authUser=result.user;if(changedUser)showWorkspace();render();if(state.notifications.some(n=>!previous.has(n.id)&&!n.readBy.includes(authUser.id)))toast('Une nouvelle notification est disponible.');
+ }catch(e){if([401,403].includes(e.status))clearWorkspace(e.message);}finally{refreshingNotifications=false;}
+}
+setInterval(refreshSharedState,30000);
+window.addEventListener('focus',refreshSharedState);
+document.addEventListener('visibilitychange',refreshSharedState);
 
 document.addEventListener('input',ev=>{const form=ev.target.closest('form');if(form)form.dataset.dirty='true';});
 $('.skip-link').onclick=ev=>{ev.preventDefault();$('#main').focus();};

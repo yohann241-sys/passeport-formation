@@ -325,3 +325,15 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
 .protocol-print-row p{white-space:pre-wrap;margin:4px 0 0;overflow-wrap:anywhere}
 @media(max-width:650px){.protocol-flow,.protocol-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.protocol-flow .protocol-step:last-child{grid-column:1/-1}}
 @media print{#print-area .protocol-print{page-break-after:always;font-size:11px}#print-area .protocol-print:last-child{page-break-after:auto}#print-area .protocol-print h1{font-size:19px}}
+
+/* Centre de notifications thématique */
+.notice-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.notice-toolbar .tabs{margin:0;flex-wrap:wrap}
+.notice-toolbar label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.notice-toolbar select{max-width:min(100%,320px)}
+.notice-group{margin-bottom:12px}
+.notice-group .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.notice-group .panel-head h2{font-size:17px;margin:0}
+.notice-group .message-row{text-align:left;width:100%;min-height:64px}
+.notice-group .message-row.unread{border-left:3px solid #ad2938}
+@media(max-width:620px){.notice-toolbar label{width:100%;flex-wrap:wrap}.notice-group .message-row time{font-size:11px}}

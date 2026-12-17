@@ -1,4 +1,4 @@
-# Passeport de formation CDL · Walyah Académie · V4.23
+# Passeport de formation CDL · Walyah Académie · V4.24
 
 ## Protocole de suivi et d’évaluation des formations · 17 décembre 2026
 
@@ -259,7 +259,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.23.0` et `V4.23 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.24.0` et `V4.24 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
@@ -279,3 +279,10 @@ npm run check
 La vérification des vues PMS utilise un DOM minimal pour tester le code de rendu. Une validation visuelle dans un navigateur et un essai Identity sur le site déployé restent à effectuer ; les tests de rendu utilisent un DOM minimal. Ces tests ne constituent pas une validation de production.
 
 Version 4.11.0 · 14 décembre 2026.
+
+## V4.24 — Notifications et synchronisation des salariés
+
+- La cloche actualise les notifications partagées à intervalle de 30 secondes, au retour sur l’application et sans écraser les formulaires en cours. Les notifications sont classées par thématique, filtrables et ouvrent le dossier, la formation, l’évaluation ou la session concernée. Les lectures sont enregistrées individuellement, y compris pour les comptes en lecture seule.
+- Les échéances J+30 et de contrôle d’action corrective sont calculées à partir des dossiers existants. Les imports partiels et les événements des dossiers sont signalés dans les périmètres autorisés.
+- Depuis « Importer des salariés », charger une liste Excel ou CSV et associer les colonnes. Le matricule fiable est la clé de rapprochement, les nouveaux profils requièrent également nom et prénom. Les champs présents actualisent les fiches existantes sans supprimer les données non fournies. Les lignes ambiguës sont conservées dans « À examiner ». Les comptes de connexion ne sont pas créés par l’import.
+- Aucun fichier externe n’est surveillé automatiquement : les nouvelles versions sont chargées depuis l’application. La synchronisation se fait côté serveur sans migration ni import de données réelles lors du déploiement.

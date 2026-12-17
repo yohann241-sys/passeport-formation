@@ -211,3 +211,11 @@ test('Protocole · trois fiches cliquables, dates et accès en consultation',asy
  assert.match(run("protocolFields('j0',{})"),/Appréciation du participant/);
  assert.match(run("protocolFields('manager',{})"),/Date de contrôle de l’action corrective/);
 });
+test('Notifications · groupes, filtres, échappement et ouverture directe du dossier ou de la fiche',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run("authUser={id:'a',role:'admin',academy:true};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Anne',matricule:'001',service:'Accueil',skills:[]}];state.records=[{id:'r1',employeeId:'e1',courseId:'F01',decision:'Validée',sessionId:null,evaluations:{},attendance:{}}];state.notifications=[{id:'n1',title:'Nouveau passeport',text:'<test>',view:'employees',targetId:'e1',category:'Salariés et dossiers',createdAt:'2026-12-17T10:00:00Z',readBy:[]},{id:'n2',title:'Évaluation mise à jour',text:'Diagnostic initial',view:'evaluations',targetId:'r1',stage:'initial',createdAt:'2026-12-17T09:00:00Z',readBy:['a']}]");
+ let html=run('notificationsView()');assert.match(html,/Salariés et dossiers/);assert.match(html,/Évaluations et J\+30/);assert.match(html,/&lt;test&gt;/);assert.match(html,/Non lues \(1\)/);
+ run("noticeFilter='unread'");html=run('notificationsView()');assert.match(html,/Nouveau passeport/);assert.doesNotMatch(html,/Évaluation mise à jour/);
+ await run("openNotificationTarget(state.notifications[0])");assert.match(run("location.hash"),/employees\/e1/);
+ await run("openNotificationTarget(state.notifications[1])");assert.equal(run('selectedEval'),'initial');assert.match(run("document.querySelector('#modal-body').innerHTML"),/Dysfonctionnement identifié/);
+});

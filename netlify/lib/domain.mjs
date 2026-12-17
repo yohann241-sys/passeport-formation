@@ -1,3 +1,4 @@
+import {createNotifications,appendReminders} from './notifications.mjs';
 import {validateProtocol} from '../../shared/training-protocol.mjs';
 import {createHash} from 'node:crypto';
 import {inScope,managersFor} from './scope.mjs';
@@ -46,14 +47,14 @@ export function visibleDocument(doc,actor){
   channel.messages=channel.messages.filter(m=>!reports.has(m.id));
   channel.notifications=channel.notifications.filter(n=>!reports.has(n.targetId));
  }
- if(actor.role==='direction')return {...emptyDocument(),...channel,analytics:summarizeDocument(doc,today())};
- const {academyData,...common}=doc;
- if(['admin','dch','academie'].includes(actor.role))return {...structuredClone(common),...(actor.academy?{academyData:structuredClone(academyData||{})}:{}),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel};
+ if(actor.role==='direction'){channel.notifications=channel.notifications.filter(n=>n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));return {...emptyDocument(),...channel,analytics:summarizeDocument(doc,today())};}
+ const {academyData,notificationReads,...common}=doc;
+ if(['admin','dch','academie'].includes(actor.role))return appendReminders({...structuredClone(common),...(actor.academy?{academyData:structuredClone(academyData||{})}:{}),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel},doc,actor,today());
  const employees=doc.employees.filter(e=>inScope(doc,actor,e));
  const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));
  const pmsReviews=(doc.pmsReviews||[]).filter(r=>ids.has(r.employeeId)&&(actor.role!=='collaborateur'||r.status==='Validé'));
- channel.notifications=channel.notifications.filter(n=>n.view==='employees'?ids.has(n.targetId):n.view==='pms'?pmsReviews.some(r=>r.id===n.targetId):n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));
- return {...emptyDocument(),...channel,pmsReviews:structuredClone(pmsReviews),employees:structuredClone(employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id))),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}};
+ channel.notifications=channel.notifications.filter(n=>n.view==='employees'?ids.has(n.targetId):n.view==='pms'?pmsReviews.some(r=>r.id===n.targetId):['records','evaluations','certificates'].includes(n.view)?records.some(r=>r.id===n.targetId):n.view==='planning'?sessionIds.has(n.targetId):n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));
+ return appendReminders({...emptyDocument(),...channel,pmsReviews:structuredClone(pmsReviews),employees:structuredClone(employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id))),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}},doc,actor,today());
 }
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const lastDate=s=>s?.occurrences?.map(o=>o.date).sort().at(-1)||'';
@@ -209,22 +210,3 @@ export function applyOperations(current,operations,actor,description){if(['manag
  validateDocument(next);next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),text:description+' · '+actor.name+' ('+actor.role+')',actorId:actor.id}].slice(-500);return next;
 }
 
-function createNotifications(current,next,operations,actor){
- const push=(title,text,audience,view,id)=>{if(!audience.roles.length&&!audience.emails.length)return;next.notifications.push({id:randomUUID(),title,text,audience,view,targetId:id,createdAt:new Date().toISOString(),actorId:actor.id,readBy:[]});};
- for(const op of operations){
-  const a=op.after,b=op.before;if(!a)continue;
-  if(op.collection==='messages'&&!b){const m=next.messages.find(m=>m.id===a.id);push('Nouveau message',m.subject,m.audience,'messages',m.id);}
-  if(op.collection==='pmsReviews'&&a.status!==b?.status&&a.status!=='Brouillon'){
-   const r=next.pmsReviews.find(r=>r.id===a.id),e=next.employees.find(e=>e.id===r.employeeId);
-   push(r.status==='Validé'?'Bilan PMS validé':'Bilan PMS à valider',r.periodStart+' → '+r.periodEnd,{roles:['dch','admin'],emails:[...managersFor(next,e),...(r.status==='Validé'?[e?.email]:[])].filter(Boolean).map(lower)},'pms',r.id);
-  }
-  if(op.collection==='records'){
-   const r=next.records.find(r=>r.id===a.id),e=next.employees.find(e=>e.id===r.employeeId);
-   const audience={roles:['dch','academie','admin'],emails:[...managersFor(next,e),e?.email].filter(Boolean).map(lower)};
-   if(!b)push(r.decision==='Proposée'?'Nouvelle demande de formation':'Formation ajoutée au plan',r.courseId+' · '+(e?.prenom||'')+' '+(e?.nom||''),audience,'employees',r.employeeId);
-   else if(a.decision!==b.decision)push('Décision sur une formation',r.courseId+' · '+a.decision,audience,'employees',r.employeeId);
-   else if(a.sessionId!==b.sessionId)push('Planning de formation actualisé',r.courseId+' · Consultez les dates dans le passeport.',audience,'employees',r.employeeId);
-   else if(!equal(a.evaluations,b.evaluations))push('Évaluation mise à jour',r.courseId+' · Une appréciation vient d’être enregistrée.',audience,'employees',r.employeeId);
-  }
- }
-}
