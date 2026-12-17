@@ -18,10 +18,10 @@ const lower=s=>String(s||'').trim().toLowerCase();
 const fail=(message,status=422)=>{throw Object.assign(Error(message),{status})};
 
 const identityRoles=user=>(user?.roles||user?.app_metadata?.roles||user?.appMetadata?.roles||[]).map(lower);
+export const isOwner=user=>Boolean(user?.id&&createHash('sha256').update(lower(user.email)).digest('hex')==='1cf6d050036c9925b2900ecb7513f262bff9bb8aad0e5d4229679ba6ec20240e');
 function isAcademy(user){
  // Seuls les attributs fournis par Netlify Identity côté serveur font autorité.
- return identityRoles(user).some(r=>['academie','académie','academy'].includes(r))||
-  Boolean(user?.id&&createHash('sha256').update(lower(user.email)).digest('hex')==='1cf6d050036c9925b2900ecb7513f262bff9bb8aad0e5d4229679ba6ec20240e');
+ return identityRoles(user).some(r=>['academie','académie','academy'].includes(r))||isOwner(user);
 }
 export function roleFor(user){
  if(isAcademy(user))return 'admin';
@@ -112,7 +112,7 @@ export function correctSessionDates(current,input,actor){
  return next;
 }
 export function deleteEmployeeBatch(current,ids,actor){
- if(!['admin','dch'].includes(actor.role))fail('La suppression des employés est réservée à l’administration et à la DCH.',403);
+ if(actor.canDelete===false||!['admin','dch'].includes(actor.role))fail('La suppression des employés est réservée à l’administration et à la DCH.',403);
  if(!Array.isArray(ids)||!ids.length||ids.length>15000||ids.some(id=>typeof id!=='string'||!id||id.length>150)||new Set(ids).size!==ids.length)fail('Sélection d’employés invalide.');
  const known=new Set(current.employees.map(e=>e.id));if(ids.some(id=>!known.has(id)))fail('La sélection contient un employé absent. Rechargez les dossiers.',409);
  const next=structuredClone(current),summary=removeEmployeeBatch(next,ids);
@@ -120,7 +120,9 @@ export function deleteEmployeeBatch(current,ids,actor){
  next.audit=[...current.audit,{id:randomUUID(),at:new Date().toISOString(),text:'Suppression de '+summary.employees.length+' employé(s), '+summary.records.length+' parcours et '+summary.pms.length+' bilans PMS · '+actor.name+' ('+actor.role+')',actorId:actor.id}].slice(-500);
  return next;
 }
-function authorize(op,current,next,actor){const {collection,before:b,after:a}=op,privileged=['admin','dch','academie'].includes(actor.role);
+function authorize(op,current,next,actor){
+ if(actor.canDelete===false&&op.before&&!op.after)fail('La suppression est désactivée pour votre compte.',403);
+ const {collection,before:b,after:a}=op,privileged=['admin','dch','academie'].includes(actor.role);
  if(['messages','notifications'].includes(collection)){
   if(!a)fail('La suppression du canal interne est interdite.',403);
   if(b){

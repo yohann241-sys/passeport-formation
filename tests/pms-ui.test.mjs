@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -182,4 +182,14 @@ test('Accès au pilotage et espace manager selon le compte connecté',async()=>{
   run("location.hash='#services'");assert.equal(run('route().view'),role==='manager'?'services':'dashboard');
   if(role==='manager'){assert.match(run('managerServices()'),/EXEMPLE/);assert.match(run('managerServices()'),/#employees\?service=Accueil/);}
  }
+});
+test('Utilisateurs et droits · visibilité et autorisation individuelle de suppression',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run("state=blankState();authUser={id:'a',role:'admin',academy:true};location.hash='#users'");
+ assert.equal(run('route().view'),'users');assert.match(run("academyView('users')"),/Utilisateurs et droits/);
+ for(const role of ['admin','dch','manager','direction','academie','collaborateur']){
+  run("authUser={id:'u',role:'"+role+"',canDelete:false}");
+  assert.equal(run('route().view'),'dashboard');assert.equal(run('rightsView()'),'');assert.equal(run('canDeleteEmployees()'),false);
+ }
+ run("authUser={role:'dch',canDelete:true}");assert.equal(run('canDeleteEmployees()'),true);
 });

@@ -7,7 +7,7 @@ const realRole=()=>authUser?.role||'admin';
 const readOnly=()=>['direction','manager','collaborateur'].includes(realRole());
 const unreadNotifications=()=> (state.notifications||[]).filter(n=>!n.readBy.includes(authUser?.id||'demo')).length;
 const unreadMessages=()=> (state.messages||[]).filter(m=>m.senderId!==(authUser?.id||'demo')&&!m.readBy.includes(authUser?.id||'demo')).length;
-function allowedNav(){return NAV.filter(([view])=>view==='academy'?!!authUser?.academy:view==='services'?realRole()==='manager':view==='imports'?['admin','dch','academie'].includes(realRole()):view==='pms'&&realRole()==='academie'?false:realRole()==='direction'?['dashboard','catalogue','pms','messages','notifications'].includes(view):!['settings'].includes(view)||['admin','dch','academie'].includes(realRole()));}
+function allowedNav(){return NAV.filter(([view])=>['academy','users'].includes(view)?!!authUser?.academy:view==='services'?realRole()==='manager':view==='imports'?['admin','dch','academie'].includes(realRole()):view==='pms'&&realRole()==='academie'?false:realRole()==='direction'?['dashboard','catalogue','pms','messages','notifications'].includes(view):!['settings'].includes(view)||['admin','dch','academie'].includes(realRole()));}
 function refreshAlerts(){
  const badge=$('#notification-count');if(badge){badge.textContent=unreadNotifications();badge.hidden=!unreadNotifications();}
  const inbox=$('#message-count');if(inbox){inbox.textContent=unreadMessages();inbox.hidden=!unreadMessages();}

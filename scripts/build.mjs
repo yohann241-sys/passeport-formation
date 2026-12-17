@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const source = resolve(root, 'web');
 const output = resolve(root, 'dist');
 const required = [
-  'index.html', 'academy.js', 'app.js', 'assessment-grid.js', 'employee-assignment.js', 'employee-service.js', 'pms.js', 'employee-delete.js', 'employee-photo.js', 'training-history.js', 'group-training.js', 'import-review.js', 'ux.js', 'ux.css', 'data.js', 'style.css',
+  'index.html', 'academy.js', 'permissions.js', 'app.js', 'assessment-grid.js', 'employee-assignment.js', 'employee-service.js', 'pms.js', 'employee-delete.js', 'employee-photo.js', 'training-history.js', 'group-training.js', 'import-review.js', 'ux.js', 'ux.css', 'data.js', 'style.css',
   'assets/logo-walyah.png', 'assets/mark.svg', 'assets/xlsx.full.min.js',
   'documents/Modele_import_multiformations_CDL.xlsx', 'documents/Modele_import_salaries_Walyah.xlsx', 'documents/Modele_import_formations_groupees_CDL.xlsx', 'documents/catalogue-walyah-v2.1.pdf', 'documents/referentiel-evaluation-v2.1.pdf',
 ];
@@ -53,4 +53,4 @@ await writeFile(resolve(output, 'config.js'), 'window.WALYAH_CONFIG = { mode: "s
 for (const file of [...required, 'assets/identity.js', 'assets/experience.js', 'assets/certificate-pdf.js', 'config.js']) {
   if (!(await stat(resolve(output, file))).isFile()) throw new Error(`Fichier de publication manquant : dist/${file}`);
 }
-console.log('V4.20 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');
+console.log('V4.21 : dist reconstruit depuis web/ ; 27 formations, logo, PDF sources et connexion prêts.');

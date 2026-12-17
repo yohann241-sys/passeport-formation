@@ -1,0 +1,103 @@
+'use strict';
+// Les droits affichés sont ceux du Passeport, calculés par la fonction Netlify.
+const accessProfiles={
+ collaborateur:['Salarié','Consulte son propre passeport et ses bilans validés.'],
+ manager:['Manager','Consulte les dossiers et les bilans de son périmètre, en lecture seule.'],
+ direction:['Direction','Consulte les indicateurs globaux et les synthèses transmises. Aucun dossier individuel.'],
+ formateur:['Formateur','Gère les formations, les dossiers et les évaluations pédagogiques. Aucun accès au reporting privé ni au PMS.'],
+ dch:['DCH / RH','Gère les salariés, les formations et les bilans PMS de tous les services.'],
+ admin:['Administration','Administre les dossiers et les bilans de tous les services. Aucun accès au reporting privé ni à la gestion des droits.'],
+ academie:['Académie · Super administrateur','Accès complet aux données, signatures, rapports, suppressions et droits des autres utilisateurs.']
+};
+const profileName=p=>accessProfiles[p]?.[0]||'Sans accès';
+const accessSummary=u=>u.suspended?'Suspendu':profileName(u.profile)+(u.profile==='manager'?(u.fixed?' · '+(u.services.join(', ')||'Aucun service'):' · Selon les fiches'):['dch','admin'].includes(u.profile)?(u.canDelete?' · Suppression autorisée':' · Sans suppression'):'');
+const rightsButton=(label,action,i='',kind='')=>`<button class="btn ${kind}" type="button" data-rights="${action}" data-user-index="${i}">${label}</button>`;
+function rightsView(){
+ if(!authUser?.academy)return '';
+ const changes=(acData().rightsHistory||[]).slice().reverse();
+ return `<section class="panel ac-card"><div class="panel-head"><div><h2>Utilisateurs et droits</h2><p>Gérez les comptes Netlify Identity existants dans le Passeport.</p></div>${rightsButton('Actualiser','refresh')}</div>
+ <div class="rights-tools"><input id="rights-query" class="control" type="search" placeholder="Nom, adresse ou service" aria-label="Rechercher un utilisateur">
+ <select id="rights-filter" class="control" aria-label="Filtrer par profil"><option value="all">Tous les profils</option>${Object.entries(accessProfiles).map(([p,[label]])=>`<option value="${p}">${label}</option>`).join('')}<option value="none">Sans accès</option><option value="paused">Suspendus</option></select><span class="muted" id="rights-count" aria-live="polite"></span></div>
+ <div id="rights-list" aria-live="polite">Chargement des comptes…</div></section>
+ <section class="panel ac-card"><details><summary>Historique des modifications de comptes · ${changes.length}</summary>${changes.map(c=>`<div class="rights-history"><strong>${esc(c.email)}</strong><div>${esc(accessSummary(c.before))} → ${esc(accessSummary(c.after))}</div><small>${acTime(c.at)} · ${esc(c.author)}</small></div>`).join('')||'<p>Aucune modification enregistrée.</p>'}</details></section>`;
+}
+function drawRights(list){
+ const key=norm($('#rights-query').value),filter=$('#rights-filter').value;
+ const matches=list.accounts.map((a,i)=>({a,i})).filter(({a})=>
+  (filter==='all'||filter===(a.suspended?'paused':a.profile||'none'))&&norm([a.name,a.email,...a.services].join(' ')).includes(key));
+ $('#rights-count').textContent=matches.length+' / '+list.accounts.length+' comptes';
+ list.innerHTML=matches.length?`<div class="rights-table">${matches.map(({a,i})=>{
+  const locked=a.self||a.owner;
+  return `<div class="rights-row"><div><strong>${esc(a.name||a.email)}</strong><small>${esc(a.name?a.email:'')}${a.self?' · Vous':''}</small></div>
+  <div>${pill(a.suspended?'Suspendu':a.changedEmail?'À vérifier':profileName(a.profile),a.suspended?'amber':a.profile==='academie'?'red':a.profile?'green':'')}
+  <small>${a.profile==='manager'?(a.fixed?esc(a.services.join(' · ')||'Aucun service attribué'):'Rattachements individuels'):a.managed?'Défini dans le Passeport':'Profil Identity'}</small></div>
+  <div class="actions">${locked?'<span class="muted">Compte protégé</span>':rightsButton(a.suspended?'Réactiver':'Gérer les droits','manage',i,'small soft')+(!a.suspended&&a.profile?rightsButton('Suspendre','pause',i,'small'):'')}</div></div>`;
+ }).join('')}</div>`:empty('Aucun compte trouvé','Vérifiez votre recherche ou le filtre de profil.');
+}
+async function loadRights(){
+ const list=$('#rights-list');
+ if(!list||!authUser?.academy)return;
+ list.textContent='Chargement des comptes…';
+ const request=Symbol();list.request=request;list.accounts=null;
+ try{
+  const data=await api({},true,'?users=1');
+  if(!list.isConnected||list.request!==request||!authUser?.academy)return;
+  if(data.revision!==cloudRevision){list.textContent='Les dossiers ont changé. Cliquez sur Actualiser avant de modifier les droits.';return;}
+  list.accounts=data.accounts;drawRights(list);
+  $('#rights-query').oninput=$('#rights-filter').onchange=()=>{if(list.accounts)drawRights(list);};
+ }catch(e){if(list.isConnected&&list.request===request)list.textContent=e.message;}
+}
+function editRights(a){
+ if(!authUser?.academy||a.self||a.owner)return;
+ const groups=WalyahExperience.employeeServiceGroups(state).filter(g=>!g.unassigned);
+ const roles=Object.entries(accessProfiles).map(([p,[label]])=>`<option value="${p}" ${a.profile===p?'selected':''}>${label}</option>`).join('');
+ modal(a.suspended?'Réactiver l’accès':'Gérer les droits',`<form id="rights-form">
+ <h2>${esc(a.name||a.email)}</h2><p>${esc(a.email)} · ${esc(accessSummary(a))}</p>
+ <label class="field"><span>Profil dans le Passeport</span><select name="profile" required><option value="">Sélectionner un profil</option>${roles}</select></label>
+ <p class="note neutral" id="rights-info"></p>
+ <div id="rights-manager"><label class="field"><span>Périmètre de consultation</span><select name="scope">
+ <option value="fixed">Choisir les services</option>${!a.fixed?`<option value="individual" ${a.profile==='manager'?'selected':''}>Fiches portant son adresse de manager</option>`:''}</select></label>
+ <div id="rights-services"><p>Les nouveaux salariés des services cochés seront inclus automatiquement.</p><div class="rights-checks">
+ ${groups.map(g=>`<label><input type="checkbox" name="service" value="${esc(g.service)}" ${a.services.includes(g.service)?'checked':''}> ${esc(g.service)} · ${g.total}</label>`).join('')||'<p>Aucun service disponible.</p>'}</div></div></div>
+ <div id="rights-delete"><label><input type="checkbox" name="remove" ${a.canDelete&&['admin','dch'].includes(a.profile)?'checked':''}> Autoriser la suppression des salariés et de leurs dossiers</label><p class="muted">Pour le profil Administration, cette autorisation permet aussi la restauration d’une sauvegarde.</p></div>
+ <div id="rights-super" class="note warn"><label><input type="checkbox" name="superAccess"> Je confirme l’attribution du rôle de super administrateur à ce compte.</label></div>
+ <p class="muted">Les changements s’appliquent au Passeport dès la prochaine requête de ce compte.</p>
+ <div class="form-actions">${btn('Annuler','close')}<button class="btn primary" type="submit">${a.suspended?'Réactiver et enregistrer':'Enregistrer les droits'}</button></div></form>`,'ADMINISTRATION DES ACCÈS');
+ const form=$('#rights-form'),f=form.elements;
+ const toggle=()=>{
+  const p=f.profile.value;
+  $('#rights-info').textContent=accessProfiles[p]?.[1]||'Choisissez les droits à accorder.';
+  $('#rights-manager').hidden=p!=='manager';
+  $('#rights-services').hidden=f.scope.value!=='fixed';
+  $('#rights-delete').hidden=!['admin','dch'].includes(p);
+  $('#rights-super').hidden=p!=='academie';f.superAccess.required=p==='academie';
+ };
+ f.profile.onchange=()=>{f.superAccess.checked=false;f.remove.checked=false;toggle();};
+ f.scope.onchange=toggle;toggle();
+ form.onsubmit=async ev=>{
+  ev.preventDefault();
+  const profile=f.profile.value;
+  const services=profile==='manager'&&f.scope.value==='fixed'?new FormData(form).getAll('service'):null;
+  if(services&&!services.length)return errorIn(form,'Cochez au moins un service ou suspendez le compte.');
+  await postRights(a,{action:'save',profile,services,canDelete:f.remove.checked,confirmSuper:f.superAccess.checked},form);
+ };
+}
+async function postRights(a,changes,form){
+ const command={id:a.id,email:a.email,previous:a.profile,wasSuspended:a.suspended,...changes};
+ const submit=$('[type=submit]',form);submit.disabled=true;
+ const ok=await save(()=>{},'Administration des droits',{accessCommand:command});
+ if(ok){close();render();toast(changes.action==='suspend'?'Accès suspendu.':'Droits enregistrés.');}
+ else if(form.isConnected){submit.disabled=false;errorIn(form,$('#toast').textContent||'Impossible d’enregistrer les droits.');}
+}
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-rights]');
+ if(!t||!authUser?.academy)return;
+ if(t.dataset.rights==='refresh'){loadCloud();return;}
+ const account=$('#rights-list')?.accounts?.[Number(t.dataset.userIndex)];
+ if(!account||account.owner||account.self)return;
+ if(t.dataset.rights==='manage')editRights(account);
+ if(t.dataset.rights==='pause'){
+  modal('Suspendre cet accès ?',`<form id="pause-form"><p><strong>${esc(account.email)}</strong> perdra l’accès au Passeport. Ses dossiers seront conservés et vous pourrez réactiver son compte.</p><div class="form-actions">${btn('Annuler','close')}<button type="submit" class="btn danger">Suspendre l’accès</button></div></form>`,'UTILISATEURS ET DROITS');
+  $('#pause-form').onsubmit=ev=>{ev.preventDefault();postRights(account,{action:'suspend'},ev.currentTarget);};
+ }
+});

@@ -250,3 +250,18 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
 .ac-ink{width:124px;height:44px;display:block}
 @media(max-width:680px){.ac-grant{grid-template-columns:1fr;gap:8px}.ac-card .table-wrap table{min-width:520px}.ac-tabs a{flex:1 1 42%;text-align:center;padding:9px}}
 @media print{#print-area .ac-card .table-wrap{overflow:visible}#print-area .ac-card table{min-width:0;width:100%;table-layout:fixed}#print-area .ac-card tr{break-inside:avoid}#print-area .ac-card td,#print-area .ac-card th{white-space:normal;padding:7px;font-size:11px;height:48px}#print-area .ac-summary{font-size:12px}}
+
+.rights-tools,.rights-row{display:grid;gap:16px;align-items:center;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto}
+.rights-tools{margin:8px 0 18px}
+.rights-tools .control{width:100%;min-width:0}
+.rights-row,.rights-history{padding:14px 0;border-top:1px solid #e8e2df;line-height:1.45;overflow-wrap:anywhere}
+.rights-row .actions{justify-content:flex-end;min-width:225px}
+#rights-form{display:grid;gap:14px}
+#rights-form [hidden]{display:none!important}
+#rights-form p,#rights-form h2{margin:0;line-height:1.5;overflow-wrap:anywhere}
+#rights-form input[type=checkbox]{accent-color:#a62232;width:17px;height:17px;vertical-align:middle}
+#rights-manager p,#rights-delete p{margin:10px 0;font-size:13px}
+.rights-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));max-height:235px;overflow:auto;border:1px solid #e8e2df;border-radius:12px;padding:6px}
+.rights-checks label{padding:9px;cursor:pointer}
+.rights-checks label:hover{background:#fff5f3}
+@media(max-width:800px){.rights-row,.rights-tools{grid-template-columns:1fr;gap:9px}.rights-row .actions{justify-content:flex-start;min-width:0}}

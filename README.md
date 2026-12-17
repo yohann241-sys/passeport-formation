@@ -1,10 +1,20 @@
-# Passeport de formation CDL · Walyah Académie · V4.20
+# Passeport de formation CDL · Walyah Académie · V4.21
+
+## Utilisateurs et droits · 17 décembre 2026
+
+Dans **Pilotage et reporting → Utilisateurs et droits**, un super administrateur consulte les comptes Netlify Identity existants, y compris les comptes sans rôle. La recherche accepte un nom, une adresse ou un service attribué. La fonction Netlify interroge l’annuaire côté serveur. Aucun mot de passe ou jeton d’administration ne passe par cet écran.
+
+- **Gérer les droits** permet de choisir le profil Salarié, Manager, Direction, Formateur, DCH / RH, Administration ou Académie. Le dernier donne tous les droits après confirmation. Le compte personnel du responsable de l’Académie est protégé. Aucun utilisateur ne peut modifier son propre profil.
+- Pour un **manager**, choisir les services qu’il peut consulter. Un ajout par compte conserve les rattachements individuels des autres responsables. Lorsqu’un périmètre explicite a été attribué, ses fiches individuelles ne donnent plus d’accès supplémentaire. Le remplacement collectif reste disponible sous **Accès managers**.
+- Pour les profils **DCH et Administration**, une case autorise la suppression des salariés et de leurs dossiers. Sans cette autorisation, le serveur interdit aussi à un administrateur de restaurer une sauvegarde.
+- **Suspendre** bloque le Passeport à la requête suivante. **Réactiver** permet de contrôler les droits avant de rétablir l’accès. La suspension conserve les dossiers, le compte Identity et le périmètre enregistré. Les 500 derniers changements de comptes sont consultables dans l’historique.
+- Les profils enregistrés dans le Passeport priment sur les rôles Identity de ces utilisateurs. Un changement d’adresse nécessite une nouvelle vérification du compte par l’Académie. Pour retirer un accès au Passeport, utiliser **Suspendre**. Ces actions ne modifient pas les identifiants ou les autres applications. La création des comptes reste dans Netlify Identity.
 
 ## Pilotage et reporting · 17 décembre 2026
 
-Le compte professionnel du responsable et les rôles Identity `academie`, `académie` et `academy` disposent de la super administration. Le rôle `formateur` conserve ses droits pédagogiques antérieurs. Le rôle `admin` seul ne donne pas accès au registre. Le contrôle a lieu dans la fonction Netlify.
+Par défaut, le compte professionnel du responsable et les rôles Identity `academie`, `académie` et `academy` disposent de la super administration. Le rôle `formateur` conserve ses droits pédagogiques antérieurs. Le rôle `admin` seul ne donne pas accès au registre. Le contrôle a lieu dans la fonction Netlify.
 
-1. Dans **Pilotage et reporting → Accès managers**, saisir les adresses de connexion des responsables de chaque service et enregistrer. Le compte doit déjà avoir le rôle Manager dans Netlify Identity. Une liste vide désactive l’accès du service. Chaque service attribué suit automatiquement les entrées et les changements d’affectation. Les anciens liens par fiche restent actifs en dehors des services et comptes configurés.
+1. Dans **Pilotage et reporting → Accès managers**, saisir les adresses de connexion des responsables de chaque service et enregistrer. Attribuer le profil Manager dans Utilisateurs et droits ou dans Netlify Identity. Une liste vide désactive l’accès du service. Chaque service attribué suit automatiquement les entrées et les changements d’affectation. Les anciens liens par fiche restent actifs en dehors des services et comptes configurés.
 2. Dans **Mes services**, le manager consulte les collaborateurs autorisés, leurs passeports, évaluations et bilans. La Direction consulte les indicateurs agrégés. Ces deux rôles sont en lecture seule. Leurs lectures de messages sont marquées localement pour la vue en cours.
 3. Dans **Registre et émargement**, ouvrir la feuille créée pour chaque séance. Dès le jour prévu, faire signer chaque participant sur l’appareil de l’Académie pour une session confirmée ou réalisée. La validation inscrit la présence. Renseigner les absences dans la session réalisée. L’impression PDF inclut les signatures. Le registre Excel reprend leurs horodatages. Le serveur conserve les tracés dans la table walyah_attendance_ink créée par la migration 20261217000100. La sauvegarde JSON ne contient pas les tracés. Une restauration conserve le registre privé, les affectations et la messagerie de la base.
 4. Dans **Rapport hebdomadaire**, choisir un jour de la semaine du lundi au dimanche. Les séances réalisées sont regroupées par session. Chaque collaborateur présent est compté une seule fois. Les heures dispensées additionnent les durées des séances. Les heures-participants multiplient chaque durée par l’effectif présent. Le statut externe suit le champ Formation externe de la session.
@@ -227,7 +237,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.20.0` et `V4.20 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.21.0` et `V4.21 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.

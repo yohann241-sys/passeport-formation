@@ -15,22 +15,22 @@ function managerServices(){
 function academyView(id){
  if(!authUser?.academy)return '';
  if(!id){acPerson='';acFilter='';}
- const tab=['week','access','archive'].includes(id)?id:'register';
- const tabs=[['register','Registre et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['access','Accès managers']];
+ const tab=['week','access','archive','users'].includes(id)?id:'register';
+ const tabs=[['register','Registre et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['users','Utilisateurs et droits'],['access','Accès managers']];
  return heading('Pilotage et reporting','Académie CDL · Accès réservé',btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
  `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`+
- (tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
+ (tab==='users'?rightsView():tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
 }
 function acGrants(){
  const grants=acData().grants||[],groups=WalyahExperience.employeeServiceGroups(state).filter(g=>!g.unassigned);
  const key=WalyahExperience.serviceLabelKey;
  for(const g of grants)if(!groups.some(x=>key(x.service)===g.key))groups.push({service:g.service,total:0,employees:[]});
- return `<section class="panel ac-card"><h2>Managers par service</h2><p>Utilisez l’adresse de connexion d’un compte disposant du rôle Manager. Une affectation donne accès en lecture à tous les collaborateurs du service, y compris les nouveaux arrivants.</p>
+ return `<section class="panel ac-card"><h2>Managers par service</h2><p>Attribuez d’abord le profil Manager dans <a href="#academy/users">Utilisateurs et droits</a>. Une affectation donne accès en lecture à tous les collaborateurs du service, y compris les nouveaux arrivants.</p>
  <p class="muted">Sans affectation explicite, chaque manager voit les fiches qui portent son adresse. Les affectations par service remplacent ces liens individuels pour le service et le manager concernés.</p>
  ${groups.map(g=>{
  const grant=grants.find(x=>x.key===key(g.service));
  const existing=[...new Set(g.employees.map(e=>e.managerEmail?.trim().toLowerCase()).filter(Boolean))];
- return `<form class="ac-grant" data-service="${esc(g.service)}"><div><strong>${esc(g.service)} · ${g.total}</strong><small>${grant?grant.emails.length?'Service attribué':'Accès désactivé':'Fiches individuelles · '+esc(existing.join(', ')||'aucun manager')}</small></div>
+ return `<form class="ac-grant" data-service="${esc(g.service)}"><div><strong>${esc(g.service)} · ${g.total}</strong><small>${grant?grant.includeIndividual?'Service et fiches individuelles':grant.emails.length?'Service attribué':'Accès désactivé':'Fiches individuelles · '+esc(existing.join(', ')||'aucun manager')}</small></div>
  <label class="field"><span>Adresses séparées par une virgule</span><input name="emails" type="email" multiple placeholder="manager@centre-diagnostic.com" value="${esc(grant?.emails.join(', ')||'')}"></label>
  <button class="btn" type="submit">Enregistrer</button></form>`;
  }).join('')||'<p>Aucun service renseigné.</p>'}</section>`;
@@ -137,7 +137,7 @@ document.addEventListener('submit',async ev=>{
  }else if(f.classList.contains('ac-grant')){
   ev.preventDefault();
   const service=f.dataset.service,emails=f.elements.emails.value.split(',').map(v=>v.trim()).filter(Boolean);
-  const info=emails.length?'Autoriser la consultation de tout le service '+service+' pour les managers suivants ?\n'+emails.join(', '):'Désactiver l’accès de tous les managers au service '+service+' ?';
+  const info=emails.length?'Remplacer les rattachements actuels et autoriser la consultation de tout le service '+service+' pour les managers suivants ?\n'+emails.join(', '):'Désactiver l’accès de tous les managers au service '+service+' ?';
   if(window.confirm(info))await acSave({action:'grant',service,emails},'Accès du service enregistrés');
  }
 });

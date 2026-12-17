@@ -1,6 +1,6 @@
 'use strict';
 let selectedEmployeeIds=new Set();
-const canDeleteEmployees=()=>['admin','dch'].includes(realRole());
+const canDeleteEmployees=()=>authUser?.canDelete!==false&&['admin','dch'].includes(realRole());
 function employeeServiceHref(service='',unassigned=false){return '#employees'+(unassigned?'?service=&unassigned=1':service?'?service='+encodeURIComponent(service):'');}
 function employeeUnassignedServiceToken(){let value='__unassigned_service__';const services=WalyahExperience.employeeServiceChoices(state);while(services.includes(value))value+='_';return value;}
 const employeeListFiltered=()=>state.employees.filter(e=>norm([fullName(e),e.matricule,e.poste].join(' ')).includes(norm(filters.employees))&&(filters.unassignedService?!WalyahExperience.serviceLabelKey(e.service):!filters.service||WalyahExperience.serviceLabelKey(e.service)===WalyahExperience.serviceLabelKey(filters.service)));
