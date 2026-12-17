@@ -265,3 +265,42 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
 .rights-checks label{padding:9px;cursor:pointer}
 .rights-checks label:hover{background:#fff5f3}
 @media(max-width:800px){.rights-row,.rights-tools{grid-template-columns:1fr;gap:9px}.rights-row .actions{justify-content:flex-start;min-width:0}}
+
+/* Réunions et émargement */
+.meeting-filters,.meet-item,.meet-times,.meet-guest,.meet-person{display:grid;align-items:center;gap:12px}
+.meeting-filters{grid-template-columns:1fr minmax(155px,230px) auto;margin:8px 0 18px}
+.meet-item{grid-template-columns:minmax(125px,.7fr) minmax(185px,1.5fr) minmax(140px,1fr) auto;padding:16px 0;border-top:1px solid #e8e2df}
+.meet-item h3,.meet-item small,.meet-person span{overflow-wrap:anywhere}
+.meet-item h3{margin:0;line-height:1.35}
+.meet-item .actions{justify-content:flex-end}
+.meet-times{grid-template-columns:1.3fr 1fr 1fr .75fr;margin:14px 0 22px}
+.meet-times strong,.meet-person small,#meet-results small{display:block;margin-top:4px}
+.meet-times input,.meeting-filters input,.meet-guest input{min-width:0;width:100%}
+#meeting-form p{font-size:14px;line-height:1.5;color:#536477}
+.meet-picker{padding:14px;background:#f9f7f5;border-radius:12px;margin-bottom:18px}
+#meet-results{max-height:160px;overflow:auto;margin:10px 0 14px}
+#meet-results button{display:flex;justify-content:space-between;align-items:center;text-align:left;border:0;border-bottom:1px solid #e8e2df;background:none;color:#223144;width:100%;padding:9px 8px;gap:12px;cursor:pointer}
+#meet-results button:hover{background:white}
+#meet-results b,.meet-picker summary{color:#a12231;cursor:pointer;font-weight:600;font-size:13px;flex-shrink:0}
+.meet-guest{grid-template-columns:1fr 1fr auto;margin-top:12px;align-items:end}
+.meet-person{grid-template-columns:1fr auto auto;padding:9px 0;border-bottom:1px solid #e8e2df}
+.meet-person label{font-size:13px;cursor:pointer}
+.meet-person input{accent-color:#ac2331;vertical-align:middle;width:17px;height:17px}
+.meet-person small,#meet-results small,.meet-times small{color:#536477}
+#meeting-form .form-actions{position:sticky;bottom:0;background:#fff;z-index:2;padding:12px 0}
+.meet-sheet table{width:100%;min-width:0;table-layout:fixed}
+.meet-sheet td,.meet-sheet th{white-space:normal;overflow-wrap:anywhere}
+.meet-sheet .actions{flex-wrap:wrap}
+@media screen and (max-width:1000px){.meet-item{grid-template-columns:1fr 1.6fr}.meet-item .actions{justify-content:flex-start}}
+@media screen and (max-width:680px){
+ .meeting-filters,.meet-times,.meet-person{grid-template-columns:1fr 1fr}
+ .meeting-filters input[type=search],.meet-person span{grid-column:1/-1}
+ .meet-guest,.meet-item{grid-template-columns:1fr}
+ .meet-person .btn{justify-self:end}
+ .meet-sheet .table-wrap table,.meet-sheet tbody,.meet-sheet tr,.meet-sheet td{display:block;min-width:0;width:100%}
+ .meet-sheet thead{display:none}
+ .meet-sheet tr{padding:12px 0;border-top:1px solid #e8e2df}
+ .meet-sheet td{padding:3px 0;border:0}
+ .meet-sheet .actions{justify-content:flex-start}
+ #meeting-form .form-actions{position:static}
+}

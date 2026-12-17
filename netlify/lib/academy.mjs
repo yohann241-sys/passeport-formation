@@ -1,3 +1,4 @@
+import {updateMeeting} from './meetings.mjs';
 import {randomUUID} from 'node:crypto';
 import {applyOperations,official,validateDocument} from './domain.mjs';
 import {sheets,weekly,reportText} from '../../shared/academy.mjs';
@@ -19,7 +20,7 @@ function checkInk(ink){
  if(points<4||length<25)invalid();
 }
 export async function signatureResponse(client,doc,actor,id){
- if(!actor.academy||!doc.academyData?.signatures?.some(s=>s.id===id))fail('Signature inaccessible.',403);
+ if(!actor.academy||!(doc.academyData?.signatures?.some(s=>s.id===id)||doc.academyData?.meetings?.some(m=>m.participants.some(p=>p.signature?.id===id))))fail('Signature inaccessible.',403);
  const {rows:[row]}=await client.query('SELECT strokes FROM walyah_attendance_ink WHERE id=$1',[id]);
  if(!row)fail('Signature introuvable.',404);
  checkInk(row.strokes);
@@ -40,7 +41,16 @@ export async function academyCommand(client,current,input,actor){
  const at=new Date().toISOString(),today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville'}).format(new Date());
  const stamp={id:randomUUID(),at,by:actor.id};
  const all=()=>sheets(next,[...official,...next.courses]);
+ const storeInk=async ink=>{
+  checkInk(ink);
+  await client.query('INSERT INTO walyah_attendance_ink (id,strokes) VALUES ($1,$2::jsonb)',[stamp.id,JSON.stringify(ink)]);
+ };
  switch(input?.action){
+  case 'meeting-save':
+  case 'meeting-absence':
+  case 'meeting-sign':
+   await updateMeeting(next,input,stamp,today,storeInk);
+   break;
   case 'grant':{
    const key=serviceLabelKey(input.service),grants=data.grants??=[];
    const group=employeeServiceGroups(next).find(g=>serviceLabelKey(g.service)===key);
@@ -59,13 +69,13 @@ export async function academyCommand(client,current,input,actor){
    if(row.signature||['Absent','Excusé'].includes(row.attendance))fail('Présence incompatible ou signature déjà enregistrée.');
    const e=next.employees.find(e=>e.id===row.employeeId);
    if(!row.service||!e.prenom?.trim())fail('Complétez le prénom et le service du salarié.');
-   checkInk(input.ink);
+
    const r=next.records.find(r=>r.id===row.recordId);
    r.attendance[sheet.occurrenceId]='Présent';
    const {rows,status,services,complete,present,signed,...meta}=sheet;
    const {signature,attendance,...person}=row;
    (data.signatures??=[]).push({...stamp,...meta,...person});
-   await client.query('INSERT INTO walyah_attendance_ink (id,strokes) VALUES ($1,$2::jsonb)',[stamp.id,JSON.stringify(input.ink)]);
+   await storeInk(input.ink);
    break;
   }
   case 'draft':

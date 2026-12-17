@@ -1,4 +1,16 @@
-# Passeport de formation CDL · Walyah Académie · V4.21
+# Passeport de formation CDL · Walyah Académie · V4.22
+
+## Réunions et émargement · 17 décembre 2026
+
+Depuis **Pilotage et reporting → Réunions et émargement**, les super administrateurs de l’Académie peuvent tenir un registre indépendant des formations.
+
+1. Choisir **Nouvelle réunion**, saisir le thème ou l’objectif, la date et les horaires. La durée est calculée pour une réunion se déroulant sur une même journée.
+2. Ajouter les collaborateurs depuis la liste ou inscrire les invités extérieurs. Cocher **Responsable** pour une ou plusieurs personnes. Les responsables sont aussi inscrits sur la feuille.
+3. Dès le jour de la réunion, présenter à chaque participant l’écran de signature sur l’appareil connecté de l’Académie. Vérifier son identité, lui faire tracer puis valider sa signature. L’heure de validation est affichée à l’heure de Libreville. On peut signaler une absence et l’annuler tant que la personne n’a pas signé.
+4. La première signature verrouille la liste existante, les responsables et les informations de la réunion. Les participants supplémentaires peuvent toujours être ajoutés.
+5. Utiliser **Imprimer / PDF** pour la feuille signée ou **Exporter en Excel** pour le registre filtré, avec les dates de signature et sans les tracés. **Dupliquer** prépare une nouvelle réunion sans reprendre les présences ou les signatures.
+
+Les réunions restent privées dans l’espace Académie. Elles sont exclues des indicateurs de formation et ne créent aucun dossier pédagogique. Les tracés utilisent la table d’émargement existante.
 
 ## Utilisateurs et droits · 17 décembre 2026
 
@@ -16,7 +28,7 @@ Par défaut, le compte professionnel du responsable et les rôles Identity `acad
 
 1. Dans **Pilotage et reporting → Accès managers**, saisir les adresses de connexion des responsables de chaque service et enregistrer. Attribuer le profil Manager dans Utilisateurs et droits ou dans Netlify Identity. Une liste vide désactive l’accès du service. Chaque service attribué suit automatiquement les entrées et les changements d’affectation. Les anciens liens par fiche restent actifs en dehors des services et comptes configurés.
 2. Dans **Mes services**, le manager consulte les collaborateurs autorisés, leurs passeports, évaluations et bilans. La Direction consulte les indicateurs agrégés. Ces deux rôles sont en lecture seule. Leurs lectures de messages sont marquées localement pour la vue en cours.
-3. Dans **Registre et émargement**, ouvrir la feuille créée pour chaque séance. Dès le jour prévu, faire signer chaque participant sur l’appareil de l’Académie pour une session confirmée ou réalisée. La validation inscrit la présence. Renseigner les absences dans la session réalisée. L’impression PDF inclut les signatures. Le registre Excel reprend leurs horodatages. Le serveur conserve les tracés dans la table walyah_attendance_ink créée par la migration 20261217000100. La sauvegarde JSON ne contient pas les tracés. Une restauration conserve le registre privé, les affectations et la messagerie de la base.
+3. Dans **Registre des formations**, ouvrir la feuille créée pour chaque séance. Dès le jour prévu, faire signer chaque participant sur l’appareil de l’Académie pour une session confirmée ou réalisée. La validation inscrit la présence. Renseigner les absences dans la session réalisée. L’impression PDF inclut les signatures. Le registre Excel reprend leurs horodatages. Le serveur conserve les tracés dans la table walyah_attendance_ink créée par la migration 20261217000100. La sauvegarde JSON ne contient pas les tracés. Une restauration conserve le registre privé, les affectations et la messagerie de la base.
 4. Dans **Rapport hebdomadaire**, choisir un jour de la semaine du lundi au dimanche. Les séances réalisées sont regroupées par session. Chaque collaborateur présent est compté une seule fois. Les heures dispensées additionnent les durées des séances. Les heures-participants multiplient chaque durée par l’effectif présent. Le statut externe suit le champ Formation externe de la session.
 5. Enregistrer les trois observations ou vérifier la synthèse et confirmer sa transmission. Chaque feuille réalisée de la semaine doit compter au moins un présent, toutes les présences doivent être renseignées et tous les présents doivent avoir signé. La Direction reçoit la synthèse par messagerie interne. Les archives gardent les versions transmises. Les signatures invalidées par une correction y figurent séparément.
 
@@ -237,7 +249,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.21.0` et `V4.21 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.22.0` et `V4.22 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.

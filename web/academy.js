@@ -15,11 +15,11 @@ function managerServices(){
 function academyView(id){
  if(!authUser?.academy)return '';
  if(!id){acPerson='';acFilter='';}
- const tab=['week','access','archive','users'].includes(id)?id:'register';
- const tabs=[['register','Registre et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['users','Utilisateurs et droits'],['access','Accès managers']];
- return heading('Pilotage et reporting','Académie CDL · Accès réservé',btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
+ const tab=['week','access','archive','users','meetings'].includes(id)?id:'register';
+ const tabs=[['register','Registre des formations'],['meetings','Réunions et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['users','Utilisateurs et droits'],['access','Accès managers']];
+ return heading('Pilotage et reporting','Académie CDL · Accès réservé',tab==='meetings'?meetingButton(icon('plus')+' Nouvelle réunion','new','','primary'):btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
  `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`+
- (tab==='users'?rightsView():tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
+ (tab==='meetings'?meetingsView():tab==='users'?rightsView():tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
 }
 function acGrants(){
  const grants=acData().grants||[],groups=WalyahExperience.employeeServiceGroups(state).filter(g=>!g.unassigned);
@@ -70,6 +70,12 @@ function acSign(i,j){
  modal('Signature du participant',`<div class="ac-card"><h2>${esc(r.name)}</h2><p>${esc(r.service)} · ${esc(r.matricule)}</p><p>Je confirme ma présence à la formation « ${esc(s.theme)} » du ${fmt(s.date)}, de ${s.start} à ${s.end}, animée par ${esc(s.trainer)}.</p>
  <canvas id="ac-pad" width="600" height="210" aria-label="Tracer sa signature"></canvas><small>Signez avec le doigt, un stylet ou la souris.</small>
  <div class="form-actions">${acButton('Retour','sheet',i)}<button class="btn" id="ac-erase">Effacer le tracé</button><button class="btn primary" id="ac-confirm" disabled>Valider ma signature</button></div></div>`,'ACADÉMIE CDL · ÉMARGEMENT');
+ attachSignaturePad(async ink=>{
+  if(!await acSave({action:'sign',recordId:r.recordId,occurrenceId:s.occurrenceId,sessionId:s.sessionId,ink},'Signature enregistrée'))return false;
+  acOpen(i);return true;
+ });
+}
+function attachSignaturePad(submit){
  const pad=$('#ac-pad'),ctx=pad.getContext('2d'),ink=[],confirm=$('#ac-confirm');
  let pointer=null,total=0;
  ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#132c50';
@@ -86,8 +92,7 @@ function acSign(i,j){
  $('#ac-erase').onclick=()=>{ink.length=total=0;pointer=null;ctx.clearRect(0,0,600,210);confirm.disabled=true;};
  confirm.onclick=async()=>{
   confirm.disabled=true;
-  if(await acSave({action:'sign',recordId:r.recordId,occurrenceId:s.occurrenceId,sessionId:s.sessionId,ink},'Signature enregistrée'))acOpen(i);
-  else confirm.disabled=false;
+  if(!await submit(ink))confirm.disabled=false;
  };
 }
 function acReport(){

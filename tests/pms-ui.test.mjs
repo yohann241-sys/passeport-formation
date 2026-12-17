@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -192,4 +192,13 @@ test('Utilisateurs et droits · visibilité et autorisation individuelle de supp
   assert.equal(run('route().view'),'dashboard');assert.equal(run('rightsView()'),'');assert.equal(run('canDeleteEmployees()'),false);
  }
  run("authUser={role:'dch',canDelete:true}");assert.equal(run('canDeleteEmployees()'),true);
+});
+test('Réunions · registre réservé, feuille imprimable et contrôle des libellés',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run("authUser={role:'admin',academy:true};state=blankState();state.academyData={meetings:[{id:'1',theme:'Réunion <test>',start:'08:00',end:'09:30',date:'2025-01-02',minutes:90,participants:[{id:'p',lead:true,name:'Test <invité>',service:'CDL'}]}]}");
+ assert.match(run("academyView('meetings')"),/Réunion &lt;test&gt;/);
+ assert.match(run("meetingSheet(findMeeting('1'))"),/Signer/);
+ const paper=run("meetingSheet(findMeeting('1'),true)");
+ assert.match(paper,/1 h 30/);assert.match(paper,/Test &lt;invité&gt;/);assert.doesNotMatch(paper,/<button/);
+ run('authUser={role:"manager"}');assert.equal(run("academyView('meetings')"),'');
 });
