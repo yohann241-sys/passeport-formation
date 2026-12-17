@@ -13,7 +13,7 @@ const trial=(type='Test pratique',score=0,max=20)=>({id:'t',type,label:'Réalise
 const grid=()=>({version:1,criteria:[criterion('c1',3,2),criterion('c2',1),criterion('c3',null,10)],tests:[trial()]});
 function base(){const doc=emptyDocument();doc.employees=[{id:'e',nom:'TEST',matricule:'001',skills:[],managerEmail:manager.email,email:'salarie@example.test'}];doc.records=[{id:'r',employeeId:'e',courseId:'F01',sessionId:null,decision:'Proposée',attendance:{},evaluations:{}}];return doc;}
 const change=(doc,actor,fn)=>{const next=structuredClone(doc);fn(next);return applyOperations(doc,diffDocuments(doc,next),actor,'Grille');};
-const initial=()=>({author:'Auteur',date:'2026-01-04',indicator:'Conformité',sample:0,numerator:null,periodStart:'2026-01-04',periodEnd:'2026-01-04',target:null,calculation:'Situations conformes / observées',comment:'Non mesuré',grid:grid()});
+const initial=()=>({author:'Auteur',date:'2026-01-04',indicator:'Conformité',sample:0,numerator:null,periodStart:'2026-01-04',periodEnd:'2026-01-04',target:null,calculation:'Situations conformes / observées',comment:'Non mesuré',grid:grid(),protocol:{version:1,problem:'Prévention',practices:'Observations',nonconformities:'Non constatées',unitLead:'Responsable',leadFeedback:'Besoin de prévention',objectives:'Assimiler les consignes'}});
 test('grille : N/O exclu, vrai zéro conservé, coefficients et niveaux attendus distincts',()=>{
  const value=grid();value.summary={competenceScore:20,testScore:20};validateAssessmentGrid(value);
  assert.deepEqual(value.summary,{competenceScore:11.67,testScore:0,criteriaObserved:2,criteriaTotal:3,expectedMet:1,belowExpected:1,testsScored:1,testsTotal:1});

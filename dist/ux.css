@@ -304,3 +304,24 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
  .meet-sheet .actions{justify-content:flex-start}
  #meeting-form .form-actions{position:static}
 }
+
+/* Protocole de suivi des formations */
+.protocol-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.protocol-step{border:1px solid #e5ded9;background:#fff;border-radius:9px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px;color:inherit;font:inherit;line-height:1.25;cursor:pointer;min-width:0}
+.protocol-step:hover{border-color:#b12a37;background:#fff7f6}
+.protocol-step>span:first-child{font-weight:650;font-size:12px}
+.protocol-step small{font-size:11px;color:#657285}
+.protocol-step.compact{border:0;padding:4px 0;background:none}
+.protocol-step.compact>span:first-child:empty,.protocol-step small:empty{display:none}
+.protocol-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.protocol-stats>div{display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #e8e0da;border-radius:10px;background:#fff}
+.protocol-stats small{color:#59677a}
+.protocol-stats strong{font-size:24px;color:#a52835;line-height:1.2}
+.protocol-fields{border:1px solid #eaded8;border-radius:12px;padding:14px;margin:16px 0;background:#fcfaf8}
+.protocol-fields h3{margin:0 0 8px}
+.protocol-fields .protocol-wide{grid-column:1/-1}
+.protocol-fields textarea{min-height:72px}
+.protocol-print-row{border-bottom:1px solid #ddd;padding:8px 0;break-inside:avoid}
+.protocol-print-row p{white-space:pre-wrap;margin:4px 0 0;overflow-wrap:anywhere}
+@media(max-width:650px){.protocol-flow,.protocol-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.protocol-flow .protocol-step:last-child{grid-column:1/-1}}
+@media print{#print-area .protocol-print{page-break-after:always;font-size:11px}#print-area .protocol-print:last-child{page-break-after:auto}#print-area .protocol-print h1{font-size:19px}}

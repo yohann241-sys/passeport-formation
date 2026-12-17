@@ -18,7 +18,7 @@ function academyView(id){
  const tab=['week','access','archive','users','meetings'].includes(id)?id:'register';
  const tabs=[['register','Registre des formations'],['meetings','Réunions et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['users','Utilisateurs et droits'],['access','Accès managers']];
  return heading('Pilotage et reporting','Académie CDL · Accès réservé',tab==='meetings'?meetingButton(icon('plus')+' Nouvelle réunion','new','','primary'):btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
- `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`+
+ `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}<a href="#evaluations">Protocole de suivi</a></nav>`+
  (tab==='meetings'?meetingsView():tab==='users'?rightsView():tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
 }
 function acGrants(){

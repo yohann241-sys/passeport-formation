@@ -1,4 +1,14 @@
-# Passeport de formation CDL · Walyah Académie · V4.22
+# Passeport de formation CDL · Walyah Académie · V4.23
+
+## Protocole de suivi et d’évaluation des formations · 17 décembre 2026
+
+Dans **Évaluations & impact** ou le passeport individuel, ouvrir les trois fiches cliquables d'un parcours.
+
+- **Avant · Diagnostic initial** : dysfonctionnement ou besoin préventif, pratiques observées, non-conformités, responsable consulté, observations recueillies, objectifs précis et indicateur de mesure. La date doit précéder la première séance ou correspondre à son jour, avant le début de la formation.
+- **Après · Évaluation des acquis** : compréhension, mises en situation, score, acquisition des bonnes pratiques, points à renforcer, appréciations du formateur et du participant. Les grilles de critères, QCM et exercices existantes restent disponibles. La fiche exige une présence complète et une session réalisée.
+- **J+30 · Évaluation de l’efficacité** : date calculée à partir de la dernière séance, observation dans l'unité, avis du responsable, comparaison des mesures, évolution du dysfonctionnement et plan d'action. Si le problème reste présent ou non vérifié, désigner un responsable et une date de contrôle. La date de contrôle figure dans le calendrier. Le bilan DCH reste une étape complémentaire et la clôture est interdite si un problème persiste.
+
+Les anciennes évaluations sans nouveaux champs sont signalées comme anciennes fiches et restent lisibles. Aucun diagnostic ni résultat n'est créé rétroactivement. Les règles de verrouillage existantes préservent les étapes déjà finalisées. Les managers consultent les dossiers de leur périmètre, tandis que la Direction conserve les agrégats. L'Académie peut imprimer les fiches depuis chaque étape ou l'ensemble du parcours avec **Fiches PDF**. L'export Excel des évaluations contient les champs du protocole et l'échéance J+30.
 
 ## Réunions et émargement · 17 décembre 2026
 
@@ -249,7 +259,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.22.0` et `V4.22 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.23.0` et `V4.23 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.

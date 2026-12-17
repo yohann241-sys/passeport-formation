@@ -10,8 +10,8 @@ export function summarizeDocument(doc,today){
   const observed=active.filter(r=>['1','2','3','4'].includes(String(r.evaluations.manager?.level)));
   const transferred=observed.filter(r=>Number(r.evaluations.manager.level)>=3&&attended(r));
   const expected=active.filter(r=>r.evaluations.j0&&end(r)&&shift(end(r),30)<=today);
-  const late=expected.filter(r=>!r.evaluations.manager&&shift(end(r),45)<today);
-  const onTime=expected.filter(r=>r.evaluations.manager&&r.evaluations.manager.date>=shift(end(r),30)&&r.evaluations.manager.date<=shift(end(r),45));
+  const late=expected.filter(r=>!r.evaluations.manager&&shift(end(r),30)<today);
+  const onTime=expected.filter(r=>r.evaluations.manager&&r.evaluations.manager.date>=shift(end(r),30)&&r.evaluations.manager.date<=shift(end(r),r.evaluations.manager.protocol?30:45));
   const j0=active.filter(r=>r.evaluations.j0&&r.evaluations.j0.result!=='Non évalué');
   const future=doc.sessions.filter(s=>!['Annulée','Réalisée'].includes(s.status)&&s.occurrences.some(o=>o.date>=today));
   const hours=active.reduce((total,r)=>total+(attended(r)?sessions.get(r.sessionId).occurrences.reduce((h,o)=>{const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3));return h+(min(o.end)-min(o.start))/60;},0):0),0);

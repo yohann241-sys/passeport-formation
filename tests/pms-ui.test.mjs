@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/training-protocol.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -201,4 +201,13 @@ test('Réunions · registre réservé, feuille imprimable et contrôle des libel
  const paper=run("meetingSheet(findMeeting('1'),true)");
  assert.match(paper,/1 h 30/);assert.match(paper,/Test &lt;invité&gt;/);assert.doesNotMatch(paper,/<button/);
  run('authUser={role:"manager"}');assert.equal(run("academyView('meetings')"),'');
+});
+test('Protocole · trois fiches cliquables, dates et accès en consultation',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run("authUser={role:'admin',academy:true};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Anne',matricule:'001',service:'Accueil',skills:[]}];state.records=[{id:'r1',employeeId:'e1',courseId:'F01',decision:'Validée',sessionId:null,evaluations:{},attendance:{}}]");
+ assert.match(run("recordCard(state.records[0])"),/Avant · Diagnostic initial/);assert.match(run("recordCard(state.records[0])"),/J\+30 · Évaluation de l’efficacité/);
+ assert.match(run("evaluationsView()"),/Suivis J\+30 à finaliser/);
+ assert.match(run("protocolFields('initial',{})"),/Dysfonctionnement identifié/);
+ assert.match(run("protocolFields('j0',{})"),/Appréciation du participant/);
+ assert.match(run("protocolFields('manager',{})"),/Date de contrôle de l’action corrective/);
 });
