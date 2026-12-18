@@ -104,3 +104,35 @@ test('Faits individuels : lien explicite, plusieurs salariés, validation, retou
  const body=operationalSummary(d,day,day);assert.equal(body.feedback,1);assert(!JSON.stringify(body).includes('Arrivée après heure prévue'));
  removeEmployeeBatch(d,['e1']);assert.equal(opsData(d).observations[0].facts.length,1);assert.equal(opsData(d).feedback[0].employeeId,'');assert.equal(employeeOperationalHistory(d,'e1').length,0);
 });
+
+import {operationalResponsibleChoices,CHANNELS} from '../shared/operations.mjs';
+test('Anomalie : rattachement facultatif, responsables de service et saisie manuelle, historique et suppression',()=>{
+ const d=emptyDocument();d.employees=[
+  {id:'e1',nom:'AGENT',prenom:'Test',service:'Accueil',matricule:'1',manager:'Référente A',managerEmail:'a@example.test',skills:[]},
+  {id:'e2',nom:'AGENT',prenom:'Autre',service:'Accueil',matricule:'2',manager:'Référent B',managerEmail:'b@example.test',skills:[]},
+  {id:'e3',nom:'LABO',prenom:'Test',service:'Laboratoire',matricule:'3',manager:'Référent C',managerEmail:'c@example.test',skills:[]}
+ ];
+ d.academyData={grants:[{key:'accueil',service:'Accueil',emails:['a@example.test','b@example.test'],includeIndividual:false}]};
+ const choices=operationalResponsibleChoices(d,'Accueil');
+ assert(choices.some(c=>c.id==='service:accueil'));assert(choices.some(c=>c.id==='service:laboratoire'));
+ assert(choices.some(c=>c.owner==='Référente A'));assert(choices.some(c=>c.owner==='Référent B'));assert(!choices.some(c=>c.owner==='Référent C'));
+ model(d,'anomalies',{...anomaly,employeeId:'e1',ownerChoice:'manager:a@example.test',owner:'incorrect'});
+ const a=opsData(d).anomalies[0];assert.equal(a.employeeId,'e1');assert.equal(a.owner,'Référente A');assert.equal(a.ownerService,'Accueil');
+ assert.equal(employeeOperationalHistory(d,'e1')[0].collection,'anomalies');
+ assert.throws(()=>model(d,'anomalies',{...a,employeeId:'absent'},a.id),/Référence introuvable/);
+ assert.throws(()=>model(d,'anomalies',{...a,ownerChoice:'manager:c@example.test'},a.id),/Responsable introuvable/);
+ model(d,'anomalies',{...a,ownerChoice:'service:laboratoire'},a.id);assert.equal(a.owner,'Laboratoire');assert.equal(a.ownerService,'Laboratoire');
+ model(d,'anomalies',{...a,ownerChoice:'__manual__',owner:'Référent externe'},a.id);assert.equal(a.owner,'Référent externe');assert.equal(a.ownerService,'');
+ assert.throws(()=>model(d,'anomalies',{...a,ownerChoice:'__manual__',owner:''},a.id),/responsable/);
+ assert.equal(visibleDocument(d,{id:'m',role:'manager',email:'a@example.test'}).academyData,undefined);
+ assert(!JSON.stringify(operationalSummary(d,day,day)).includes('Référent externe'));
+ removeEmployeeBatch(d,['e1']);assert.equal(a.employeeId,'');assert.equal(employeeOperationalHistory(d,'e1').length,0);
+ model(d,'anomalies',{...anomaly,ownerChoice:''});assert.equal(opsData(d).anomalies.at(-1).employeeId,'');assert.equal(opsData(d).anomalies.at(-1).owner,'');
+});
+test('IRL : saisie, import des variantes, dédoublonnage, indicateurs',()=>{
+ const d=emptyDocument();assert(CHANNELS.includes('IRL (en présentiel)'));
+ model(d,'feedback',{...feedback,channel:'IRL'});const r=opsData(d).feedback[0];assert.equal(r.channel,'IRL (en présentiel)');
+ const rows=analyzeFeedback([{...feedback,channel:'In real life'},{...feedback,channel:'présentiel',summary:'Autre retour'}],opsData(d).feedback,day);
+ assert.deepEqual(rows.map(r=>r.status),['Doublon','Prêt']);
+ assert(operationalSummary(d,day,day).byChannel.some(r=>r.label==='IRL (en présentiel)'&&r.count===1));
+});

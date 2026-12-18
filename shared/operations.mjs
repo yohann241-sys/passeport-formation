@@ -1,7 +1,7 @@
 // Registre opérationnel privé. Les identifiants et les traces d'écriture sont créés sur le serveur.
-import {serviceLabelKey} from './employee-service.mjs';
+import {serviceLabelKey,employeeServiceChoices} from './employee-service.mjs';
 import {lastProtocolDate,shiftProtocolDate} from './training-protocol.mjs';
-export const CHANNELS=['Facebook','Instagram','Google Business','WhatsApp','Autre canal'];
+export const CHANNELS=['Facebook','Instagram','Google Business','WhatsApp','IRL (en présentiel)','Autre canal'];
 export const OBS_TYPES=['Ronde quotidienne','Grille métier','Diagnostic initial'];
 export const THEMES=['Accueil et orientation','Communication et posture','Délais et rendez-vous','Coordination interservices','Identitovigilance','Hygiène et sécurité','Procédures et qualité','Facturation et assurance','Outils numériques','Infrastructure et équipement','Autre'];
 export const SEVERITIES=['Faible','Modérée','Élevée','Critique'];
@@ -70,9 +70,47 @@ export function operationalJobs(employees,service=''){
  for(const e of employees||[]){if(service&&service!=='Tous services'&&(service==='Non affecté'?String(e.service||'').trim():serviceLabelKey(e.service)!==serviceLabelKey(service)))continue;const job=String(e.poste||'').trim()||'Métier non renseigné',key=normalized(job);if(!jobs.has(key))jobs.set(key,job);}
  return [...jobs.values()].sort((a,b)=>a.localeCompare(b,'fr',{sensitivity:'base'}));
 }
+// Responsables connus : services, managers rattachés et saisie libre. Ce choix ne modifie aucun droit.
+export function operationalResponsibleChoices(doc,selectedService=''){
+ const employees=doc.employees||[],grants=doc.academyData?.grants||[],key=serviceLabelKey(selectedService),services=new Map();
+ for(const label of [...employeeServiceChoices({...doc,employees}),...grants.map(g=>g.service),...OPS_COLLECTIONS.flatMap(k=>items(doc,k).map(x=>x.service)),selectedService]){
+  const k=serviceLabelKey(label);if(k&&!['tous services','non affecte'].includes(k)&&String(label).length<=150&&!services.has(k))services.set(k,String(label).trim());
+ }
+ const units=[...services].map(([k,label])=>({id:'service:'+k,label:'Service · '+label,owner:label,service:label})).sort((a,b)=>Number(b.id==='service:'+key)-Number(a.id==='service:'+key)||a.owner.localeCompare(b.owner,'fr'));
+ const managers=new Map(),grant=grants.find(g=>g.key===key),unit=services.get(key)||selectedService;
+ const add=(email,name)=>{
+  const address=String(email||'').trim().toLowerCase(),person=address&&employees.find(e=>String(e.email||'').trim().toLowerCase()===address);
+  const owner=String(person?[person.prenom,person.nom].filter(Boolean).join(' '):name||address).trim()||address;
+  if(!owner||owner.length>150)return;
+  const id='manager:'+(address||normalized(owner)),previous=managers.get(id);
+  if(!previous||previous.owner===address)managers.set(id,{id,label:'Manager · '+owner+(address&&owner!==address?' ('+address+')':''),owner,service:unit});
+ };
+ if(key){
+  for(const email of grant?.emails||[]){const e=employees.find(e=>String(e.managerEmail||'').trim().toLowerCase()===String(email).toLowerCase()&&serviceLabelKey(e.service)===key&&e.manager);add(email,e?.manager);}
+  if(!grant||grant.includeIndividual)for(const e of employees.filter(e=>serviceLabelKey(e.service)===key)){
+   const email=String(e.managerEmail||'').trim().toLowerCase();
+   if(email&&((doc.academyData?.managedEmails||[]).includes(email)||grants.some(g=>g.emails.includes(email))))continue;
+   add(email,e.manager);
+  }
+ }
+ return [...managers.values()].sort((a,b)=>a.owner.localeCompare(b.owner,'fr')).concat(units);
+}
+function anomalyOwner(doc,v,prior){
+ const ownerChoice=v.ownerChoice;
+ if(ownerChoice===undefined){
+  const owner=str(v.owner===undefined?prior?.owner:v.owner,'responsable',150,false);
+  return {owner,ownerChoice:owner?(owner===prior?.owner&&prior.ownerChoice?prior.ownerChoice:'__manual__'):'',ownerService:owner&&owner===prior?.owner?prior.ownerService||'':''};
+ }
+ if(ownerChoice==='__manual__')return {owner:str(v.owner,'responsable',150),ownerChoice,ownerService:''};
+ if(ownerChoice==='')return {owner:'',ownerChoice:'',ownerService:''};
+ const selected=operationalResponsibleChoices(doc,v.service).find(x=>x.id===ownerChoice);
+ if(!selected)fail('Responsable introuvable. Sélectionnez un service, un manager ou la saisie manuelle.');
+ return {owner:selected.owner,ownerChoice,ownerService:selected.service};
+}
 export function employeeOperationalHistory(doc,employeeId){
  const rows=[];
  for(const o of items(doc,'observations'))for(const f of o.facts||[])if(f.employeeId===employeeId)rows.push({collection:'observations',id:o.id,date:o.date,title:f.kind,details:f.details,service:o.service,time:f.time||'',status:'Fait observé'});
+ for(const a of items(doc,'anomalies'))if(a.employeeId===employeeId)rows.push({collection:'anomalies',id:a.id,date:a.date,title:a.title,details:a.description,service:a.service,status:a.status});
  for(const r of items(doc,'feedback'))if(r.employeeId===employeeId)rows.push({collection:'feedback',id:r.id,date:r.date,title:r.theme+' · '+r.sentiment,details:r.summary,service:r.service,status:r.status});
  return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.time||'').localeCompare(String(a.time||'')));
 }
@@ -102,9 +140,10 @@ export function operationalSummary(doc,today,selectedDay=today){
  const checked=obs.flatMap(o=>o.checks||[]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
  return {start,end,trainingSessions:sessions.length,trainees:trainees.size,trainingMinutes,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
 }
-export function feedbackKey(v){return [v.date,normalized(v.channel),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
+const feedbackChannel=v=>['irl','in real life','en presentiel','presentiel','irl (in real life)','irl (en presentiel)'].includes(normalized(v))?'IRL (en présentiel)':v;
+export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.channel)),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
 export function normalizeFeedback(v,today){
- return {date:day(v.date,'date du retour',{max:today}),channel:choice(v.channel,CHANNELS,'canal'),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),sentiment:choice(v.sentiment,SENTIMENTS,'nature'),summary:text(v.summary,'synthèse anonymisée',2000),reference:text(v.reference,'référence non nominative',300,false),severity:choice(v.severity||'Modérée',SEVERITIES,'priorité'),status:choice(v.status||'À examiner',FEEDBACK_STATUS,'statut')};
+ return {date:day(v.date,'date du retour',{max:today}),channel:choice(feedbackChannel(v.channel),CHANNELS,'canal'),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),sentiment:choice(v.sentiment,SENTIMENTS,'nature'),summary:text(v.summary,'synthèse anonymisée',2000),reference:text(v.reference,'référence non nominative',300,false),severity:choice(v.severity||'Modérée',SEVERITIES,'priorité'),status:choice(v.status||'À examiner',FEEDBACK_STATUS,'statut')};
 }
 // Prévisualisation et contrôle répétés sur le serveur. Pas de stockage du fichier brut.
 export function analyzeFeedback(rows,existing,today){
@@ -136,7 +175,7 @@ function clean(doc,k,v,today,prior){
    const actions=items(doc,'actions').filter(a=>a.anomalyId===prior?.id);
    if(!prior||!cause||!closure||!actions.length||actions.some(a=>!finalAction(a)))fail('La clôture exige une cause, une preuve et toutes les actions vérifiées.');
   }
-  return {date:day(v.date,'anomalie',{max:today}),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),title:str(v.title,'anomalie',180),description:text(v.description,'constat',2500),severity:choice(v.severity,SEVERITIES,'gravité'),owner:str(v.owner,'responsable',150,false),sourceKind,sourceId,status,causeMethod:choice(v.causeMethod||'À analyser',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],'méthode'),cause,closure,closedDate:status==='Clôturée'?(prior?.closedDate||today):''};
+  return {date:day(v.date,'anomalie',{max:today}),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),title:str(v.title,'anomalie',180),description:text(v.description,'constat',2500),severity:choice(v.severity,SEVERITIES,'gravité'),...anomalyOwner(doc,v,prior),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné'),sourceKind,sourceId,status,causeMethod:choice(v.causeMethod||'À analyser',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],'méthode'),cause,closure,closedDate:status==='Clôturée'?(prior?.closedDate||today):''};
  }
  if(k==='actions'){
   const anomalyId=ref(items(doc,'anomalies'),v.anomalyId,'anomalie',false),parent=items(doc,'anomalies').find(x=>x.id===anomalyId);

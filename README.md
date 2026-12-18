@@ -1,4 +1,4 @@
-# Passeport de formation CDL · Walyah Académie · V4.26
+# Passeport de formation CDL · Walyah Académie · V4.27
 
 ## Protocole de suivi et d’évaluation des formations · 17 décembre 2026
 
@@ -259,7 +259,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.26.0` et `V4.26 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.27.0` et `V4.27 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
@@ -309,3 +309,10 @@ Version 4.11.0 · 14 décembre 2026.
 - Retour patient : sélection facultative du salarié concerné, sans conclure à une faute ; la synthèse ne doit contenir aucune donnée identifiable du patient.
 - Onglet « Observations terrain » dans le passeport, réservé à l'Académie, avec liens vers les faits et retours d'origine. Suppression d'un salarié : retrait des faits rattachés et rupture de son lien avec les retours patients dans la base active. Les rapports Direction restent agrégés.
 - Afficher/masquer le mot de passe saisi sur les formulaires de connexion et de définition du nouveau mot de passe. Aucun mot de passe enregistré ni récupéré depuis Netlify Identity.
+
+## V4.27 — Anomalies individuelles et expérience patient IRL
+
+- Rattachement facultatif d’une anomalie à un salarié, recherche nominative et accès depuis son passeport (Académie uniquement).
+- Responsable du traitement : manager référencé du service, service responsable, ou saisie manuelle, sans modification des droits.
+- Création d’une anomalie depuis un fait individuel ou un retour patient avec préremplissage de l’identité, à confirmer.
+- Canal IRL (en présentiel) dans les retours patients, filtres, imports, exports et indicateurs.
