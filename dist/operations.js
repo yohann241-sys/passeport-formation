@@ -15,7 +15,7 @@ function opNavigate(k,id){location.hash=opHref(k,id);render();}
 const opTabs=(base,tabs,active)=>`<nav class="op-tabs" aria-label="Sous-rubriques">${tabs.map(([id,label,href])=>`<a href="${esc(href||('#'+base+(id?'/'+id:'')))}" ${active===id?'aria-current="page"':''}>${esc(label)}</a>`).join('')}</nav>`;
 const opTone=s=>['Critique','En retard','Non conforme','Réclamation'].includes(s)?'red':['Élevée','Ouverte','À compléter','À rencontrer','À examiner','À faire','À faire aujourd’hui','Partiel','En analyse','Application partielle'].includes(s)?'amber':['Vérifiée','Clôturée','Traité','Renseigné','Réalisée','Compliment','Conforme','Acquis appliqués'].includes(s)?'green':'blue';
 const opPill=s=>pill(s,opTone(s));
-const opServices=()=>[...new Set([...state.employees.map(e=>e.service),...opModel().OPS_COLLECTIONS.flatMap(k=>opItems(k).map(x=>x.service)),'Tous services','Non affecté'].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+const opServices=()=>[...new Set([...state.employees.map(e=>e.service),...opModel().OPS_COLLECTIONS.flatMap(k=>opItems(k).flatMap(x=>k==='observations'?opModel().observationServices(x):[x.service])),'Tous services','Non affecté'].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
 function opService(v=''){return field('Service / unité','service',v||opLastService,'text',true,'list="op-service-options" maxlength="150"')+`<datalist id="op-service-options">${opServices().map(s=>`<option value="${esc(s)}"></option>`).join('')}</datalist>`;}
 // Sélecteur de salariés : identité explicitement confirmée, résultats classés et filtrés.
 const opEmployeeLabel=e=>e?[fullName(e),e?.matricule?'Mat. '+e.matricule:'',e?.service||'Non affecté',e?.poste||'Métier non renseigné'].filter(Boolean).join(' · '):'';
@@ -26,7 +26,7 @@ function opEmployeePicker(id='',label='Salarié concerné (facultatif)'){
 function opPickedHTML(e){return `<div class="op-picked-info">${employeeAvatar(e,'small')}<span><strong>${esc(fullName(e))}</strong><small>${esc([e.matricule,e.service,e.poste].filter(Boolean).join(' · '))}</small></span></div><button type="button" class="btn small" data-pick-clear>Changer / retirer</button>`;}
 function opRefreshPicker(picker){
  if(!picker||picker.querySelector('[data-employee-id]').value)return;
- const form=picker.closest('form'),service=picker.querySelector('[data-employee-all]').checked?'':form?.elements.service?.value||'',job=picker.querySelector('[data-employee-all]').checked?'':form?.elements.jobChoice?.value||'',q=picker.querySelector('[data-employee-search]').value;
+ const form=picker.closest('form'),point=picker.closest('[data-round-point]'),service=picker.querySelector('[data-employee-all]').checked?'':point?point.querySelector('[name=pointService]').value:form?.elements.service?.value||'',job=picker.querySelector('[data-employee-all]').checked?'':point?point.querySelector('[name=jobChoice]').value:form?.elements.jobChoice?.value||'',q=picker.querySelector('[data-employee-search]').value;
  const people=opModel().operationalEmployeeSearch(state.employees,q,{service,job:job==='__manual__'?'':job,limit:14});
  picker.querySelector('[data-employee-results]').innerHTML=people.length?people.map(e=>`<button type="button" class="op-employee-result" data-pick-id="${esc(e.id)}">${employeeAvatar(e,'list')}<span><strong>${esc(fullName(e))}</strong><small>${esc([e.matricule?'Mat. '+e.matricule:'',e.service||'Non affecté',e.poste||'Métier non renseigné'].join(' · '))}</small></span>${icon('chevron')}</button>`).join(''):'<p class="tiny muted op-picker-empty">Aucun salarié correspondant. Essayez un autre nom ou activez tous les services.</p>';
 }
@@ -123,7 +123,7 @@ function opFilterBar(key,statuses=[]){
 }
 function opFiltered(rows,key){
  const f=opFilters[key]||{},q=norm(f.q||'');
- return rows.filter(x=>(!f.service||norm(x.service)===norm(f.service))&&(!f.status||x.status===f.status)&&(!q||norm([x.title,x.name,x.theme,x.description,x.notes,x.owner,x.summary,x.job,x.courseId,x.trainer,x.responsible,x.decisions,...Object.values(x.answers||{}),x.employeeId?opEmployeeLabel(emp(x.employeeId)):'',...(x.facts||[]).map(f=>opEmployeeLabel(emp(f.employeeId))+' '+f.kind+' '+f.details)].join(' ')).includes(q)));
+ return rows.filter(x=>(!f.service||norm(x.service)===norm(f.service)||(x.points||[]).some(p=>norm(p.service)===norm(f.service)))&&(!f.status||(x.type==='Ronde quotidienne'?(x.roundStatus||'Clôturée'):x.status)===f.status)&&(!q||norm([x.title,x.name,x.theme,x.description,x.notes,x.owner,x.summary,x.job,x.courseId,x.trainer,x.responsible,x.decisions,...Object.values(x.answers||{}),...(x.points||[]).map(p=>[p.service,p.job,p.kind,p.details,p.action,p.owner,p.otherActors,...(p.employeeIds||[]).map(id=>opEmployeeLabel(emp(id)))].join(' ')),x.employeeId?opEmployeeLabel(emp(x.employeeId)):'',...(x.facts||[]).map(f=>opEmployeeLabel(emp(f.employeeId))+' '+f.kind+' '+f.details)].join(' ')).includes(q)));
 }
 function opList(rows,k,opts={}){
  if(!rows.length)return '<div class="op-empty">Aucun élément pour cette sélection.</div>';
@@ -150,7 +150,7 @@ function operationalDashboard(){
  const tasks=opItems('actions').filter(x=>!opModel().finalAction(x)).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
  const recent=opDateOrder(opItems('anomalies').filter(x=>x.status!=='Clôturée')).slice(0,4);
  return `<header class="op-welcome"><div><div class="eyebrow">ACADÉMIE CDL · SUPERVISION</div><h1>Tableau de bord général</h1><p>Opérations, qualité de service et compétences.</p></div><div class="actions">${btn('Importer les salariés','employee-import','small')}${opWeekControl(m)}</div></header>${opQuick()}
- <div class="op-kpis">${opKpi('Observations',m.observations,m.rounds+' rondes cette semaine','#observations')}${opKpi('Anomalies ouvertes',m.open,m.critical+' élevées ou critiques','#anomalies',m.critical?'danger':'')}${opKpi('Actions en retard',m.late,m.openActions+' actions à vérifier','#anomalies/actions',m.late?'danger':'')}${opKpi('Retours patient',m.feedback,m.complaints+' réclamations','#experience')}${opKpi('Sessions réalisées',m.trainingSessions,m.trainees+' salariés distincts','#academy/register')}${opKpi('Suivis J+7 dus',m.j7Late,m.j7Done+' / '+m.j7Due+' renseignés cette semaine','#evaluations/j7',m.j7Late?'attention':'')}</div>
+ <div class="op-kpis">${opKpi('Observations',m.observations,m.rounds+' rondes clôturées · '+m.roundsInProgress+' en cours','#observations')}${opKpi('Anomalies ouvertes',m.open,m.critical+' élevées ou critiques','#anomalies',m.critical?'danger':'')}${opKpi('Actions en retard',m.late,m.openActions+' actions à vérifier','#anomalies/actions',m.late?'danger':'')}${opKpi('Retours patient',m.feedback,m.complaints+' réclamations','#experience')}${opKpi('Sessions réalisées',m.trainingSessions,m.trainees+' salariés distincts','#academy/register')}${opKpi('Suivis J+7 dus',m.j7Late,m.j7Done+' / '+m.j7Due+' renseignés cette semaine','#evaluations/j7',m.j7Late?'attention':'')}</div>
  <div class="op-two"><section class="panel"><div class="panel-head"><h2>Actions à suivre</h2>${opLink('Toutes les actions','#anomalies/actions')}</div>${opList(tasks,'actions',{meta:x=>x.owner+' · Échéance '+fmt(x.due),status:x=>opModel().overdue(x,today())?'En retard':x.status})}</section><section class="panel"><div class="panel-head"><h2>Anomalies ouvertes</h2>${opLink('Registre','#anomalies')}</div>${opList(recent,'anomalies')}</section></div>
  <div class="op-launch"><a href="#observations/entretiens">${icon('users')}<span><b>Entretiens responsables d’unité</b><small>${m.interviewServicesCovered} / ${m.interviewServicesObserved} services observés couverts · ${m.interviewServicesPending} à suivre</small></span>${icon('chevron')}</a><a href="#dashboard/formation">${icon('book')}<span><b>Tableau de bord formation</b><small>Passeports, calendrier, indicateurs et PMS</small></span>${icon('chevron')}</a><a href="#reporting">${icon('file')}<span><b>Reporting Direction</b><small>Synthèse de la semaine et exports</small></span>${icon('chevron')}</a><a href="#academy/meetings">${icon('users')}<span><b>Réunions et émargement</b><small>Registres et signatures</small></span>${icon('chevron')}</a></div>
  <div class="op-two">${opBars('Anomalies signalées par service',m.byService,'#anomalies')}${opBars('Retours par canal',m.byChannel,'#experience')}</div>`;
@@ -189,10 +189,96 @@ function opInterviewView(head){
  const M=opModel(),c=M.interviewCoverage(state,opWeek||today()),rows=opFiltered(opDateOrder(opItems('interviews').filter(x=>x.date>=c.start&&x.date<=c.end)),'interviews');
  return head+opWeekControl(c)+`<div class="op-kpis small-kpis">${opKpi('Services observés',c.observed,'Sur la semaine','#observations/entretiens')}${opKpi('Services couverts',c.covered,c.completed+' entretien(s) renseigné(s)','#observations/entretiens')}${opKpi('À rencontrer / compléter',c.pending,'Services observés','#observations/entretiens',c.pending?'attention':'')}</div><section class="panel"><div class="panel-head"><h2>Suivi hebdomadaire par service</h2><span class="tiny muted">Les observations de la semaine déterminent les services à rencontrer.</span></div>${c.services.length?c.services.map(g=>`<article class="op-row"><div class="op-row-content"><strong>${esc(g.service)}</strong><p>${g.observations} observation(s) · ${g.interviews.length} entretien(s)</p></div><div class="op-row-end">${opPill(g.status)}${g.interviews.filter(x=>x.status!=='Renseigné').map(x=>opLink('Compléter',opHref('interviews',x.id))).join('')}<button class="btn small" data-op="new-interview" data-service="${esc(g.service)}">${g.interviews.length?'Nouvel entretien':'Saisir l’entretien'}</button></div></article>`).join(''):'<div class="op-empty">Aucun service observé ou rencontré cette semaine. Vous pouvez saisir un entretien à tout moment.</div>'}</section><section class="panel"><h2>Entretiens enregistrés</h2>${opFilterBar('interviews',['À compléter','Renseigné'])}${opList(rows,'interviews',{title:x=>x.responsible,meta:x=>fmt(x.date)+' · '+x.service+(x.minutes?' · '+x.minutes+' min':''),note:x=>Object.values(x.answers||{}).filter(Boolean).length+' / 8 réponses'+(x.decisions?' · '+x.decisions.slice(0,120):'')})}</section>`;
 }
+const opRoundClock=()=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Libreville',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+function opRoundActor(id=''){
+ return `<div class="op-round-actor" data-round-actor>${opEmployeePicker(id,'Salarié concerné')}<button type="button" class="btn small" data-round-remove-actor>Retirer ce salarié</button></div>`;
+}
+function opRoundPoint(p={},open=true){
+ const M=opModel(),grid=p.gridId||'';
+ return `<details class="op-round-point" data-round-point data-point-id="${esc(p.id||uid('point'))}" ${open?'open':''}><summary><span data-round-summary>Point de ronde</span><span class="tiny muted">Ouvrir / replier</span></summary><div class="op-round-point-body"><div class="form-grid">${field('Service / unité','pointService',p.service||'','text',false,'list="op-round-services" maxlength="150" placeholder="Choisir ou saisir"')}${opJobField(p.service||'',p.job||'')}${opSelect('Nature du point','pointKind',M.ROUND_POINT_TYPES,p.kind||'',false,'Choisir')}${field('Heure du point (facultatif)','pointTime',p.time||'','time')}${textfield('Constat / élément relevé','pointDetails',p.details||'')}${textfield('Action menée ou suite à donner','pointAction',p.action||'')}${opSelect('État du point','pointStatus',M.ROUND_POINT_STATUS,p.status||'À suivre')}</div><details class="op-round-extra" ${p.owner||p.due||p.otherActors||grid?'open':''}><summary>Suivi détaillé, autres intervenants et grille métier</summary><div class="form-grid">${field('Responsable du suivi (facultatif)','pointOwner',p.owner||'','text',false,'maxlength="150"')}${field('Échéance (facultatif)','pointDue',p.due||'','date')}${field('Autres intervenants (facultatif)','pointOtherActors',p.otherActors||'','text',false,'maxlength="300" placeholder="Responsable, prestataire, etc."')}</div><div class="form-grid">${opSelect('Grille métier (facultatif)','pointGrid',M.gridList(state).map(g=>[g.id,g.name]),grid,false,'Aucune grille')}</div><div data-round-checks>${opRenderChecks(grid,p)}</div></details><div class="op-round-actors"><div class="panel-head"><strong>Salariés concernés (facultatif)</strong><button type="button" class="btn small" data-round-add-actor>${icon('plus')} Ajouter un salarié</button></div><div data-round-actors>${(p.employeeIds||[]).map(opRoundActor).join('')}</div></div><div class="actions"><button type="button" class="btn small" data-round-remove-point>Retirer ce point</button></div></div></details>`;
+}
+function opRoundReadPoints(form){
+ const points=[];
+ for(const row of form.querySelectorAll('[data-round-point]')){
+  const get=n=>row.querySelector('[name="'+n+'"]')?.value||'',employeeIds=[];
+  for(const picker of row.querySelectorAll('[data-op-picker]')){
+   const employeeId=picker.querySelector('[data-employee-id]').value;
+   if(!employeeId&&picker.querySelector('[data-employee-search]').value.trim())throw Error('Confirmez le salarié recherché ou effacez sa recherche.');
+   if(employeeId&&!employeeIds.includes(employeeId))employeeIds.push(employeeId);
+  }
+  const checks=[];for(let i=0;row.querySelector('[name="check-label-'+i+'"]');i++)checks.push({label:get('check-label-'+i),result:get('check-result-'+i),comment:get('check-comment-'+i)});
+  const point={id:row.dataset.pointId,service:get('pointService').trim(),job:get('jobChoice')==='__manual__'?get('jobManual').trim():get('jobChoice'),kind:get('pointKind'),time:get('pointTime'),details:get('pointDetails').trim(),action:get('pointAction').trim(),status:get('pointStatus'),owner:get('pointOwner').trim(),due:get('pointDue'),otherActors:get('pointOtherActors').trim(),employeeIds,gridId:get('pointGrid'),checks};
+  if(point.service||point.kind||point.time||point.details||point.action||point.owner||point.due||point.otherActors||point.employeeIds.length||point.gridId||(point.job&&point.job!=='Tous métiers'))points.push(point);
+ }
+ return points;
+}
+function opRoundForm(id='',preset={}){
+ if(!opCan())return;
+ const old=id?opItems('observations').find(o=>o.id===id):null;
+ if(id&&!opModel().isMultiRound(old))return;
+ const v={...preset,...old},closed=v.roundStatus==='Clôturée',clock=opRoundClock();let savedId=id;
+ const fields=opDate('Date de la ronde','date',v.date)+field('Heure de début','start',v.start??clock,'time')+field('Heure de fin (facultatif)','end',v.end||'','time')+opTitle('Intitulé de la ronde','title',v.title||('Ronde du '+fmt(v.date||today())+' · '+clock));
+ modal(closed?'Modifier le rapport de ronde':id?'Poursuivre la ronde':'Nouvelle ronde multiservice',`<form id="op-round-form" class="op-form"><div class="form-grid">${fields}</div><datalist id="op-round-services">${opServices().filter(s=>s!=='Tous services').map(s=>`<option value="${esc(s)}"></option>`).join('')}</datalist><div class="op-round-toolbar"><div><h3>Points de la ronde</h3><p class="tiny muted">Un point par constat ou action. Changez de service et ajoutez des intervenants librement.</p></div><span class="tiny muted" data-round-counter></span></div><div data-round-points>${(v.points?.length?v.points:[{}]).map(p=>opRoundPoint(p)).join('')}</div><button type="button" class="btn soft" data-round-add-point>${icon('plus')} Ajouter un point / une action</button><div class="op-round-summary">${textfield('Synthèse de fin de ronde (facultatif)','notes',v.notes||'')}</div><p class="tiny muted">Les points sont conservés dans le même rapport. Les données nominatives restent réservées à l’Académie.</p><p class="tiny" data-round-saved role="status">${id?'Fiche déjà enregistrée.':''}</p><div class="form-actions">${btn('Fermer','close')}${closed?'':'<button type="submit" class="btn" data-round-state="En cours">Enregistrer en cours</button>'}<button type="submit" class="btn primary" data-round-state="Clôturée">${closed?'Enregistrer le rapport':'Clôturer et enregistrer'}</button></div></form>`,'RONDE QUOTIDIENNE');
+ const form=$('#op-round-form');
+ const refresh=()=>{
+  const rows=[...form.querySelectorAll('[data-round-point]')];rows.forEach((row,i)=>{const service=row.querySelector('[name=pointService]').value,kind=row.querySelector('[name=pointKind]').value;row.querySelector('[data-round-summary]').textContent=['Point '+(i+1),service,kind].filter(Boolean).join(' · ');});
+  form.querySelector('[data-round-counter]').textContent=rows.length+' point(s)';
+ };
+ const refreshPickers=row=>row.querySelectorAll('[data-op-picker]').forEach(opRefreshPicker);
+ refresh();refreshPickers(form);
+ form.addEventListener('input',ev=>{if(ev.target.matches('[data-employee-search]'))opRefreshPicker(ev.target.closest('[data-op-picker]'));if(ev.target.name==='pointService')refresh();});
+ form.addEventListener('change',ev=>{
+  const row=ev.target.closest('[data-round-point]');if(!row)return;
+  if(ev.target.name==='pointService'){const job=row.querySelector('[name=jobChoice]');job.innerHTML=opJobChoices(ev.target.value);row.querySelector('[data-job-manual]').hidden=true;row.querySelector('[name=jobManual]').value='';refreshPickers(row);}
+  if(ev.target.name==='jobChoice'){row.querySelector('[data-job-manual]').hidden=ev.target.value!=='__manual__';refreshPickers(row);}
+  if(ev.target.matches('[data-employee-all]'))opRefreshPicker(ev.target.closest('[data-op-picker]'));
+  if(ev.target.name==='pointGrid'){const target=row.querySelector('[data-round-checks]');const previous=old?.points?.find(p=>p.id===row.dataset.pointId);target.innerHTML=opRenderChecks(ev.target.value,previous);}
+  refresh();
+ });
+ form.addEventListener('click',ev=>{
+  const pick=ev.target.closest('[data-pick-id]'),clear=ev.target.closest('[data-pick-clear]'),row=ev.target.closest('[data-round-point]');
+  if(pick){const picker=pick.closest('[data-op-picker]'),selected=[...row.querySelectorAll('[data-employee-id]')].some(x=>x.value===pick.dataset.pickId&&x!==picker.querySelector('[data-employee-id]'));if(selected){toast('Ce salarié est déjà rattaché à ce point.');return;}opChooseEmployee(picker,pick.dataset.pickId);}
+  if(clear)opChooseEmployee(clear.closest('[data-op-picker]'),'');
+  if(ev.target.closest('[data-round-add-actor]')){const list=row.querySelector('[data-round-actors]');if(list.children.length>=20){toast('Maximum 20 salariés par point.');return;}list.insertAdjacentHTML('beforeend',opRoundActor());opRefreshPicker(list.lastElementChild.querySelector('[data-op-picker]'));list.lastElementChild.querySelector('[data-employee-search]').focus();}
+  if(ev.target.closest('[data-round-remove-actor]'))ev.target.closest('[data-round-actor]').remove();
+  if(ev.target.closest('[data-round-add-point]')){const list=form.querySelector('[data-round-points]');if(list.children.length>=60){toast('Maximum 60 points par ronde.');return;}for(const row of list.children){if(row.querySelector('[name=pointService]').value&&row.querySelector('[name=pointKind]').value&&(row.querySelector('[name=pointDetails]').value||row.querySelector('[name=pointAction]').value||[...row.querySelectorAll('[name^=check-result-]')].some(c=>c.value!=='Non observé')))row.open=false;}list.insertAdjacentHTML('beforeend',opRoundPoint());refresh();list.lastElementChild.querySelector('[name=pointService]').focus();}
+  if(ev.target.closest('[data-round-remove-point]')){const linked=opItems('anomalies').some(a=>a.sourceKind==='observations'&&a.sourceId===savedId&&a.sourcePointId===row.dataset.pointId);if(linked){toast('Ce point est lié à une anomalie et ne peut être retiré.');return;}if(!confirm('Retirer ce point de la ronde ?'))return;row.remove();refresh();}
+ });
+ form.addEventListener('keydown',ev=>{if(ev.target.matches('[data-employee-search]')&&['Enter','ArrowDown'].includes(ev.key)){ev.preventDefault();ev.target.closest('[data-op-picker]').querySelector('[data-pick-id]')?.focus();}});
+ form.onsubmit=async ev=>{
+  ev.preventDefault();const fd=new FormData(form),roundStatus=closed?'Clôturée':ev.submitter?.dataset.roundState||'En cours';let points;
+  try{points=opRoundReadPoints(form);if(roundStatus==='Clôturée'){if(!points.length)throw Error('Ajoutez au moins un point à la ronde.');for(const p of points){if(!p.service||!p.kind||!p.details&&!p.action&&!p.checks.some(c=>c.result!=='Non observé'))throw Error('Chaque point doit comporter un service, une nature et un constat, une action ou une grille observée.');}}}catch(e){return errorIn(form,e.message);}
+  const value={date:fd.get('date'),type:'Ronde quotidienne',title:fd.get('title'),start:fd.get('start'),end:fd.get('end'),notes:fd.get('notes'),roundStatus,points},before=new Set(opItems('observations').map(o=>o.id)),buttons=[...form.querySelectorAll('[data-round-state]')];buttons.forEach(b=>b.disabled=true);
+  if(await save(()=>{},'Ronde · '+(roundStatus==='Clôturée'?'rapport clôturé':'enregistrée en cours'),{academyCommand:{action:'ops-save',collection:'observations',id:savedId||undefined,value}})){
+   savedId=savedId||opItems('observations').find(o=>!before.has(o.id))?.id;
+   if(roundStatus==='Clôturée'){close();opNavigate('observations',savedId);toast('Rapport unique de ronde enregistré.');}
+   else{form.querySelector('[data-round-saved]').textContent='Enregistré. Vous pouvez continuer ou fermer puis reprendre cette même ronde.';render();toast('Ronde en cours sauvegardée.');}
+  }
+  buttons.forEach(b=>b.disabled=false);
+ };
+}
+function opRoundDetail(x){
+ const services=opModel().observationServices(x),points=x.points||[],links=opItems('anomalies').filter(a=>a.sourceKind==='observations'&&a.sourceId===x.id);
+ const head=heading(esc(x.title),esc([fmt(x.date),[x.start,x.end].filter(Boolean).join(' – '),x.roundStatus].filter(Boolean).join(' · ')),opLink('Retour aux rondes','#observations/rondes')+opButton(x.roundStatus==='Clôturée'?'Modifier le rapport':'Poursuivre la ronde','observations',x.id,'primary')+`<button class="btn" data-op="new-round">Nouvelle ronde</button><button class="btn" data-op="export-round" data-id="${esc(x.id)}">Excel</button><button class="btn" data-op="print-round" data-id="${esc(x.id)}">Imprimer / PDF</button>`,'PILOTAGE OPÉRATIONNEL');
+ return head+`<div class="op-kpis small-kpis">${opKpi('Services',services.length,services.join(', ')||'Non renseignés','#observations/'+encodeURIComponent(x.id))}${opKpi('Points',points.length,'Dans ce même rapport','#observations/'+encodeURIComponent(x.id))}${opKpi('À suivre',points.filter(p=>p.status==='À suivre').length,'Actions ou constats','#observations/'+encodeURIComponent(x.id),'attention')}</div><section class="panel op-detail-grid"><div class="op-detail full"><h2>Synthèse de ronde</h2><p>${esc(x.notes||'Aucune synthèse complémentaire.')}</p><small class="muted">${esc(x.createdByName||'Académie')} · ${opPill(x.roundStatus)}</small></div>${points.map((p,i)=>`<article class="op-detail full op-round-report-point"><div class="panel-head"><div><h3>${esc((i+1)+'. '+(p.kind||'Point à compléter'))}</h3><p>${esc([p.service,p.job,p.time].filter(Boolean).join(' · '))}</p></div>${opPill(p.status)}</div>${p.details?`<p><strong>Constat :</strong> ${esc(p.details)}</p>`:''}${p.action?`<p><strong>Action / suite :</strong> ${esc(p.action)}</p>`:''}${p.owner||p.due?`<p><strong>Suivi :</strong> ${esc([p.owner,p.due?fmt(p.due):''].filter(Boolean).join(' · '))}</p>`:''}${p.employeeIds?.length?p.employeeIds.map(opEmployeeReference).join(''):''}${p.otherActors?`<p><strong>Autres intervenants :</strong> ${esc(p.otherActors)}</p>`:''}${p.checks?.length?`<div class="op-grid-review">${p.checks.map(c=>`<div class="op-check-detail"><strong>${esc(c.label)}</strong>${opPill(c.result)}<small>${esc(c.comment)}</small></div>`).join('')}</div>`:''}${links.filter(a=>a.sourcePointId===p.id).map(a=>opLink('Anomalie : '+a.title,opHref('anomalies',a.id))).join('')}${x.roundStatus==='Clôturée'&&p.status==='À suivre'?`<div class="actions"><button class="btn small" data-op="from-round-point" data-id="${esc(x.id)}" data-point="${esc(p.id)}">Créer une anomalie si nécessaire</button></div>`:''}</article>`).join('')||'<p class="muted">Ronde en cours, aucun point enregistré.</p>'}</section>`;
+}
+function opRoundPointExport(p,i){
+ return {'Point':i+1,Service:p.service,Métier:p.job,Heure:p.time,Nature:p.kind,Constat:p.details,'Action / suite':p.action,Statut:p.status,Salariés:(p.employeeIds||[]).map(id=>opEmployeeLabel(emp(id))).join(' | '),'Autres intervenants':p.otherActors,Responsable:p.owner,Échéance:p.due,Grille:(p.checks||[]).map(c=>c.label+' : '+c.result+(c.comment?' ('+c.comment+')':'')).join(' | ')};
+}
+function opRoundExport(id){
+ const x=opItems('observations').find(o=>o.id===id);if(!opModel().isMultiRound(x))return;
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{Date:x.date,Intitulé:x.title,Statut:x.roundStatus,Début:x.start,Fin:x.end,Services:opModel().observationServices(x).join(' | '),Auteur:x.createdByName,Synthèse:x.notes,'Identifiant':x.id}]),'Rapport unique');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(x.points.map(opRoundPointExport)),'Points de ronde');XLSX.writeFile(wb,'Ronde_CDL_'+x.date+'_'+x.id.slice(-8)+'.xlsx');
+}
+function opRoundPrint(id){
+ const x=opItems('observations').find(o=>o.id===id);if(!opModel().isMultiRound(x))return;
+ printHTML(`<article class="print-passport"><img class="cert-logo" src="assets/logo-walyah.png" alt="Walyah Académie"><h1>Rapport de ronde quotidienne</h1><h2>${esc(x.title)}</h2><p>${esc([fmt(x.date),x.start,x.end,x.roundStatus,x.createdByName].filter(Boolean).join(' · '))}</p><p>Académie uniquement · ${esc(opModel().observationServices(x).join(' / '))}</p><p style="white-space:pre-wrap">${esc(x.notes||'')}</p>${x.points.map((p,i)=>`<section style="break-inside:avoid;border-top:1px solid #ddd;padding:8px 0"><h3>${esc((i+1)+'. '+(p.kind||'Point à compléter'))}</h3>${Object.entries(opRoundPointExport(p,i)).filter(([k,v])=>k!=='Point'&&k!=='Nature'&&v).map(([k,v])=>`<p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0"><strong>${esc(k)} :</strong> ${esc(v)}</p>`).join('')}</section>`).join('')}</article>`,'Ronde CDL '+x.date);
+}
 function opForm(k,id='',preset={}){
  if(!opCan())return;
  const M=opModel(),old=id?opItems(k).find(x=>x.id===id):null;
  if(id&&!old){toast('Élément introuvable.');return;}
+ if(k==='observations'&&(M.isMultiRound(old)||!old&&(!preset.type||preset.type==='Ronde quotidienne')))return opRoundForm(id,preset);
  const v={...preset,...old};let fields='',extra='';
  const notes=(label='Constat factuel',key='notes',required=false)=>textfield(label,key,v[key]||'',required);
  const f=(label,key,required=false)=>field(label,key,v[key]||'','text',required);
@@ -206,7 +292,7 @@ function opForm(k,id='',preset={}){
  }else if(k==='grids'){
   fields=opTitle('Nom de la grille','name',v.name)+f('Métier concerné','job',true)+textfield('Critères (un par ligne, 20 maximum)','criteria',(v.criteria||[]).join('\n'),true);
  }else if(k==='anomalies'){
-  fields=opDate('Date du constat','date',v.date)+opService(v.service)+opEmployeePicker(v.employeeId||'','Salarié concerné (facultatif)')+opAnomalyTitle(v.title||'')+opSelect('Thématique','theme',M.THEMES,v.theme||'Autre')+opSelect('Gravité','severity',M.SEVERITIES,v.severity||'Modérée')+opOwnerField(v)+notes('Dysfonctionnement constaté','description',true)+opSelect('Statut','status',M.ANOMALY_STATUS,v.status||'Ouverte')+opSelect('Méthode d’analyse','causeMethod',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],v.causeMethod||'À analyser')+notes('Cause identifiée / analyse','cause')+notes('Preuve ou motif de clôture','closure')+opHidden('sourceKind',v.sourceKind||'direct')+opHidden('sourceId',v.sourceId||'')+opHidden('sourceQuestion',v.sourceQuestion||'');
+  fields=opDate('Date du constat','date',v.date)+opService(v.service)+opEmployeePicker(v.employeeId||'','Salarié concerné (facultatif)')+opAnomalyTitle(v.title||'')+opSelect('Thématique','theme',M.THEMES,v.theme||'Autre')+opSelect('Gravité','severity',M.SEVERITIES,v.severity||'Modérée')+opOwnerField(v)+notes('Dysfonctionnement constaté','description',true)+opSelect('Statut','status',M.ANOMALY_STATUS,v.status||'Ouverte')+opSelect('Méthode d’analyse','causeMethod',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],v.causeMethod||'À analyser')+notes('Cause identifiée / analyse','cause')+notes('Preuve ou motif de clôture','closure')+opHidden('sourceKind',v.sourceKind||'direct')+opHidden('sourceId',v.sourceId||'')+opHidden('sourceQuestion',v.sourceQuestion||'')+opHidden('sourcePointId',v.sourcePointId||'');
  }else if(k==='actions'){
   const linked=opItems('anomalies').filter(a=>a.status!=='Clôturée'||a.id===v.anomalyId);
   if(!linked.length){toast('Enregistrez d’abord une anomalie.');return;}
@@ -247,6 +333,7 @@ function opForm(k,id='',preset={}){
 function opNotFound(){return '<section class="panel">'+empty('Élément introuvable','Il a peut-être été retiré ou ne fait pas partie de votre périmètre.')+'</section>';}
 function opDetails(k,id){
  const x=opItems(k).find(r=>r.id===id);if(!x)return opNotFound();
+ if(k==='observations'&&opModel().isMultiRound(x))return opRoundDetail(x);
  const detail=(label,value)=>`<div class="op-detail"><span>${esc(label)}</span><p>${esc(value||'—')}</p></div>`;
  const back=opLink('Retour au registre',k==='interviews'?'#observations/entretiens':'#'+opLinks[k][0]);
  let main='',actions=opButton('Modifier',k,id,'primary');
@@ -260,7 +347,7 @@ function opDetails(k,id){
  }else if(k==='anomalies'){
   const source=x.sourceId?opItems(x.sourceKind).find(r=>r.id===x.sourceId):null;
   main=`<div class="op-detail full"><h3>Salarié concerné</h3>${opEmployeeReference(x.employeeId)}</div>`+detail('Gravité',x.severity)+detail('Thématique',x.theme)+detail('Responsable du traitement',x.owner)+detail('Service chargé du traitement',x.ownerService)+detail('Statut',x.status)+detail('Constat',x.description)+detail('Méthode d’analyse',x.causeMethod)+detail('Cause identifiée',x.cause)+detail('Preuve de clôture',x.closure);
-  if(source&&x.sourceKind!=='interviews')main+=`<div class="op-detail full">Origine : <a href="${esc(opHref(x.sourceKind,source.id))}">${esc(source.title||source.theme)}</a></div>`;
+  if(source&&x.sourceKind!=='interviews')main+=`<div class="op-detail full">Origine : <a href="${esc(opHref(x.sourceKind,source.id))}">${esc(source.title||source.theme)}</a>${x.sourcePointId?' · '+esc(source.points?.find(p=>p.id===x.sourcePointId)?.kind||'Point de ronde'):''}</div>`;
   main+=`<div class="op-detail full"><div class="panel-head"><h3>Actions correctives</h3>${x.status!=='Clôturée'?`<button class="btn primary small" data-op="new-action" data-id="${esc(id)}">Ajouter une action</button>`:''}</div>${opList(opItems('actions').filter(a=>a.anomalyId===id),'actions',{meta:a=>a.owner+' · '+fmt(a.due)})}</div><div class="op-detail full"><div class="panel-head"><h3>Formations liées</h3><button class="btn small" data-op="new-plan" data-id="${esc(id)}">Prévoir une formation</button></div>${opList(opItems('plans').filter(a=>a.anomalyId===id),'plans')}</div>`;
  }else if(k==='actions'){
   const a=opItems('anomalies').find(a=>a.id===x.anomalyId);
@@ -288,11 +375,11 @@ function observationsView(id){
  if(id?.startsWith('grid:'))return opDetails('grids',opDecode(id.slice(5)));
  if(id&&!tabs.some(t=>t[0]===id))return opDetails('observations',opDecode(id));
  const tab=id||'',type=tab==='rondes'?'Ronde quotidienne':tab==='diagnostics'?'Diagnostic initial':'';
- const head=heading('Observations terrain','Rondes, constats factuels et diagnostics avant formation.',tab==='entretiens'?'<button class="btn primary" data-op="new-interview">Nouvel entretien</button>'+opExportButton('interviews'):tab==='grilles'?opButton('Nouvelle grille','grids','','primary'):`<button class="btn primary" data-op="new-observation" data-type="${esc(type||'Ronde quotidienne')}">${icon('plus')} Nouvelle observation</button>`+opExportButton('observations'),'PILOTAGE OPÉRATIONNEL')+opTabs('observations',tabs,tab);
+ const head=heading('Observations terrain','Rondes, constats factuels et diagnostics avant formation.',tab==='entretiens'?'<button class="btn primary" data-op="new-interview">Nouvel entretien</button>'+opExportButton('interviews'):tab==='grilles'?opButton('Nouvelle grille','grids','','primary'):`<button class="btn primary" data-op="new-observation" data-type="${esc(type||'Ronde quotidienne')}">${icon('plus')} ${tab==='diagnostics'?'Nouveau diagnostic':'Nouvelle ronde'}</button>`+(tab===''?'<button class="btn" data-op="new-observation" data-type="Diagnostic initial">Nouvelle observation / diagnostic</button>':'')+opExportButton('observations'),'PILOTAGE OPÉRATIONNEL')+opTabs('observations',tabs,tab);
  if(tab==='entretiens')return opInterviewView(head);
  if(tab==='grilles')return head+`<div class="op-grid-cards">${opModel().gridList(state).map(g=>`<article class="panel op-grid-card"><h3>${esc(g.name)}</h3><p class="muted">${esc(g.job)} · ${g.criteria.length} critères</p><ul>${g.criteria.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><div class="actions"><button class="btn primary small" data-op="use-grid" data-id="${esc(g.id)}">Observer avec cette grille</button>${g.id.startsWith('preset-')?'':opButton('Modifier','grids',g.id)}</div></article>`).join('')}</div>`;
- const rows=opFiltered(opDateOrder(opItems('observations').filter(o=>!type||o.type===type)),'observations');
- return head+`<section class="panel">${opFilterBar('observations')}${opList(rows,'observations',{note:o=>(o.facts?.length?o.facts.length+' fait(s) individuel(s) · ':'')+(o.checks?.length?o.checks.filter(c=>c.result==='Conforme').length+' conformes / '+o.checks.filter(c=>c.result!=='Non observé').length+' observés':o.notes?.slice(0,100)||'')})}</section>`;
+ const rows=opFiltered(opDateOrder(opItems('observations').filter(o=>!type||o.type===type)),tab==='rondes'?'rondes':'observations');
+ return head+`<section class="panel">${opFilterBar(tab==='rondes'?'rondes':'observations',tab==='rondes'?['En cours','Clôturée']:[])}${opList(rows,'observations',{status:o=>o.type==='Ronde quotidienne'?(o.roundStatus||'Clôturée'):o.status,meta:o=>[fmt(o.date),opModel().isMultiRound(o)?[o.start,opModel().observationServices(o).join(' / ')].filter(Boolean).join(' · '):o.service,o.type].filter(Boolean).join(' · '),note:o=>opModel().isMultiRound(o)?o.points.length+' point(s) · '+(o.points||[]).filter(p=>p.status==='À suivre').length+' à suivre':(o.facts?.length?o.facts.length+' fait(s) individuel(s) · ':'')+(o.checks?.length?o.checks.filter(c=>c.result==='Conforme').length+' conformes / '+o.checks.filter(c=>c.result!=='Non observé').length+' observés':o.notes?.slice(0,100)||'')})}</section>`;
 }
 function anomaliesView(id){
  if(!opCan())return '';
@@ -363,13 +450,14 @@ function opReportForm(){
 const opExport=(rows,name,sheet='Registre')=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Information:'Aucun élément'}]),sheet);XLSX.writeFile(wb,name+'.xlsx');};
 function opExportRegister(k){
  let rows=[];
- if(k==='observations')rows=opItems(k).map(x=>({Date:x.date,Type:x.type,Service:x.service,Métier:x.job,Objet:x.title,Constat:x.notes,'Faits individuels':(x.facts||[]).map(f=>[opEmployeeLabel(emp(f.employeeId)),f.kind,f.time,f.details].filter(Boolean).join(' · ')).join(' | '),Grille:(x.checks||[]).map(c=>c.label+' : '+c.result+(c.comment?' ('+c.comment+')':'')).join(' | '),'Modifié par':x.updatedByName}));
+ if(k==='observations')rows=opItems(k).map(x=>({Identifiant:x.id,Date:x.date,Type:x.type,Statut:x.roundStatus||'',Début:x.start||'',Fin:x.end||'',Services:opModel().observationServices(x).join(' | '),'Nombre de points':x.points?.length||0,Service:x.service,Métier:x.job,Objet:x.title,Constat:x.notes,'Faits individuels':(x.facts||[]).map(f=>[opEmployeeLabel(emp(f.employeeId)),f.kind,f.time,f.details].filter(Boolean).join(' · ')).join(' | '),Grille:(x.checks||[]).map(c=>c.label+' : '+c.result+(c.comment?' ('+c.comment+')':'')).join(' | '),'Modifié par':x.updatedByName}));
  else if(k==='interviews'){const M=opModel(),c=M.interviewCoverage(state,opWeek||today());rows=opItems(k).filter(x=>x.date>=c.start&&x.date<=c.end).map(x=>({Date:x.date,Service:x.service,'Responsable(s)':x.responsible,'Durée (min)':x.minutes??'',Statut:x.status,...Object.fromEntries(M.INTERVIEW_QUESTIONS.map(q=>[q.question,x.answers?.[q.id]||''])),'Décisions / suites':x.decisions}));}
  else if(k==='anomalies')rows=opItems(k).map(x=>({Date:x.date,Service:x.service,Thème:x.theme,Anomalie:x.title,'Salarié concerné':opEmployeeLabel(emp(x.employeeId)),Constat:x.description,Gravité:x.severity,Responsable:x.owner,'Service du responsable':x.ownerService||'',Statut:x.status,Méthode:x.causeMethod,Cause:x.cause,Clôture:x.closure,'Date clôture':x.closedDate}));
  else if(k==='actions')rows=opItems(k).map(x=>({Anomalie:opItems('anomalies').find(a=>a.id===x.anomalyId)?.title||'',Service:x.service,Action:x.title,Type:x.type,Responsable:x.owner,Échéance:x.due,Statut:x.status,Preuve:x.evidence,Vérification:x.verifiedDate}));
  else if(k==='plans')rows=opItems(k).map(x=>({Date:x.date,Service:x.service,Thème:x.title,Format:x.type,Minutes:x.minutes,Formateur:x.trainer,Objectif:x.objective,Statut:x.status,Module:x.courseId,Session:x.sessionId,Notes:x.notes}));
  else if(k==='followups')rows=opModel().trainingFollowups(state,today()).map(x=>({Salarié:x.name,Service:x.service,Module:x.courseId,'Fin de formation':x.end,'Échéance J+7':x.due,Statut:x.status,'Date du suivi':x.followup?.date||'',Résultat:x.followup?.result||'',Observation:x.followup?.notes||'','Action complémentaire':x.followup?.nextAction||''}));
  else return;
+ if(k==='observations'){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Information:'Aucun élément'}]),'Registre');const points=opItems(k).flatMap(o=>(o.points||[]).map((p,i)=>({'Identifiant ronde':o.id,Date:o.date,Ronde:o.title,...opRoundPointExport(p,i)})));XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(points.length?points:[{Information:'Aucun point'}]),'Points regroupés');XLSX.writeFile(wb,'Registre_observations_CDL_'+today()+'.xlsx');return;}
  opExport(rows,'Registre_'+k+'_CDL_'+today());
 }
 function opReportExport(){
@@ -418,7 +506,7 @@ document.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-op]');if(!b||!opCan())return;
  const {op,k,id,key,type,channel,name}=b.dataset;
  if(op==='edit')opForm(k,id||'');
- else if(op==='new-round')opForm('observations','',{type:'Ronde quotidienne',title:'Ronde du '+fmt(today())});
+ else if(op==='new-round')opRoundForm();
  else if(op==='new-observation')opForm('observations','',{type});
  else if(op==='use-grid'){const g=opModel().gridList(state).find(g=>g.id===id);if(g)opForm('observations','',{type:'Grille métier',gridId:g.id,job:g.job,title:g.name});}
  else if(op==='new-interview'){const c=opModel().weekBounds(opWeek||today()),d=today();opForm('interviews','',{service:b.dataset.service||'',date:d>=c.start&&d<=c.end?d:''});}
@@ -434,6 +522,9 @@ document.addEventListener('click',async ev=>{
  else if(op==='new-feedback')opForm('feedback','',{channel});
  else if(op==='new-training')opForm('plans','',{type});
  else if(op==='from-source'){const x=opItems(k).find(x=>x.id===id);if(x)opForm('anomalies','',{sourceKind:k,sourceId:id,service:x.service,title:x.title||x.theme,description:x.notes||x.summary||'',employeeId:k==='feedback'?x.employeeId||'':'',theme:x.theme||'Autre',severity:x.severity||'Modérée',date:x.date});}
+ else if(op==='from-round-point'){const x=opItems('observations').find(o=>o.id===id),p=x?.points?.find(p=>p.id===b.dataset.point);if(p)opForm('anomalies','',{service:p.service,date:x.date,title:p.kind==='Retard'?'Retard du personnel':p.kind,description:[p.details,p.action].filter(Boolean).join(' · ').slice(0,2500),employeeId:p.employeeIds?.length===1?p.employeeIds[0]:'',owner:p.owner||'',sourceKind:'observations',sourceId:id,sourcePointId:p.id});}
+ else if(op==='export-round')opRoundExport(id);
+ else if(op==='print-round')opRoundPrint(id);
  else if(op==='from-fact'){const x=opItems('observations').find(x=>x.id===id),f=x?.facts?.[Number(b.dataset.index)];if(f)opForm('anomalies','',{sourceKind:'observations',sourceId:id,service:x.service,employeeId:f.employeeId,title:f.kind==='Retard'?'Retard du personnel':f.kind,description:[f.time,f.details].filter(Boolean).join(' · '),date:x.date});}
  else if(op==='new-action'){const x=opItems('anomalies').find(x=>x.id===id);if(x)opForm('actions','',{anomalyId:id,owner:x.owner});}
  else if(op==='new-plan'){const x=opItems('anomalies').find(x=>x.id===id);if(x)opForm('plans','',{anomalyId:id,service:x.service,title:x.title});}

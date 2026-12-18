@@ -123,3 +123,13 @@
 .op-interview-question textarea{width:100%;resize:vertical;min-height:58px;font:inherit;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:9px;background:#fff}
 .op-interview-detail{padding-top:12px;border-top:1px solid var(--line)}.op-interview-detail h3{font-size:14px;margin:5px 0}
 .op-interview-links{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.op-interview-detail .actions{margin-top:8px}
+
+/* Une ronde, des points multiservices, un seul rapport. */
+.op-round-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 8px}.op-round-toolbar h3{margin:0}.op-round-toolbar p{margin:4px 0}
+.op-round-point{border:1px solid var(--line);background:#fff;border-radius:10px;margin:0 0 10px;overflow:hidden}
+.op-round-point summary{padding:11px 12px;background:#f7f5f1;cursor:pointer;font-weight:650;color:#29394b;font-size:13px;list-style-position:inside}.op-round-point summary .tiny{float:right;font-weight:400}
+.op-round-point-body{padding:12px;display:grid;gap:10px}.op-round-actors{border:1px solid var(--line);padding:10px;border-radius:8px}.op-round-actors .panel-head{margin-bottom:6px}.op-round-actor{margin:8px 0;padding:8px;border-top:1px solid var(--line)}
+.op-round-summary{margin-top:14px}.op-round-report-point{padding-top:14px;border-top:1px solid var(--line)}.op-round-report-point .op-person-link{margin:5px 0}.op-round-point textarea{min-height:64px}.op-round-point .op-check-list{margin:4px 0}
+@media(max-width:600px){.op-round-point summary .tiny{display:none}.op-round-point-body{padding:8px}}
+
+.op-round-extra{border:1px solid var(--line);border-radius:8px;padding:0 8px 8px}.op-round-extra:not([open]){padding-bottom:0}.op-round-extra summary{padding:9px 0;background:transparent;font-size:12px;color:#526075}.op-round-extra .form-grid{margin:6px 0}

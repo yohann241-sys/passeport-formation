@@ -181,3 +181,27 @@ test('Entretiens : créations de suites avec provenance durable et références 
  model(d,'feedback',{...feedback,interviewId:i.id,interviewQuestion:'complaints'});
  assert.equal(opsData(d).feedback[0].interviewId,i.id);
 });
+
+import {observationServices,isMultiRound} from '../shared/operations.mjs';
+test('Ronde multiservice : brouillon unique, plusieurs acteurs et services, rapport clôturé, nouvelle ronde même jour',()=>{
+ const d=emptyDocument();
+ d.employees=[{id:'a1',nom:'A',prenom:'Test',matricule:'1',service:'Accueil',skills:[]},{id:'a2',nom:'B',prenom:'Test',matricule:'2',service:'Laboratoire',skills:[]},{id:'a3',nom:'C',prenom:'Test',matricule:'3',service:'Accueil',skills:[]}];
+ const p1={id:'p1',service:'Accueil',job:'Agent accueil',kind:'Retard',time:'08:10',details:'Retard fictif',action:'Rappel fait',status:'Traité sur place',employeeIds:['a1','a3'],otherActors:'Responsable fictif'};
+ const p2={id:'p2',service:'Laboratoire',kind:'Contrôle / grille métier',details:'Contrôle fictif',action:'Vérifier la procédure',owner:'Responsable labo',due:day,status:'À suivre',employeeIds:['a2'],gridId:'preset-tech',checks:[{label:'Procédure',result:'Non conforme',comment:'À revoir'}]};
+ const value={date:day,type:'Ronde quotidienne',title:'Ronde matin',start:'08:00',end:'10:00',roundStatus:'En cours',notes:'Synthèse fictive',points:[p1,p2]};
+ model(d,'observations',value);const o=opsData(d).observations[0];assert(isMultiRound(o));assert.equal(o.service,'Tous services');assert.deepEqual(observationServices(o),['Accueil','Laboratoire']);
+ assert.equal(employeeOperationalHistory(d,'a1').length,0);assert.equal(operationalSummary(d,day,day).rounds,0);assert.equal(operationalSummary(d,day,day).roundsInProgress,1);
+ assert(appendReminders({notifications:[],sessions:[],records:[],employees:[]},d,academy,day).notifications.some(n=>n.targetId===o.id&&n.category==='Rondes quotidiennes'));
+ assert.throws(()=>model(d,'observations',{...value,roundStatus:'Clôturée',points:[{...p1,employeeIds:['absent']}]},o.id),/Référence introuvable/);
+ assert.throws(()=>model(d,'observations',{...value,roundStatus:'Clôturée',points:[{...p1,service:''}]},o.id),/service/);
+ assert.throws(()=>model(d,'observations',{...value,roundStatus:'Clôturée',points:[]},o.id),/au moins un point/);
+ model(d,'observations',{...value,roundStatus:'Clôturée'},o.id);assert.equal(opsData(d).observations.length,1);assert.equal(o.roundStatus,'Clôturée');
+ assert.equal(employeeOperationalHistory(d,'a2')[0].service,'Laboratoire');assert.equal(employeeOperationalHistory(d,'a3')[0].id,o.id);
+ let m=operationalSummary(d,day,day);assert.equal(m.rounds,1);assert.equal(m.roundPoints,2);assert.equal(m.roundActionsOnSite,1);assert.equal(m.roundPointsToFollow,1);assert.equal(m.checked,1);assert.equal(interviewCoverage(d,day).observed,2);
+ model(d,'observations',{...value,title:'Ronde après-midi',start:'13:00',end:'14:00',roundStatus:'Clôturée',points:[{...p1,id:'p3'}]});assert.equal(opsData(d).observations.length,2);assert.equal(operationalSummary(d,day,day).rounds,2);
+ model(d,'anomalies',{...anomaly,service:'Laboratoire',sourceKind:'observations',sourceId:o.id,sourcePointId:p2.id,employeeId:'a2'});
+ assert.equal(opsData(d).anomalies[0].sourcePointId,p2.id);
+ assert.throws(()=>model(d,'observations',{...value,roundStatus:'Clôturée',points:[p1]},o.id),/lié à une anomalie/);
+ removeEmployeeBatch(d,['a1']);assert.deepEqual(o.points[0].employeeIds,['a3']);assert.equal(o.points.length,2);
+ const body=reportBody(operationalSummary(d,day,day),'');assert(!body.includes(p1.details));assert(!body.includes(p1.otherActors));assert.match(body,/rondes clôturées/);
+});

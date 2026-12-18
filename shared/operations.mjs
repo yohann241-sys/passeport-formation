@@ -12,6 +12,15 @@ export const SENTIMENTS=['Réclamation','Suggestion','Compliment','Question','Ne
 export const PLAN_STATUS=['À préparer','Planifiée','Réalisée','Reportée','Annulée'];
 export const FACT_TYPES=['Retard','Absence / départ du poste','Posture professionnelle','Tenue / présentation','Usage du téléphone','Accueil et communication','Respect des consignes','Non-conformité de procédure','Hygiène et sécurité','Coordination interservices','Bonne pratique remarquée','Autre fait'];
 export const ANOMALY_OBJECTS=['Retard du personnel','Absence ou abandon de poste','Annulation ou retard de consultation','Attente excessive du patient','Défaut d’accueil ou d’orientation','Comportement ou posture inadaptée','Usage inapproprié du téléphone','Tenue professionnelle non conforme','Erreur de communication','Non-respect des consignes','Non-conformité de procédure','Défaut d’identitovigilance','Dossier ou bon d’assurance non conforme','Défaut de transmission interservices','Hygiène ou sécurité non conforme','Dysfonctionnement informatique','Équipement indisponible','Rupture de matériel ou consommables','Réclamation patient','Autre dysfonctionnement'];
+export const ROUND_POINT_TYPES=[...FACT_TYPES,'Dysfonctionnement organisationnel','Contrôle / grille métier','Rappel de consigne','Correction immédiate','Microformation / accompagnement','Échange avec un responsable','Retour patient','Vérification de suivi','Autre action'];
+export const ROUND_POINT_STATUS=['À suivre','Traité sur place','Sans suite nécessaire'];
+export const isMultiRound=o=>o?.type==='Ronde quotidienne'&&Array.isArray(o.points);
+export const completedObservation=o=>!isMultiRound(o)||o.roundStatus==='Clôturée';
+export function observationServices(o){
+ const labels=isMultiRound(o)?o.points.map(p=>p.service):[o.service],distinct=new Map();
+ for(const label of labels){const key=serviceLabelKey(label);if(key&&!distinct.has(key))distinct.set(key,label);}
+ return [...distinct.values()];
+}
 export const GRID_RESULTS=['Conforme','Partiel','Non conforme','Non observé'];
 export const GRID_PRESETS=[
  {id:'preset-round',name:'Ronde quotidienne · tous services',job:'Tous métiers',criteria:['Accueil et disponibilité','Posture et respect des consignes','Organisation et propreté du poste','Communication et coordination','Respect des procédures','Sécurité et confidentialité']},
@@ -83,7 +92,7 @@ export function operationalJobs(employees,service=''){
 // Responsables connus : services, managers rattachés et saisie libre. Ce choix ne modifie aucun droit.
 export function operationalResponsibleChoices(doc,selectedService=''){
  const employees=doc.employees||[],grants=doc.academyData?.grants||[],key=serviceLabelKey(selectedService),services=new Map();
- for(const label of [...employeeServiceChoices({...doc,employees}),...grants.map(g=>g.service),...OPS_COLLECTIONS.flatMap(k=>items(doc,k).map(x=>x.service)),selectedService]){
+ for(const label of [...employeeServiceChoices({...doc,employees}),...grants.map(g=>g.service),...OPS_COLLECTIONS.flatMap(k=>items(doc,k).flatMap(x=>k==='observations'?observationServices(x):[x.service])),selectedService]){
   const k=serviceLabelKey(label);if(k&&!['tous services','non affecte'].includes(k)&&String(label).length<=150&&!services.has(k))services.set(k,String(label).trim());
  }
  const units=[...services].map(([k,label])=>({id:'service:'+k,label:'Service · '+label,owner:label,service:label})).sort((a,b)=>Number(b.id==='service:'+key)-Number(a.id==='service:'+key)||a.owner.localeCompare(b.owner,'fr'));
@@ -120,6 +129,7 @@ function anomalyOwner(doc,v,prior){
 export function employeeOperationalHistory(doc,employeeId){
  const rows=[];
  for(const o of items(doc,'observations'))for(const f of o.facts||[])if(f.employeeId===employeeId)rows.push({collection:'observations',id:o.id,date:o.date,title:f.kind,details:f.details,service:o.service,time:f.time||'',status:'Fait observé'});
+ for(const o of items(doc,'observations').filter(completedObservation))for(const p of o.points||[])if(p.employeeIds?.includes(employeeId))rows.push({collection:'observations',id:o.id,date:o.date,title:p.kind,details:[p.details,p.action?'Suite : '+p.action:''].filter(Boolean).join(' · '),service:p.service,time:p.time||'',status:p.status});
  for(const a of items(doc,'anomalies'))if(a.employeeId===employeeId)rows.push({collection:'anomalies',id:a.id,date:a.date,title:a.title,details:a.description,service:a.service,status:a.status});
  for(const r of items(doc,'feedback'))if(r.employeeId===employeeId)rows.push({collection:'feedback',id:r.id,date:r.date,title:r.theme+' · '+r.sentiment,details:r.summary,service:r.service,status:r.status});
  return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.time||'').localeCompare(String(a.time||'')));
@@ -150,7 +160,7 @@ export function interviewCoverage(doc,selectedDay){
   if(!groups.has(key))groups.set(key,{key,service:label,observations:0,interviews:[],complete:0});
   return groups.get(key);
  };
- for(const o of items(doc,'observations').filter(within)){const g=group(o.service);if(g)g.observations++;}
+ for(const o of items(doc,'observations').filter(within).filter(completedObservation))for(const label of observationServices(o)){const g=group(label);if(g)g.observations++;}
  for(const x of items(doc,'interviews').filter(within)){const g=group(x.service);if(g){g.interviews.push(x);if(x.status==='Renseigné')g.complete++;}}
  const services=[...groups.values()].map(g=>({...g,status:g.complete?'Renseigné':g.interviews.length?'À compléter':'À rencontrer'})).sort((a,b)=>Number(a.status==='Renseigné')-Number(b.status==='Renseigné')||a.service.localeCompare(b.service,'fr'));
  return {start,end,services,observed:services.filter(g=>g.observations>0).length,covered:services.filter(g=>g.observations>0&&g.complete>0).length,pending:services.filter(g=>g.observations>0&&!g.complete).length,completed:services.reduce((n,g)=>n+g.complete,0)};
@@ -162,13 +172,13 @@ function interviewLink(doc,v,prior){
 }
 const counts=(list,key)=>{const out=new Map();for(const item of list){const v=item[key]||'Non renseigné';out.set(v,(out.get(v)||0)+1);}return [...out].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr')).map(([label,count])=>({label,count}));};
 export function operationalSummary(doc,today,selectedDay=today){
- const {start,end}=weekBounds(selectedDay),within=d=>d>=start&&d<=end,obs=items(doc,'observations').filter(x=>within(x.date)),anomalies=items(doc,'anomalies'),newAnomalies=anomalies.filter(x=>within(x.date)),open=anomalies.filter(a=>a.status!=='Clôturée'),actions=items(doc,'actions'),late=actions.filter(a=>overdue(a,today)),feedback=items(doc,'feedback').filter(x=>within(x.date)),plans=items(doc,'plans').filter(x=>within(x.date)),follows=trainingFollowups(doc,today),weekFollowups=follows.filter(r=>within(r.due));
+ const {start,end}=weekBounds(selectedDay),within=d=>d>=start&&d<=end,weekObs=items(doc,'observations').filter(x=>within(x.date)),obs=weekObs.filter(completedObservation),anomalies=items(doc,'anomalies'),newAnomalies=anomalies.filter(x=>within(x.date)),open=anomalies.filter(a=>a.status!=='Clôturée'),actions=items(doc,'actions'),late=actions.filter(a=>overdue(a,today)),feedback=items(doc,'feedback').filter(x=>within(x.date)),plans=items(doc,'plans').filter(x=>within(x.date)),follows=trainingFollowups(doc,today),weekFollowups=follows.filter(r=>within(r.due));
  const sessions=(doc.sessions||[]).filter(s=>s.status==='Réalisée'&&s.occurrences.some(o=>within(o.date))),minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
  const weekSessions=new Map(sessions.map(s=>[s.id,s.occurrences.filter(o=>within(o.date))])),trainees=new Set((doc.records||[]).filter(r=>r.decision==='Validée'&&weekSessions.get(r.sessionId)?.some(o=>r.attendance?.[o.id]==='Présent')).map(r=>r.employeeId));
  const trainingMinutes=sessions.reduce((n,s)=>n+weekSessions.get(s.id).reduce((sum,o)=>sum+minutes(o.end)-minutes(o.start),0),0);
  const coverage=interviewCoverage(doc,selectedDay);
- const checked=obs.flatMap(o=>o.checks||[]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
- return {start,end,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:sessions.length,trainees:trainees.size,trainingMinutes,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
+ const roundPoints=obs.flatMap(o=>o.points||[]),checked=obs.flatMap(o=>[...(o.checks||[]),...(o.points||[]).flatMap(p=>p.checks||[])]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
+ return {start,end,roundsInProgress:weekObs.filter(o=>!completedObservation(o)).length,roundPoints:roundPoints.length,roundActionsOnSite:roundPoints.filter(p=>p.status==='Traité sur place').length,roundPointsToFollow:roundPoints.filter(p=>p.status==='À suivre').length,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:sessions.length,trainees:trainees.size,trainingMinutes,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
 }
 const feedbackChannel=v=>['irl','in real life','en presentiel','presentiel','irl (in real life)','irl (en presentiel)'].includes(normalized(v))?'IRL (en présentiel)':v;
 export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.channel)),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
@@ -179,6 +189,39 @@ export function normalizeFeedback(v,today){
 export function analyzeFeedback(rows,existing,today){
  if(!Array.isArray(rows)||rows.length>500)fail('Maximum 500 retours par fichier.');
  const seen=new Set(existing.map(feedbackKey));return rows.map((row,index)=>{try{const value=normalizeFeedback(row,today),key=feedbackKey(value);if(seen.has(key))return {line:index+2,status:'Doublon',value};seen.add(key);return {line:index+2,status:'Prêt',value};}catch(e){return {line:index+2,status:'À corriger',error:e.message};}});
+}
+function roundTime(v,label){
+ const value=str(v,label,5,false);if(value&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))fail('Heure invalide : '+label);return value;
+}
+function normalizeRound(doc,v,today,prior){
+ const status=choice(v.roundStatus,['En cours','Clôturée'],'état de la ronde'),date=day(v.date,'date de la ronde',{max:today}),start=roundTime(v.start,'début'),end=roundTime(v.end,'fin');
+ if(prior&&!isMultiRound(prior))fail('Les anciennes observations conservent leur format.');
+ if(prior?.roundStatus==='Clôturée'&&status!=='Clôturée')fail('Une ronde clôturée ne peut pas redevenir un brouillon.');
+ if(start&&end&&end<start)fail('L’heure de fin doit être postérieure au début.');
+ if(!Array.isArray(v.points)||v.points.length>60)fail('Maximum 60 points par ronde.');
+ const points=v.points.map(p=>{
+  if(!p||typeof p!=='object')fail('Point de ronde invalide.');
+  const id=str(p.id,'identifiant de point',100);if(!/^[a-zA-Z0-9_-]+$/.test(id))fail('Identifiant de point invalide.');
+  const unit=str(p.service,'service du point',150,status==='Clôturée'),key=serviceLabelKey(unit);
+  if(unit&&['tous services','service a renseigner'].includes(key)&&status==='Clôturée')fail('Précisez le service de chaque point de ronde.');
+  const kind=p.kind?choice(p.kind,ROUND_POINT_TYPES,'nature du point'):'',details=text(p.details,'constat',1500,false),action=text(p.action,'action ou décision',1500,false);
+  const ids=Array.isArray(p.employeeIds)?p.employeeIds:[];if(ids.length>20||!unique(ids))fail('Maximum 20 salariés distincts par point.');
+  const employeeIds=ids.map(e=>ref(doc.employees||[],e,'salarié concerné',false));
+  const time=roundTime(p.time,'heure du point'),gridId=str(p.gridId,'grille',150,false);
+  const previous=prior?.points?.find(q=>q.id===id);
+  if(gridId&&!gridList(doc).some(g=>g.id===gridId)&&previous?.gridId!==gridId)fail('Grille de contrôle introuvable.');
+  const checks=Array.isArray(p.checks)?p.checks.map(c=>({label:str(c.label,'critère',180),result:choice(c.result,GRID_RESULTS,'résultat'),comment:text(c.comment,'commentaire',250,false)})):[];
+  if(checks.length>20||!unique(checks.map(c=>normalized(c.label)))||checks.length&&!gridId)fail('Grille de contrôle invalide.');
+  const observed=checks.some(c=>c.result!=='Non observé');
+  if(status==='Clôturée'&&(!kind||!details&&!action&&!observed))fail('Pour clôturer, précisez le service, la nature et un constat, une action ou un critère observé pour chaque point.');
+  return {id,service:unit,job:str(p.job,'métier',120,false),kind,time,details,action,status:choice(p.status||'À suivre',ROUND_POINT_STATUS,'suivi du point'),employeeIds,otherActors:str(p.otherActors,'autres intervenants',300,false),owner:str(p.owner,'responsable du suivi',150,false),due:day(p.due,'échéance',{optional:true}),gridId,checks};
+ });
+ if(!unique(points.map(p=>p.id)))fail('Deux points de ronde ont le même identifiant.');
+ if(status==='Clôturée'&&!points.length)fail('Ajoutez au moins un point avant de clôturer la ronde.');
+ const linked=items(doc,'anomalies').filter(a=>a.sourceKind==='observations'&&a.sourceId===prior?.id&&a.sourcePointId);
+ if(linked.some(a=>!points.some(p=>p.id===a.sourcePointId)))fail('Un point lié à une anomalie ne peut pas être retiré.');
+ const services=observationServices({type:'Ronde quotidienne',points}),unit=services.length===1?services[0]:services.length?'Tous services':'';
+ return {date,type:'Ronde quotidienne',title:str(v.title,'objet de la ronde',180),service:unit,job:'',notes:text(v.notes,'synthèse de fin de ronde',2500,false),gridId:'',checks:[],facts:[],recordId:'',roundStatus:status,start,end,points};
 }
 function clean(doc,k,v,today,prior){
  const ops=opsData(doc);
@@ -197,6 +240,7 @@ function clean(doc,k,v,today,prior){
   return {name:str(v.name,'nom de la grille',120),job:str(v.job,'métier',120),criteria};
  }
  if(k==='observations'){
+  if(Array.isArray(v.points)||isMultiRound(prior))return normalizeRound(doc,v,today,prior);
   const checks=Array.isArray(v.checks)?v.checks.map(c=>({label:str(c.label,'critère',180),result:choice(c.result,GRID_RESULTS,'résultat'),comment:text(c.comment,'commentaire',250,false)})):[];
   if(checks.length>20||!unique(checks.map(c=>normalized(c.label))))fail('Grille de contrôle invalide.');
   const facts=Array.isArray(v.facts)?v.facts.map(f=>{if(!f||typeof f!=='object')fail('Fait individuel invalide.');const time=str(f.time,'heure',5,false);if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))fail('Heure du fait invalide.');return {employeeId:ref(doc.employees||[],f.employeeId,'salarié concerné',false),kind:choice(f.kind,FACT_TYPES,'nature du fait'),time,details:text(f.details,'fait individuel observé',1200)};}):v.facts===undefined?(prior?.facts||[]):null;
@@ -208,12 +252,13 @@ function clean(doc,k,v,today,prior){
  }
  if(k==='anomalies'){
   const sourceKind=choice(v.sourceKind||'direct',['direct','observations','feedback','interviews'],'origine'),sourceId=sourceKind==='direct'?'':ref(items(doc,sourceKind),v.sourceId,'origine',false);
+  const sourcePointId=sourceKind==='observations'&&v.sourcePointId?ref(items(doc,'observations').find(o=>o.id===sourceId)?.points||[],v.sourcePointId,'point de ronde',false):'';
   const status=choice(v.status||'Ouverte',ANOMALY_STATUS,'statut'),cause=text(v.cause,'cause',2000,false),closure=text(v.closure,'preuve de clôture',1500,false);
   if(status==='Clôturée'){
    const actions=items(doc,'actions').filter(a=>a.anomalyId===prior?.id);
    if(!prior||!cause||!closure||!actions.length||actions.some(a=>!finalAction(a)))fail('La clôture exige une cause, une preuve et toutes les actions vérifiées.');
   }
-  return {date:day(v.date,'anomalie',{max:today}),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),title:str(v.title,'anomalie',180),description:text(v.description,'constat',2500),severity:choice(v.severity,SEVERITIES,'gravité'),...anomalyOwner(doc,v,prior),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné'),sourceKind,sourceId,...(sourceKind==='interviews'?{sourceQuestion:choice(v.sourceQuestion===undefined?prior?.sourceQuestion:v.sourceQuestion,INTERVIEW_QUESTIONS.map(q=>q.id),'question de l’entretien')}:{sourceQuestion:''}),status,causeMethod:choice(v.causeMethod||'À analyser',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],'méthode'),cause,closure,closedDate:status==='Clôturée'?(prior?.closedDate||today):''};
+  return {date:day(v.date,'anomalie',{max:today}),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),title:str(v.title,'anomalie',180),description:text(v.description,'constat',2500),severity:choice(v.severity,SEVERITIES,'gravité'),...anomalyOwner(doc,v,prior),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné'),sourceKind,sourceId,sourcePointId,...(sourceKind==='interviews'?{sourceQuestion:choice(v.sourceQuestion===undefined?prior?.sourceQuestion:v.sourceQuestion,INTERVIEW_QUESTIONS.map(q=>q.id),'question de l’entretien')}:{sourceQuestion:''}),status,causeMethod:choice(v.causeMethod||'À analyser',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],'méthode'),cause,closure,closedDate:status==='Clôturée'?(prior?.closedDate||today):''};
  }
  if(k==='actions'){
   const anomalyId=ref(items(doc,'anomalies'),v.anomalyId,'anomalie',false),parent=items(doc,'anomalies').find(x=>x.id===anomalyId);
@@ -241,7 +286,8 @@ function clean(doc,k,v,today,prior){
 }
 export function reportBody(m,notes){
  return ['Pilotage opérationnel · '+m.start+' au '+m.end,
- 'Terrain : '+m.observations+' observations, '+m.rounds+' rondes, '+m.diagnostics+' diagnostics. Grilles : '+m.conform+' critères conformes sur '+m.checked+' observés.',
+ 'Terrain : '+m.observations+' observations, '+m.rounds+' rondes clôturées, '+m.diagnostics+' diagnostics. Grilles : '+m.conform+' critères conformes sur '+m.checked+' observés.',
+ 'Points de ronde : '+(m.roundPoints||0)+' constats / actions, '+(m.roundActionsOnSite||0)+' traités sur place, '+(m.roundPointsToFollow||0)+' à suivre ; '+(m.roundsInProgress||0)+' rondes en cours non clôturées.',
  'Entretiens responsables d’unité : '+(m.interviews||0)+' renseignés ; '+(m.interviewServicesCovered||0)+' / '+(m.interviewServicesObserved||0)+' services observés couverts, '+(m.interviewServicesPending||0)+' à rencontrer ou compléter.',
  'Dysfonctionnements : '+m.anomalies+' signalés cette semaine ; '+m.open+' ouverts à la date du rapport (dont '+m.critical+' élevés/critiques). Actions : '+m.verified+' vérifiées cette semaine ; '+m.late+' en retard.',
  'Services les plus signalés : '+(m.byService.slice(0,5).map(x=>x.label+' ('+x.count+')').join(', ')||'aucune anomalie saisie')+'.',
