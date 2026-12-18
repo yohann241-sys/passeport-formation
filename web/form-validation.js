@@ -78,8 +78,14 @@ const WalyahForms=(()=>{
  document.addEventListener('invalid',ev=>{
   const el=ev.target,form=el.form;if(!form||!usable(el))return;
   ev.preventDefault();const s=stateFor(form);
-  if(!s.pending){clear(form);s.pending=true;queueMicrotask(()=>{s.pending=false;summary(form);focus(s.errors.keys().next().value);});}
-  mark(form,el,nativeMessage(el),true);
+  if(!s.pending){
+   clear(form);s.pending=true;
+   // Chromium peut exécuter les microtâches entre les événements invalid d’un
+   // même clic. Inspecter toutes les contraintes et attendre la tâche suivante.
+   for(const control of form.elements)if(usable(control)&&control.willValidate&&!control.validity.valid)mark(form,control,nativeMessage(control),true);
+   setTimeout(()=>{s.pending=false;summary(form);focus(s.errors.keys().next().value);},0);
+  }
+  if(!s.errors.has(el))mark(form,el,nativeMessage(el),true);
  },true);
  document.addEventListener('submit',ev=>{
   const form=ev.target;if(form.tagName!=='FORM')return;
