@@ -81,8 +81,8 @@ function inviteRights(){
  f.profile.onchange=()=>{f.superAccess.checked=false;f.remove.checked=false;toggle();};toggle();
  form.onsubmit=async ev=>{
   ev.preventDefault();const p=f.profile.value,services=p==='manager'?new FormData(form).getAll('service'):null;
-  if(p==='manager'&&!services.length)return errorIn(form,'Cochez au moins un service.');
-  if(p==='collaborateur'&&!employee())return errorIn(form,'Sélectionnez le dossier du salarié.');
+  if(p==='manager'&&!services.length)return errorIn(form,'Cochez au moins un service.',form.querySelector('[name=service]'));
+  if(p==='collaborateur'&&!employee())return errorIn(form,'Sélectionnez le dossier du salarié.','employeeId');
   const command={action:'invite',employeeId:f.employeeId.value||null,name:f.fullName.value.trim(),email:f.email.value.trim().toLowerCase(),profile:p,services,canDelete:f.remove.checked,confirmSuper:f.superAccess.checked};
   const submit=$('[type=submit]',form);submit.disabled=true;submit.textContent='Envoi de l’invitation…';
   const ok=await save(()=>{},'Invitation d’un nouvel utilisateur',{accessCommand:command});
@@ -121,7 +121,7 @@ function editRights(a){
   ev.preventDefault();
   const profile=f.profile.value;
   const services=profile==='manager'&&f.scope.value==='fixed'?new FormData(form).getAll('service'):null;
-  if(services&&!services.length)return errorIn(form,'Cochez au moins un service ou suspendez le compte.');
+  if(services&&!services.length)return errorIn(form,'Cochez au moins un service ou suspendez le compte.',form.querySelector('[name=service]'));
   await postRights(a,{action:'save',profile,services,canDelete:f.remove.checked,confirmSuper:f.superAccess.checked},form);
  };
 }

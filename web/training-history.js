@@ -15,7 +15,7 @@ function proposalForm(employeeId='',courseId='',parentRecordId='',recordId=''){
  form.onsubmit=async ev=>{ev.preventDefault();const v=Object.fromEntries(new FormData(form));v.employeeId=existing?.employeeId||v.employeeId;v.courseId=existing?.courseId||v.courseId;
   if(state.records.some(r=>r.id!==existing?.id&&r.id!==parentRecordId&&r.origin!=='historical'&&r.employeeId===v.employeeId&&r.courseId===v.courseId&&r.decision!=='Refusée'&&r.evaluations.dch?.status!=='Suivi clôturé'))return errorIn(form,'Une demande active existe déjà pour ce salarié et ce module.');
   const datesChanged=existing&&(v.createdDate!==existing.createdDate||v.targetDate!==(existing.targetDate||''));
-  if(datesChanged&&!v.dateChangeReason?.trim())return errorIn(form,'Indiquez le motif de correction des dates.');
+  if(datesChanged&&!v.dateChangeReason?.trim())return errorIn(form,'Indiquez le motif de correction des dates.','dateChangeReason');
   if(await save(st=>{
    if(existing){const target=st.records.find(x=>x.id===existing.id);Object.assign(target,{createdDate:v.createdDate,targetDate:v.targetDate,priority:v.priority,skillLabel:v.skillLabel,reason:v.reason,dateChangeReason:v.dateChangeReason||''});}
    else{const target=newRecord(v.employeeId,v.courseId,{...v,parentRecordId});if(v.decision==='Validée'){target.validatedBy=currentActor();target.validatedDate=today();}st.records.push(target);}

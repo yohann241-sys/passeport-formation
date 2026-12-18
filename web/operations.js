@@ -98,7 +98,7 @@ function opFactsFromForm(form){
  for(const row of form.querySelectorAll('[data-op-fact]')){
   const employeeId=row.querySelector('[data-employee-id]').value,kind=row.querySelector('[name=factKind]').value,time=row.querySelector('[name=factTime]').value,details=row.querySelector('[name=factDetails]').value.trim();
   if(!employeeId&&!kind&&!time&&!details&&!row.querySelector('[data-employee-search]').value.trim())continue;
-  if(!employeeId||!kind||!details)throw Error('Pour chaque fait individuel, sélectionnez un salarié et précisez le fait et le constat.');
+  if(!employeeId||!kind||!details)throw Object.assign(Error('Complétez ce fait individuel : salarié, nature et constat.'),{fieldTarget:!employeeId?row.querySelector('[data-employee-search]'):!kind?row.querySelector('[name=factKind]'):row.querySelector('[name=factDetails]')});
   facts.push({employeeId,kind,time,details});
  }
  return facts;
@@ -203,7 +203,7 @@ function opRoundReadPoints(form){
   const get=n=>row.querySelector('[name="'+n+'"]')?.value||'',employeeIds=[];
   for(const picker of row.querySelectorAll('[data-op-picker]')){
    const employeeId=picker.querySelector('[data-employee-id]').value;
-   if(!employeeId&&picker.querySelector('[data-employee-search]').value.trim())throw Error('Confirmez le salarié recherché ou effacez sa recherche.');
+   if(!employeeId&&picker.querySelector('[data-employee-search]').value.trim())throw Object.assign(Error('Confirmez le salarié recherché ou effacez sa recherche.'),{fieldTarget:picker.querySelector('[data-employee-search]')});
    if(employeeId&&!employeeIds.includes(employeeId))employeeIds.push(employeeId);
   }
   const checks=[];for(let i=0;row.querySelector('[name="check-label-'+i+'"]');i++)checks.push({label:get('check-label-'+i),result:get('check-result-'+i),comment:get('check-comment-'+i)});
@@ -247,7 +247,7 @@ function opRoundForm(id='',preset={}){
  form.addEventListener('keydown',ev=>{if(ev.target.matches('[data-employee-search]')&&['Enter','ArrowDown'].includes(ev.key)){ev.preventDefault();ev.target.closest('[data-op-picker]').querySelector('[data-pick-id]')?.focus();}});
  form.onsubmit=async ev=>{
   ev.preventDefault();const fd=new FormData(form),roundStatus=closed?'Clôturée':ev.submitter?.dataset.roundState||'En cours';let points;
-  try{points=opRoundReadPoints(form);if(roundStatus==='Clôturée'){if(!points.length)throw Error('Ajoutez au moins un point à la ronde.');for(const p of points){if(!p.service||!p.kind||!p.details&&!p.action&&!p.checks.some(c=>c.result!=='Non observé'))throw Error('Chaque point doit comporter un service, une nature et un constat, une action ou une grille observée.');}}}catch(e){return errorIn(form,e.message);}
+  try{points=opRoundReadPoints(form);if(fd.get('start')&&fd.get('end')&&fd.get('end')<fd.get('start'))return errorIn(form,'L’heure de fin doit être postérieure au début.','end');if(roundStatus==='Clôturée'){if(!points.length)return errorIn(form,'Ajoutez au moins un point à la ronde.',form.querySelector('[name=pointService]'));for(const p of points){const row=[...form.querySelectorAll('[data-round-point]')].find(r=>r.dataset.pointId===p.id);if(!p.service||['tous services','non affecte','service a renseigner'].includes(WalyahExperience.serviceLabelKey(p.service)))return errorIn(form,'Précisez le service de ce point.',row.querySelector('[name=pointService]'));if(!p.kind)return errorIn(form,'Choisissez la nature de ce point.',row.querySelector('[name=pointKind]'));if(!p.details&&!p.action&&!p.checks.some(c=>c.result!=='Non observé'))return errorIn(form,'Renseignez un constat, une action ou un critère observé.',row.querySelector('[name=pointDetails]'));}}}catch(e){return errorIn(form,e);}
   const value={date:fd.get('date'),type:'Ronde quotidienne',title:fd.get('title'),start:fd.get('start'),end:fd.get('end'),notes:fd.get('notes'),roundStatus,points},before=new Set(opItems('observations').map(o=>o.id)),buttons=[...form.querySelectorAll('[data-round-state]')];buttons.forEach(b=>b.disabled=true);
   if(await save(()=>{},'Ronde · '+(roundStatus==='Clôturée'?'rapport clôturé':'enregistrée en cours'),{academyCommand:{action:'ops-save',collection:'observations',id:savedId||undefined,value}})){
    savedId=savedId||opItems('observations').find(o=>!before.has(o.id))?.id;
@@ -273,6 +273,26 @@ function opRoundExport(id){
 function opRoundPrint(id){
  const x=opItems('observations').find(o=>o.id===id);if(!opModel().isMultiRound(x))return;
  printHTML(`<article class="print-passport"><img class="cert-logo" src="assets/logo-walyah.png" alt="Walyah Académie"><h1>Rapport de ronde quotidienne</h1><h2>${esc(x.title)}</h2><p>${esc([fmt(x.date),x.start,x.end,x.roundStatus,x.createdByName].filter(Boolean).join(' · '))}</p><p>Académie uniquement · ${esc(opModel().observationServices(x).join(' / '))}</p><p style="white-space:pre-wrap">${esc(x.notes||'')}</p>${x.points.map((p,i)=>`<section style="break-inside:avoid;border-top:1px solid #ddd;padding:8px 0"><h3>${esc((i+1)+'. '+(p.kind||'Point à compléter'))}</h3>${Object.entries(opRoundPointExport(p,i)).filter(([k,v])=>k!=='Point'&&k!=='Nature'&&v).map(([k,v])=>`<p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0"><strong>${esc(k)} :</strong> ${esc(v)}</p>`).join('')}</section>`).join('')}</article>`,'Ronde CDL '+x.date);
+}
+// Référentiel évolutif : métiers RH, thèmes de formation et valeurs déjà saisies.
+function opTrainerChoices(key,current=''){
+ const trainers=opItems('trainers'),values=key==='specialty'?
+  [...state.employees.map(e=>e.poste),...opModel().THEMES.filter(t=>t!=='Autre'),...state.courses.map(c=>c.group),...trainers.map(t=>t.specialty)]:
+  [...WalyahExperience.employeeServiceChoices(state),...trainers.map(t=>t.organization)];
+ const unique=new Map();for(const raw of [current,...values]){const v=String(raw||'').trim();if(v&&!unique.has(norm(v)))unique.set(norm(v),v);}
+ return [...unique.values()].sort((a,b)=>a.localeCompare(b,'fr',{sensitivity:'base'}));
+}
+function opTrainerField(key,label,current='',required=false){
+ const choices=opTrainerChoices(key,current),manual='__trainer_manual__';
+ return opSelect(label,key+'Choice',[...choices,[manual,'Autre · saisir manuellement']],String(current||'').trim(),required,required?'Choisir une spécialité':'Choisir un service / organisme')+
+  `<label class="field full" data-trainer-manual="${key}" hidden><span>${key==='specialty'?'Préciser l’expertise / spécialité':'Préciser le service / organisme'} *</span><input name="${key}" type="text" maxlength="${key==='specialty'?250:150}" disabled></label>`;
+}
+function opBindTrainer(form){
+ for(const key of ['specialty','organization']){
+  const choice=form.elements[key+'Choice'],input=form.elements[key],wrapper=form.querySelector('[data-trainer-manual="'+key+'"]');
+  const toggle=()=>{const manual=choice.value==='__trainer_manual__';wrapper.hidden=!manual;input.disabled=!manual;input.required=manual;};
+  choice.addEventListener('change',()=>{toggle();if(!input.disabled)input.focus();});toggle();
+ }
 }
 function opForm(k,id='',preset={}){
  if(!opCan())return;
@@ -304,7 +324,7 @@ function opForm(k,id='',preset={}){
   const trainerNames=[...new Set([...opItems('trainers').map(t=>t.name),...state.sessions.map(s=>s.trainer)].filter(Boolean))];
   fields=opDate('Date proposée','date',v.date,true)+opService(v.service)+opTitle('Thème / sujet','title',v.title)+opSelect('Format','type',['Microformation','Formation','Atelier pratique'],v.type||'Microformation')+field('Durée (minutes)','minutes',v.minutes||15,'number',true,'min="5" max="1440" step="1"')+field('Formateur','trainer',v.trainer||'','text',false,'list="op-trainers-list"')+`<datalist id="op-trainers-list">${trainerNames.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`+notes('Objectif et activité pratique','objective',true)+opSelect('Statut','status',M.PLAN_STATUS,v.status||'À préparer')+opSelect('Module du catalogue (facultatif)','courseId',courses().map(c=>[c.id,c.id+' · '+c.title]),v.courseId||'',false,'Aucun')+opSelect('Session à rattacher (facultatif)','sessionId',state.sessions.map(s=>[s.id,(course(s.courseId)?.title||s.courseId)+' · '+fmt(startDate(s))+' · '+s.status]),v.sessionId||'',false,'Pas encore planifiée')+opSelect('Anomalie à traiter (facultatif)','anomalyId',opItems('anomalies').map(a=>[a.id,a.title]),v.anomalyId||'',false,'Aucune')+notes('Résultat / notes','notes');
  }else if(k==='trainers'){
-  fields=opTitle('Nom du formateur','name',v.name)+opSelect('Type','type',['Interne','Externe'],v.type||'Interne')+f('Expertise / spécialité','specialty',true)+f('Service ou organisme','organization')+field('Email professionnel','email',v.email||'','email')+notes('Observations','notes');
+  fields=field('Nom du formateur','name',v.name,'text',true,'maxlength="150"')+opSelect('Type','type',['Interne','Externe'],v.type||'Interne')+opTrainerField('specialty','Expertise / spécialité',v.specialty,true)+opTrainerField('organization','Service / organisme (facultatif)',v.organization)+field('Email professionnel','email',v.email||'','email',false,'maxlength="254"')+textfield('Observations','notes',v.notes||'');
  }else if(k==='followups'){
   const row=M.trainingFollowups(state,today()).find(r=>r.recordId===v.recordId);if(!row){toast('Formation non éligible au suivi.');return;}
   fields=opHidden('recordId',row.recordId)+opDate('Date du suivi','date',v.date)+opSelect('Transfert des acquis','result',['Acquis appliqués','Application partielle','Non appliqués','Non observé'],v.result||'Non observé')+notes('Observation terrain / retour du responsable','notes',true)+notes('Action complémentaire','nextAction');
@@ -315,14 +335,16 @@ function opForm(k,id='',preset={}){
  const form=$('#op-form');
  if(['observations','anomalies','feedback'].includes(k))opBindPeople(form,k);
  if(k==='interviews')opBindInterview(form);
+ if(k==='trainers')opBindTrainer(form);
  if(k==='observations')form.querySelector('[name=gridId]').onchange=ev=>{$('#op-checks').innerHTML=opRenderChecks(ev.target.value,old);};
  form.onsubmit=async ev=>{
   ev.preventDefault();const fd=new FormData(form),value=Object.fromEntries(fd);
+  if(k==='trainers'){for(const key of ['specialty','organization']){value[key]=value[key+'Choice']==='__trainer_manual__'?String(value[key]||'').trim():value[key+'Choice'];delete value[key+'Choice'];}if(!value.specialty)return errorIn(form,'Sélectionnez ou précisez une spécialité.',form.elements.specialty.disabled?'specialtyChoice':'specialty');}
   if(k==='interviews')value.answers=Object.fromEntries(M.INTERVIEW_QUESTIONS.map(q=>[q.id,fd.get('answer-'+q.id)]));
   if(k==='grids')value.criteria=value.criteria.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  if(k==='observations'){try{value.facts=opFactsFromForm(form);}catch(e){return errorIn(form,e.message);}value.job=value.jobChoice==='__manual__'?value.jobManual:value.jobChoice;delete value.employeeId;value.checks=[];for(let i=0;fd.has('check-label-'+i);i++)value.checks.push({label:fd.get('check-label-'+i),result:fd.get('check-result-'+i),comment:fd.get('check-comment-'+i)});}
-  if(['feedback','anomalies'].includes(k)&&!value.employeeId&&form.querySelector('[data-employee-search]').value.trim())return errorIn(form,'Confirmez le salarié concerné dans les résultats, ou effacez la recherche.');
-  if(k==='anomalies'){value.title=value.anomalyChoice==='__manual__'?value.title:value.anomalyChoice;if(!value.title?.trim())return errorIn(form,'Choisissez ou saisissez un objet.');if(value.ownerChoice==='__manual__'&&!value.owner?.trim())return errorIn(form,'Précisez le responsable du traitement.');}
+  if(k==='observations'){try{value.facts=opFactsFromForm(form);}catch(e){return errorIn(form,e);}value.job=value.jobChoice==='__manual__'?value.jobManual:value.jobChoice;delete value.employeeId;value.checks=[];for(let i=0;fd.has('check-label-'+i);i++)value.checks.push({label:fd.get('check-label-'+i),result:fd.get('check-result-'+i),comment:fd.get('check-comment-'+i)});}
+  if(['feedback','anomalies'].includes(k)&&!value.employeeId&&form.querySelector('[data-employee-search]').value.trim())return errorIn(form,'Confirmez le salarié concerné dans les résultats, ou effacez la recherche.',form.querySelector('[data-employee-search]'));
+  if(k==='anomalies'){value.title=value.anomalyChoice==='__manual__'?value.title:value.anomalyChoice;if(!value.title?.trim())return errorIn(form,'Choisissez ou saisissez un objet.',value.anomalyChoice==='__manual__'?'title':'anomalyChoice');if(value.ownerChoice==='__manual__'&&!value.owner?.trim())return errorIn(form,'Précisez le responsable du traitement.','owner');}
   const before=new Set(opItems(k).map(x=>x.id)),submit=$('button[type=submit]',form);submit.disabled=true;
   if(await save(()=>{},'Pilotage · '+opNames[k],{academyCommand:{action:'ops-save',collection:k,id:id||undefined,value}})){
    if(value.service)opLastService=value.service;if(k==='interviews')opWeek=value.date;const created=opItems(k).find(x=>!before.has(x.id));close();

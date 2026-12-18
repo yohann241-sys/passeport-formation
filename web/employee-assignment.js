@@ -20,8 +20,8 @@ function employeeAssignmentForm(id){
  $('#employee-assignment-form').onsubmit=async ev=>{
   ev.preventDefault();const f=ev.currentTarget;if(!canEditEmployeeAssignment())return errorIn(f,'Votre rôle ne permet pas de modifier ce dossier.');
   const values=Object.fromEntries(new FormData(f)),service=values.service.trim(),adding=values.poste===newJobValue,enteredJob=assignmentLabel(adding?values.newPoste:values.poste),poste=adding?(jobs.find(job=>norm(job)===norm(enteredJob))||enteredJob):enteredJob;
-  if(!service||!poste)return errorIn(f,'Renseignez le service et le métier.');
-  if(!services.includes(service)||!adding&&!jobs.includes(poste))return errorIn(f,'Sélectionnez un service et un métier proposés dans les menus.');
+  if(!service||!poste)return errorIn(f,'Renseignez le service et le métier.',!service?'service':adding?'newPoste':'poste');
+  if(!services.includes(service)||!adding&&!jobs.includes(poste))return errorIn(f,'Sélectionnez un service et un métier proposés dans les menus.',!services.includes(service)?'service':'poste');
   if(service.length>160||poste.length>200)return errorIn(f,'Le service est limité à 160 caractères et le métier à 200 caractères.');
   const submit=$('button[type=submit]',f);submit.disabled=true;
   const ok=await save(st=>{const employee=st.employees.find(employee=>employee.id===id);if(!employee)throw Error('Salarié introuvable. Rechargez les dossiers.');employee.service=service;employee.poste=poste;},'Service et métier modifiés : '+e.matricule+' · '+(e.service||'Non renseigné')+' / '+(e.poste||'Non renseigné')+' → '+service+' / '+poste);

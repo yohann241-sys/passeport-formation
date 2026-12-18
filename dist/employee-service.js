@@ -20,7 +20,7 @@ function employeeServiceForm(employeeIds=[],create=false){
  form.addEventListener('click',event=>{const button=event.target.closest('[data-service-batch]');if(!button||button.disabled)return;switch(button.dataset.serviceBatch){case 'all':{const list=matching(),next=new Set([...selected,...list.map(e=>e.id)]);if(next.size>limit)return toast('Sélectionnez au maximum '+limit+' salariés par enregistrement.');for(const e of list)selected.add(e.id);break;}case 'clear':selected.clear();break;case 'previous':page=Math.max(0,page-1);break;case 'next':page++;break;}renderRoster();});
  form.onsubmit=async event=>{
   event.preventDefault();if(!canEditEmployeeAssignment())return errorIn(form,'Votre rôle ne permet pas de modifier les services.');
-  const values=Object.fromEntries(new FormData(form));if(values.targetService!==newServiceValue&&!services.includes(values.targetService))return errorIn(form,'Choisissez un service dans le menu.');
+  const values=Object.fromEntries(new FormData(form));if(values.targetService!==newServiceValue&&!services.includes(values.targetService))return errorIn(form,'Choisissez un service dans le menu.','targetService');
   const input={service:values.targetService===newServiceValue?values.newService:values.targetService,employeeIds:[...selected]};let result;
   try{result=WalyahExperience.assignEmployeesToService({employees:state.employees.map(e=>({id:e.id,service:e.service}))},input,{role:realRole()});}catch(error){return errorIn(form,error.message);}
   submit.disabled=true;

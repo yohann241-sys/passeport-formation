@@ -83,8 +83,8 @@ function meetingForm(source,copy=false){
    if(e&&!people.some(p=>p.employeeId===e.id))add({employeeId:e.id,name:[e.nom,e.prenom].filter(Boolean).join(' '),service:e.service,matricule:e.matricule});
   }else if(b.dataset.meeting==='guest'){
    const name=f.guest.value.trim(),service=f.org.value.trim();
-   if(!name)return errorIn(form,'Renseignez le nom et le prénom de l’invité.');
-   if(people.some(p=>!p.employeeId&&norm(p.name)===norm(name)&&norm(p.service)===norm(service)))return errorIn(form,'Cette personne figure déjà sur la feuille.');
+   if(!name)return errorIn(form,'Renseignez le nom et le prénom de l’invité.','guest');
+   if(people.some(p=>!p.employeeId&&norm(p.name)===norm(name)&&norm(p.service)===norm(service)))return errorIn(form,'Cette personne figure déjà sur la feuille.','guest');
    add({name,service});f.guest.value='';f.org.value='';
   }else if(b.dataset.meeting==='remove'&&Number(b.dataset.mkey)>=original){
    people.splice(Number(b.dataset.mkey),1);refresh();
@@ -92,10 +92,10 @@ function meetingForm(source,copy=false){
  };
  form.onsubmit=async ev=>{
   ev.preventDefault();
-  if(!f.theme.value.trim()||f.end.value<=f.start.value)return errorIn(form,'Indiquez le thème et vérifiez les horaires de la réunion.');
-  if(f.guest.value.trim()||f.org.value.trim())return errorIn(form,'Cliquez sur « Ajouter » pour inscrire votre invité ou videz les champs.');
-  if(!people.length||!people.some(p=>p.lead))return errorIn(form,'Ajoutez les participants et cochez au moins un responsable.');
-  if(locked&&people.length===original)return errorIn(form,'Choisissez un participant à ajouter.');
+  if(!f.theme.value.trim())return errorIn(form,'Renseignez le thème.','theme');if(f.end.value<=f.start.value)return errorIn(form,'L’heure de fin doit être postérieure au début.','end');
+  if(f.guest.value.trim()||f.org.value.trim())return errorIn(form,'Cliquez sur « Ajouter » pour inscrire votre invité ou videz les champs.',f.guest.value.trim()?'guest':'org');
+  if(!people.length||!people.some(p=>p.lead))return errorIn(form,'Ajoutez les participants et cochez au moins un responsable.',people.length?form.querySelector('[data-lead]'):form.querySelector('#meet-find'));
+  if(locked&&people.length===original)return errorIn(form,'Choisissez un participant à ajouter.','meet-find');
   const command={action:'meeting-save',meetingId:editing?source.id:null,theme:f.theme.value,date:f.date.value,start:f.start.value,end:f.end.value,
    people:people.slice(original).map(({employeeId,name,service,lead})=>({employeeId,name,service,lead}))};
   const submit=$('[type=submit]',form);submit.disabled=true;

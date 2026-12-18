@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/training-protocol.js','web/operations.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/training-protocol.js','web/operations.js','web/form-validation.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -253,4 +253,14 @@ test('Interface invitations · bouton visible uniquement à l’Académie, séle
  run("document.querySelector('#rights-form').elements.profile.value='manager';document.querySelector('#rights-form').elements.profile.onchange();");
  assert.equal(run("document.querySelector('#rights-manager').hidden"),false);
  run("authUser={role:'dch',academy:false};");assert.equal(run('rightsView()'),'');
+});
+
+test('Formateurs : référentiels de spécialités et services, sélection existante et option libre',async()=>{
+ const ctx=await interfaceContext();
+ vm.runInContext(`authUser={role:'admin',academy:true};state=blankState();state.employees=[{id:'e',nom:'TEST',prenom:'Agent',service:'Radiologie spécialisée',poste:'Technicien radiologie',skills:[]}];`,ctx);
+ const specialties=vm.runInContext("opTrainerField('specialty','Expertise / spécialité','Expertise historique',true)",ctx);
+ assert.match(specialties,/<select name="specialtyChoice" required>/);
+ assert.match(specialties,/Technicien radiologie/);assert.match(specialties,/Expertise historique" selected/);assert.match(specialties,/Autre · saisir manuellement/);assert.match(specialties,/name="specialty"[^>]*disabled/);
+ const units=vm.runInContext("opTrainerField('organization','Service / organisme','Organisme externe XYZ')",ctx);
+ assert.match(units,/<select name="organizationChoice"/);assert.match(units,/Radiologie spécialisée/);assert.match(units,/Organisme externe XYZ" selected/);assert.match(units,/data-trainer-manual="organization" hidden/);
 });
