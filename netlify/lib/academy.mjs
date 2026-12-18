@@ -1,3 +1,4 @@
+import {applyOperationalCommand} from '../../shared/operations.mjs';
 import {updateMeeting} from './meetings.mjs';
 import {randomUUID} from 'node:crypto';
 import {applyOperations,official,validateDocument} from './domain.mjs';
@@ -45,6 +46,12 @@ export async function academyCommand(client,current,input,actor){
   checkInk(ink);
   await client.query('INSERT INTO walyah_attendance_ink (id,strokes) VALUES ($1,$2::jsonb)',[stamp.id,JSON.stringify(ink)]);
  };
+ if(typeof input?.action==='string'&&input.action.startsWith('ops-')){
+  const result=applyOperationalCommand(next,input,actor,today,stamp,official);
+  next.audit=[...next.audit,{id:stamp.id,at,actorId:actor.id,text:'Pilotage opérationnel · '+input.action+(input.collection?' · '+input.collection:'')}].slice(-500);
+  if(result.report)return applyOperations(next,[{collection:'messages',id:stamp.id,before:null,after:result.report}],actor,'Transmission du pilotage opérationnel à la Direction');
+  return validateDocument(next);
+ }
  switch(input?.action){
   case 'meeting-save':
   case 'meeting-absence':

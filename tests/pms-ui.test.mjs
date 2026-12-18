@@ -10,7 +10,7 @@ async function interfaceContext(){
  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
- for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/training-protocol.js','web/app.js']){
+ for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/training-protocol.js','web/operations.js','web/app.js']){
   let source=await readFile(new URL('../'+path,import.meta.url),'utf8');if(path==='web/app.js')source=source.replace('\nboot();','\n// Initialisation réseau suspendue dans ce test.');vm.runInContext(source,context,{filename:path});
  }
  return context;
@@ -218,4 +218,15 @@ test('Notifications · groupes, filtres, échappement et ouverture directe du do
  run("noticeFilter='unread'");html=run('notificationsView()');assert.match(html,/Nouveau passeport/);assert.doesNotMatch(html,/Évaluation mise à jour/);
  await run("openNotificationTarget(state.notifications[0])");assert.match(run("location.hash"),/employees\/e1/);
  await run("openNotificationTarget(state.notifications[1])");assert.equal(run('selectedEval'),'initial');assert.match(run("document.querySelector('#modal-body').innerHTML"),/Dysfonctionnement identifié/);
+});
+test('Pilotage opérationnel · accueil, organisation des rubriques et droits',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run("authUser={id:'a',role:'admin',academy:true};state=blankState();location.hash='#dashboard';render();");
+ let html=run("document.querySelector('#main').innerHTML");
+ assert.match(html,/Tableau de bord général/);assert.match(html,/Ronde rapide/);assert.match(html,/Importer les salariés/);
+ assert.match(run("observationsView('grilles')"),/Ronde quotidienne/);assert.match(run("anomaliesView('actions')"),/Actions correctives/);
+ assert.match(run("experienceView('google')"),/Google Business/);assert.match(run("formationsOpsView('micro')"),/Microformations/);
+ assert.match(run("opEvaluationsView('j7')"),/Suivi J\+7/);assert.match(run("opReportingView()"),/transmettre/i);
+ run("authUser={role:'manager'};location.hash='#observations';");
+ assert.equal(run("route().view"),'dashboard');assert.equal(run("observationsView('grilles')"),'');
 });

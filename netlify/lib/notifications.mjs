@@ -1,3 +1,4 @@
+import {opsData,trainingFollowups,finalAction,overdue} from '../../shared/operations.mjs';
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {managersFor} from './scope.mjs';
@@ -37,6 +38,13 @@ export function createNotifications(current,next,operations,actor){
    if(b&&a.externalCertificate&&!equal(a.externalCertificate,b.externalCertificate))push('Certificat externe actualisé',title,audience,'records',a.id,'Demandes et formations');
   }
   if(collection==='importReviews'&&a.status==='À examiner'&&(!b||!equal(a.source,b.source)))push('Import à examiner',a.name,{roles,emails:[]},'imports',a.id,'Imports à examiner',{includeActor:true});
+  if(collection.startsWith('ops:')){
+   const k=collection.slice(4),labels={observations:'Observations terrain',anomalies:'Dysfonctionnements',actions:'Actions correctives',feedback:'Expérience patient',plans:'Mini-plan de formation',followups:'Évaluations et J+7'};
+   if(labels[k]){
+    const critical=k==='anomalies'&&a.severity==='Critique'&&a.status!=='Clôturée';
+    push((critical?'Anomalie critique':b?'Mise à jour':'Nouvelle entrée')+' · '+labels[k],(a.title||a.theme||a.recordId)+' · '+(a.service||''),{roles:['academie'],emails:[]},'ops',a.id,labels[k],{academyOnly:true,includeActor:critical,opsCollection:k});
+   }
+  }
   if(collection==='meetings'&&(!b||a.theme!==b.theme||a.date!==b.date||a.start!==b.start||a.end!==b.end))push(b?'Réunion actualisée':'Nouvelle réunion',a.theme+' · '+a.date,{roles:['academie'],emails:[]},'academy',a.id,'Réunions et émargement',{academyOnly:true});
  }
  // Les alertes anciennes sont conservées jusqu'à la limite du registre.
@@ -44,7 +52,7 @@ export function createNotifications(current,next,operations,actor){
 }
 export function extraNotificationOps(before,after){
  const out=[];
- for(const [collection,bs,as] of [['importReviews',before.importReviews,after.importReviews],['meetings',before.academyData?.meetings,after.academyData?.meetings]]){
+ for(const [collection,bs,as] of [['importReviews',before.importReviews,after.importReviews],['meetings',before.academyData?.meetings,after.academyData?.meetings],...['observations','anomalies','actions','feedback','plans','followups'].map(k=>['ops:'+k,opsData(before)[k],opsData(after)[k]])]){
   const old=new Map((bs||[]).map(x=>[x.id,x]));
   for(const a of as||[])if(!equal(old.get(a.id),a))out.push({collection,before:old.get(a.id),after:a});
  }
@@ -64,6 +72,12 @@ export function appendReminders(visible,doc,actor,today){
   if(s?.status!=='Réalisée'||!ev.j0||r.decision!=='Validée'||ev.dch?.status==='Suivi clôturé')continue;
   if(!ev.manager||ev.manager.level==='N/O')push(r,protocolDue(s),'j30','Suivi d’efficacité J+30 à renseigner');
   if(correctiveNeeded(ev.manager?.protocol))push(r,ev.manager.protocol.actionDue,'action','Action corrective à contrôler');
+ }
+ if(actor.academy){
+  const op=opsData(doc);
+  const alert=(id,date,collection,title,text,category,targetId)=>{const key='ops-reminder:'+id+':'+date;visible.notifications.push({id:key,title,text,category,view:'ops',targetId,opsCollection:collection,createdAt:date+'T00:00:00Z',readBy:reads.get(key)||[]});};
+  for(const a of op.actions||[])if(!finalAction(a)&&a.due<=today)alert(a.id,a.due,'actions','Action corrective à contrôler',a.title+' · '+a.service,'Actions correctives',a.id);
+  for(const f of trainingFollowups(doc,today))if(!f.followup&&f.due<=today)alert(f.recordId,f.due,'followups','Suivi J+7 à renseigner',f.name+' · '+f.courseId,'Évaluations et J+7',f.recordId);
  }
  return visible;
 }

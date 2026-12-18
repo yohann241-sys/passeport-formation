@@ -43,7 +43,7 @@ export function actorFor(user){
 export function visibleDocument(doc,actor){
  const channel=channelsFor(doc,actor);
  if(!actor.academy&&actor.role!=='direction'){
-  const reports=new Set((doc.academyData?.sent||[]).map(r=>r.id));
+  const reports=new Set([...(doc.academyData?.sent||[]),...(doc.academyData?.operations?.reports||[])].map(r=>r.id));
   channel.messages=channel.messages.filter(m=>!reports.has(m.id));
   channel.notifications=channel.notifications.filter(n=>!reports.has(n.targetId));
  }

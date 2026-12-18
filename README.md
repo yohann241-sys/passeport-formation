@@ -1,4 +1,4 @@
-# Passeport de formation CDL · Walyah Académie · V4.24
+# Passeport de formation CDL · Walyah Académie · V4.25
 
 ## Protocole de suivi et d’évaluation des formations · 17 décembre 2026
 
@@ -259,7 +259,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.24.0` et `V4.24 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.25.0` et `V4.25 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
@@ -286,3 +286,16 @@ Version 4.11.0 · 14 décembre 2026.
 - Les échéances J+30 et de contrôle d’action corrective sont calculées à partir des dossiers existants. Les imports partiels et les événements des dossiers sont signalés dans les périmètres autorisés.
 - Depuis « Importer des salariés », charger une liste Excel ou CSV et associer les colonnes. Le matricule fiable est la clé de rapprochement, les nouveaux profils requièrent également nom et prénom. Les champs présents actualisent les fiches existantes sans supprimer les données non fournies. Les lignes ambiguës sont conservées dans « À examiner ». Les comptes de connexion ne sont pas créés par l’import.
 - Aucun fichier externe n’est surveillé automatiquement : les nouvelles versions sont chargées depuis l’application. La synchronisation se fait côté serveur sans migration ni import de données réelles lors du déploiement.
+
+
+## V4.25 — Passeport de formation, pilotage opérationnel et développement des compétences
+
+- Tableau de bord général avec raccourcis de saisie, période hebdomadaire, indicateurs réels et accès au tableau de bord historique des formations.
+- Observations terrain : rondes quotidiennes, grilles métier (modèles adaptables via création de grilles personnalisées), diagnostics et lien optionnel vers un dossier de formation.
+- Registre des dysfonctionnements : origine rattachée, gravité, analyse des causes, responsable, échéances et preuves. Clôture contrôlée par vérification de toutes les actions associées. L'Académie peut rouvrir un dossier.
+- Expérience patient : saisie manuelle de synthèses anonymisées Facebook, Instagram, Google Business, WhatsApp et autres canaux. Import Excel/CSV guidé avec modèle, contrôle et dédoublonnage exact. Aucune collecte automatique de comptes externes et aucune donnée brute de patient importée par défaut.
+- Mini-plan hebdomadaire, microformations, annuaire des formateurs et rattachement aux sessions et aux passeports existants. Une activité déclarée réalisée ne prouve pas une présence individuelle : seules les sessions du registre et leurs présences alimentent les heures et personnes formées.
+- J+7 : suivi individuel (date réelle, application, observation et action complémentaire), calculé depuis la dernière séance des formations réalisées avec présence complète ; accès au protocole initial, J0 et J+30 conservé.
+- Reporting Direction : synthèse hebdomadaire agrégée et non nominative, génération Excel et impression PDF, envoi explicite dans la messagerie interne et historique sauvegardé. Les données de pilotage brutes restent accessibles uniquement à l'Académie super administrateur, comme le reporting privé antérieur.
+- Alertes thématiques et cliquables, rappels des échéances des actions et J+7, lectures persistantes. Les données existantes, le contrôle des droits par service et la lecture seule des managers et de la Direction sont conservés.
+- Registres opérationnels persistés dans academyData.operations du document partagé. Pas de nouvelle migration ni de données de démonstration injectées en production.

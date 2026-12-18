@@ -17,8 +17,8 @@ function academyView(id){
  if(!id){acPerson='';acFilter='';}
  const tab=['week','access','archive','users','meetings'].includes(id)?id:'register';
  const tabs=[['register','Registre des formations'],['meetings','Réunions et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['users','Utilisateurs et droits'],['access','Accès managers']];
- return heading('Pilotage et reporting','Académie CDL · Accès réservé',tab==='meetings'?meetingButton(icon('plus')+' Nouvelle réunion','new','','primary'):btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
- `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}<a href="#evaluations">Protocole de suivi</a></nav>`+
+ return heading('Administration et registres','Académie CDL · Accès réservé',tab==='meetings'?meetingButton(icon('plus')+' Nouvelle réunion','new','','primary'):btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
+ `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}<a href="#evaluations">Protocole de suivi</a><a href="#imports">Imports à examiner</a><a href="#settings">Paramètres / sauvegarde</a><a href="#pms">PMS</a><a href="#reporting">Reporting opérationnel</a></nav>`+
  (tab==='meetings'?meetingsView():tab==='users'?rightsView():tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
 }
 function acGrants(){

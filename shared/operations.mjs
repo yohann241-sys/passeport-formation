@@ -1,0 +1,159 @@
+// Registre opérationnel privé. Les identifiants et les traces d'écriture sont créés sur le serveur.
+import {serviceLabelKey} from './employee-service.mjs';
+import {lastProtocolDate,shiftProtocolDate} from './training-protocol.mjs';
+export const CHANNELS=['Facebook','Instagram','Google Business','WhatsApp','Autre canal'];
+export const OBS_TYPES=['Ronde quotidienne','Grille métier','Diagnostic initial'];
+export const THEMES=['Accueil et orientation','Communication et posture','Délais et rendez-vous','Coordination interservices','Identitovigilance','Hygiène et sécurité','Procédures et qualité','Facturation et assurance','Outils numériques','Infrastructure et équipement','Autre'];
+export const SEVERITIES=['Faible','Modérée','Élevée','Critique'];
+export const ANOMALY_STATUS=['Ouverte','En analyse','En traitement','Clôturée'];
+export const ACTION_STATUS=['À faire','En cours','Réalisée','Vérifiée'];
+export const FEEDBACK_STATUS=['À examiner','En traitement','Traité'];
+export const SENTIMENTS=['Réclamation','Suggestion','Compliment','Question','Neutre'];
+export const PLAN_STATUS=['À préparer','Planifiée','Réalisée','Reportée','Annulée'];
+export const GRID_RESULTS=['Conforme','Partiel','Non conforme','Non observé'];
+export const GRID_PRESETS=[
+ {id:'preset-round',name:'Ronde quotidienne · tous services',job:'Tous métiers',criteria:['Accueil et disponibilité','Posture et respect des consignes','Organisation et propreté du poste','Communication et coordination','Respect des procédures','Sécurité et confidentialité']},
+ {id:'preset-accueil',name:'Accueil et facturation',job:'Agent d’accueil / facturation',criteria:['Salutation, disponibilité et écoute','Identification et orientation du patient','Information fiable sur délais et parcours','Vérification des pièces et de l’assurance','Reformulation et clôture de l’échange','Confidentialité du dossier']},
+ {id:'preset-soins',name:'Personnel soignant',job:'Infirmier / aide-soignant / sage-femme',criteria:['Transmissions et continuité de prise en charge','Identitovigilance selon procédure CDL','Hygiène et prévention des risques','Respect des protocoles du service','Communication avec le patient et l’équipe']},
+ {id:'preset-med',name:'Personnel médical',job:'Médecin',criteria:['Ponctualité et continuité du service','Communication et information du patient','Traçabilité et conformité du dossier','Coordination avec les autres unités','Respect des procédures validées']},
+ {id:'preset-tech',name:'Laboratoire et imagerie',job:'Personnel médico-technique',criteria:['Identification et traçabilité','Vérification des documents et procédures','Organisation et sécurité du poste','Communication des délais et résultats selon procédure','Coordination avec les services']},
+ {id:'preset-secu',name:'Sécurité et moyens généraux',job:'Agent de sécurité / moyens généraux',criteria:['Posture professionnelle','Accueil et orientation','Respect du poste et des rondes','Vigilance et signalement des anomalies','Discrétion et usage du téléphone']},
+ {id:'preset-rest',name:'Restauration',job:'Agent de restauration',criteria:['Hygiène et propreté','Accueil et hospitalité','Respect des consignes de service','Communication et traitement des réclamations']}
+];
+export const OPS_COLLECTIONS=['observations','grids','anomalies','actions','feedback','plans','trainers','followups','reports'];
+export const opsData=doc=>doc.academyData?.operations||{};
+const items=(doc,k)=>opsData(doc)[k]||[];
+const fail=(message,status=422)=>{throw Object.assign(Error(message),{status});};
+const str=(v,label,max=500,required=true)=>{if(typeof v!=='string'&&v!=null)fail('Champ invalide : '+label);const s=String(v??'').trim();if((required&&!s)||s.length>max)fail('Champ invalide : '+label+' (maximum '+max+' caractères).');return s;};
+const choice=(v,values,label)=>{if(!values.includes(v))fail('Valeur invalide : '+label);return v;};
+export const validDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+const day=(v,label,{optional=false,max='',min=''}={})=>{if(optional&&!v)return '';if(!validDay(v)||max&&v>max||min&&v<min)fail('Date invalide : '+label);return v;};
+const ref=(list,id,label,optional=true)=>{if(optional&&!id)return '';if(typeof id!=='string'||!list.some(x=>x.id===id))fail('Référence introuvable : '+label);return id;};
+const number=(v,min,max,label)=>{if(v===''||v==null||!Number.isInteger(Number(v))||Number(v)<min||Number(v)>max)fail('Valeur invalide : '+label);return Number(v);};
+const service=v=>str(v,'service ou unité',150);
+const text=(v,label,max=2500,required=true)=>str(v,label,max,required);
+const normalized=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+const unique=(arr)=>new Set(arr).size===arr.length;
+export const gridList=doc=>[...GRID_PRESETS,...items(doc,'grids')];
+export const finalAction=a=>a.status==='Vérifiée';
+export const overdue=(a,today)=>!finalAction(a)&&a.due<today;
+export function trainingFollowups(doc,today){
+ const sessions=new Map((doc.sessions||[]).map(s=>[s.id,s])),employees=new Map((doc.employees||[]).map(e=>[e.id,e])),saved=new Map(items(doc,'followups').map(f=>[f.recordId,f]));
+ return (doc.records||[]).flatMap(r=>{
+  const s=sessions.get(r.sessionId),e=employees.get(r.employeeId),end=lastProtocolDate(s);
+  if(!e||!end||r.decision!=='Validée'||s?.status!=='Réalisée'||!s.occurrences.every(o=>r.attendance?.[o.id]==='Présent'))return [];
+  const due=shiftProtocolDate(end,7),followup=saved.get(r.id);
+  return [{recordId:r.id,employeeId:e.id,name:[e.prenom,e.nom].filter(Boolean).join(' '),service:e.service||'Non affecté',courseId:r.courseId,end,due,followup,status:followup?'Renseigné':due<today?'En retard':due===today?'À faire aujourd’hui':'À venir'}];
+ }).sort((a,b)=>a.due.localeCompare(b.due)||a.name.localeCompare(b.name,'fr'));
+}
+export function weekBounds(dayValue){
+ if(!validDay(dayValue))fail('Semaine invalide.');
+ const d=new Date(dayValue+'T12:00:00Z'),start=shiftProtocolDate(dayValue,-((d.getUTCDay()+6)%7));return {start,end:shiftProtocolDate(start,6)};
+}
+const counts=(list,key)=>{const out=new Map();for(const item of list){const v=item[key]||'Non renseigné';out.set(v,(out.get(v)||0)+1);}return [...out].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr')).map(([label,count])=>({label,count}));};
+export function operationalSummary(doc,today,selectedDay=today){
+ const {start,end}=weekBounds(selectedDay),within=d=>d>=start&&d<=end,obs=items(doc,'observations').filter(x=>within(x.date)),anomalies=items(doc,'anomalies'),newAnomalies=anomalies.filter(x=>within(x.date)),open=anomalies.filter(a=>a.status!=='Clôturée'),actions=items(doc,'actions'),late=actions.filter(a=>overdue(a,today)),feedback=items(doc,'feedback').filter(x=>within(x.date)),plans=items(doc,'plans').filter(x=>within(x.date)),follows=trainingFollowups(doc,today),weekFollowups=follows.filter(r=>within(r.due));
+ const sessions=(doc.sessions||[]).filter(s=>s.status==='Réalisée'&&s.occurrences.some(o=>within(o.date))),minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const weekSessions=new Map(sessions.map(s=>[s.id,s.occurrences.filter(o=>within(o.date))])),trainees=new Set((doc.records||[]).filter(r=>r.decision==='Validée'&&weekSessions.get(r.sessionId)?.some(o=>r.attendance?.[o.id]==='Présent')).map(r=>r.employeeId));
+ const trainingMinutes=sessions.reduce((n,s)=>n+weekSessions.get(s.id).reduce((sum,o)=>sum+minutes(o.end)-minutes(o.start),0),0);
+ const checked=obs.flatMap(o=>o.checks||[]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
+ return {start,end,trainingSessions:sessions.length,trainees:trainees.size,trainingMinutes,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
+}
+export function feedbackKey(v){return [v.date,normalized(v.channel),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
+export function normalizeFeedback(v,today){
+ return {date:day(v.date,'date du retour',{max:today}),channel:choice(v.channel,CHANNELS,'canal'),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),sentiment:choice(v.sentiment,SENTIMENTS,'nature'),summary:text(v.summary,'synthèse anonymisée',2000),reference:text(v.reference,'référence non nominative',300,false),severity:choice(v.severity||'Modérée',SEVERITIES,'priorité'),status:choice(v.status||'À examiner',FEEDBACK_STATUS,'statut')};
+}
+// Prévisualisation et contrôle répétés sur le serveur. Pas de stockage du fichier brut.
+export function analyzeFeedback(rows,existing,today){
+ if(!Array.isArray(rows)||rows.length>500)fail('Maximum 500 retours par fichier.');
+ const seen=new Set(existing.map(feedbackKey));return rows.map((row,index)=>{try{const value=normalizeFeedback(row,today),key=feedbackKey(value);if(seen.has(key))return {line:index+2,status:'Doublon',value};seen.add(key);return {line:index+2,status:'Prêt',value};}catch(e){return {line:index+2,status:'À corriger',error:e.message};}});
+}
+function clean(doc,k,v,today,prior){
+ const ops=opsData(doc);
+ if(k==='feedback')return normalizeFeedback(v,today);
+ if(k==='grids'){
+  const criteria=Array.isArray(v.criteria)?v.criteria.map(c=>str(c,'critère',180)):[];
+  if(!criteria.length||criteria.length>20||!unique(criteria.map(normalized)))fail('Prévoyez 1 à 20 critères distincts.');
+  return {name:str(v.name,'nom de la grille',120),job:str(v.job,'métier',120),criteria};
+ }
+ if(k==='observations'){
+  const checks=Array.isArray(v.checks)?v.checks.map(c=>({label:str(c.label,'critère',180),result:choice(c.result,GRID_RESULTS,'résultat'),comment:text(c.comment,'commentaire',250,false)})):[];
+  if(checks.length>20||!unique(checks.map(c=>normalized(c.label))))fail('Grille de contrôle invalide.');
+  if(!checks.length&&!String(v.notes||'').trim())fail('Renseignez au moins un constat ou une grille.');
+  const gridId=str(v.gridId,'grille',150,false);
+  if(gridId&&!gridList(doc).some(g=>g.id===gridId)&&prior?.gridId!==gridId)fail('Grille introuvable.');
+  return {date:day(v.date,'observation',{max:today}),type:choice(v.type,OBS_TYPES,'type'),service:service(v.service),job:str(v.job,'métier',120,false),title:str(v.title,'objet',180),notes:text(v.notes,'constat factuel',2500,false),gridId,checks,recordId:ref(doc.records||[],v.recordId,'formation liée')};
+ }
+ if(k==='anomalies'){
+  const sourceKind=choice(v.sourceKind||'direct',['direct','observations','feedback'],'origine'),sourceId=sourceKind==='direct'?'':ref(items(doc,sourceKind),v.sourceId,'origine',false);
+  const status=choice(v.status||'Ouverte',ANOMALY_STATUS,'statut'),cause=text(v.cause,'cause',2000,false),closure=text(v.closure,'preuve de clôture',1500,false);
+  if(status==='Clôturée'){
+   const actions=items(doc,'actions').filter(a=>a.anomalyId===prior?.id);
+   if(!prior||!cause||!closure||!actions.length||actions.some(a=>!finalAction(a)))fail('La clôture exige une cause, une preuve et toutes les actions vérifiées.');
+  }
+  return {date:day(v.date,'anomalie',{max:today}),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),title:str(v.title,'anomalie',180),description:text(v.description,'constat',2500),severity:choice(v.severity,SEVERITIES,'gravité'),owner:str(v.owner,'responsable',150,false),sourceKind,sourceId,status,causeMethod:choice(v.causeMethod||'À analyser',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],'méthode'),cause,closure,closedDate:status==='Clôturée'?(prior?.closedDate||today):''};
+ }
+ if(k==='actions'){
+  const anomalyId=ref(items(doc,'anomalies'),v.anomalyId,'anomalie',false),parent=items(doc,'anomalies').find(x=>x.id===anomalyId);
+  if(parent.status==='Clôturée'&&(prior?.anomalyId!==anomalyId||v.status!=='Vérifiée'))fail('Rouvrez l’anomalie avant de modifier son traitement.');
+  if(prior&&prior.anomalyId!==anomalyId&&items(doc,'anomalies').find(a=>a.id===prior.anomalyId)?.status==='Clôturée')fail('Rouvrez l’anomalie avant de déplacer son action.');
+  const status=choice(v.status||'À faire',ACTION_STATUS,'statut'),evidence=text(v.evidence,'preuve de réalisation / efficacité',2000,false);
+  if(['Réalisée','Vérifiée'].includes(status)&&!evidence)fail('Renseignez une preuve avant de passer à ce statut.');
+  return {anomalyId,service:parent.service,title:str(v.title,'action',180),type:choice(v.type,['Formation','Procédure / organisation','Communication','Équipement / outil','Audit / contrôle','Autre'],'type'),owner:str(v.owner,'responsable',150),due:day(v.due,'échéance'),status,evidence,verifiedDate:status==='Vérifiée'?(prior?.verifiedDate||today):''};
+ }
+ if(k==='plans'){
+  const sessionId=ref(doc.sessions||[],v.sessionId,'session'),status=choice(v.status,PLAN_STATUS,'statut');
+  if(sessionId&&v.courseId&&doc.sessions.find(s=>s.id===sessionId)?.courseId!==v.courseId)fail('Le module et la session associée doivent correspondre.');
+  if(status==='Réalisée'&&(v.date>today||!String(v.notes||'').trim()&&!sessionId))fail('Une activité déclarée réalisée exige une date passée ou du jour et un résultat ou une session liée.');
+  if(status==='Réalisée'&&sessionId&&doc.sessions.find(s=>s.id===sessionId)?.status!=='Réalisée')fail('La session associée doit être réalisée.');
+  return {date:day(v.date,'date planifiée'),service:service(v.service),title:str(v.title,'thème',180),type:choice(v.type,['Microformation','Formation','Atelier pratique'],'format'),minutes:number(v.minutes,5,1440,'durée'),trainer:str(v.trainer,'formateur',150,false),objective:text(v.objective,'objectif / activité',1500),status,courseId:ref([...(doc.courses||[]),...(v.availableCourses||[])],v.courseId,'module',true),sessionId,anomalyId:ref(items(doc,'anomalies'),v.anomalyId,'anomalie'),notes:text(v.notes,'résultat / notes',1500,false)};
+ }
+ if(k==='trainers'){if(v.email&&!/^\S+@[^@\s]+\.[^@\s]+$/.test(v.email))fail('Email professionnel invalide.');return {name:str(v.name,'nom',150),type:choice(v.type,['Interne','Externe'],'type'),specialty:str(v.specialty,'expertise',250),organization:str(v.organization,'organisme / service',150,false),email:str(v.email,'email professionnel',254,false),notes:text(v.notes,'observations',1200,false)};}
+ if(k==='followups'){
+  const row=trainingFollowups(doc,today).find(r=>r.recordId===v.recordId);if(!row)fail('Une formation réalisée avec présence complète est nécessaire.');
+  if(prior&&prior.recordId!==v.recordId)fail('Le rattachement du suivi est immuable.');
+  if(items(doc,'followups').some(f=>f.recordId===v.recordId&&f.id!==prior?.id))fail('Ce suivi existe déjà.');
+  return {recordId:row.recordId,date:day(v.date,'date du suivi',{min:row.end,max:today}),result:choice(v.result,['Acquis appliqués','Application partielle','Non appliqués','Non observé'],'résultat'),notes:text(v.notes,'observation terrain',2000),nextAction:text(v.nextAction,'action complémentaire',1500,false)};
+ }
+ fail('Registre inconnu.');
+}
+export function reportBody(m,notes){
+ return ['Pilotage opérationnel · '+m.start+' au '+m.end,
+ 'Terrain : '+m.observations+' observations, '+m.rounds+' rondes, '+m.diagnostics+' diagnostics. Grilles : '+m.conform+' critères conformes sur '+m.checked+' observés.',
+ 'Dysfonctionnements : '+m.anomalies+' signalés cette semaine ; '+m.open+' ouverts à la date du rapport (dont '+m.critical+' élevés/critiques). Actions : '+m.verified+' vérifiées cette semaine ; '+m.late+' en retard.',
+ 'Services les plus signalés : '+(m.byService.slice(0,5).map(x=>x.label+' ('+x.count+')').join(', ')||'aucune anomalie saisie')+'.',
+ 'Expérience patient : '+m.feedback+' retours saisis, '+m.complaints+' réclamations. Canaux : '+(m.byChannel.map(x=>x.label+' '+x.count).join(', ')||'aucun retour saisi')+'.',
+ 'Mini-plan : '+m.plans+' activités prévues dont '+m.micro+' microformations ; '+m.planDone+' déclarées réalisées. Le registre de formation conserve les présences et heures effectives.',
+ 'Registre formation : '+m.trainingSessions+' sessions réalisées, '+m.trainees+' salariés présents distincts et '+Math.round(m.trainingMinutes/60*100)/100+' h de séances réalisées dans la semaine.',
+ 'Suivis J+7 à échéance cette semaine : '+m.j7Done+' renseignés sur '+m.j7Due+'.',
+ 'Priorités, décisions ou besoins (synthèse non nominative) : '+notes].join('\n\n');
+}
+export function applyOperationalCommand(doc,input,actor,today,stamp,official=[]){
+ if(!actor?.academy||actor.role!=='admin')fail('Accès réservé à l’Académie.',403);
+ if(!input||typeof input!=='object')fail('Commande invalide.');
+ const ops=(doc.academyData??={}).operations??={};
+ const action=input.action;let result={};
+ const meta=()=>({id:stamp.id,createdAt:stamp.at,createdBy:actor.id,updatedAt:stamp.at,updatedBy:actor.id,createdByName:actor.name||'',updatedByName:actor.name||''});
+ if(action==='ops-import-feedback'){
+  const report=analyzeFeedback(input.rows,items(doc,'feedback'),today);
+  if(report.some(r=>r.status==='À corriger'))fail('Corrigez les lignes invalides avant import.');
+  for(const row of report.filter(r=>r.status==='Prêt'))(ops.feedback??=[]).push({...meta(),id:stamp.id+'_'+row.line,...row.value});
+ }else if(action==='ops-report'){
+  const notes=text(input.notes,'synthèse non nominative',900,false),m=operationalSummary(doc,today,day(input.day,'semaine',{max:today})),body=reportBody(m,notes);
+  if(items(doc,'reports').some(r=>r.body===body))fail('Ce rapport a déjà été transmis.');
+  (ops.reports??=[]).push({...meta(),start:m.start,end:m.end,body,metrics:m});
+  result={report:{id:stamp.id,subject:'Académie CDL · Pilotage opérationnel du '+m.start,body,audience:{roles:['direction'],emails:[]}}};
+ }else if(action==='ops-save'){
+  const k=choice(input.collection,OPS_COLLECTIONS.filter(k=>k!=='reports'),'registre'),list=ops[k]??=[],prior=input.id?list.find(r=>r.id===input.id):null;
+  if(input.id&&!prior)fail('Élément introuvable.',404);
+  if(!input.value||typeof input.value!=='object')fail('Formulaire invalide.');
+  const value=clean(doc,k,{...input.value,availableCourses:official},today,prior);
+  const duplicate=k==='feedback'&&list.some(r=>r.id!==prior?.id&&feedbackKey(r)===feedbackKey(value));
+  if(duplicate)fail('Ce retour est déjà enregistré.');
+  if(prior)Object.assign(prior,value,{updatedAt:stamp.at,updatedBy:actor.id,updatedByName:actor.name||''});
+  else list.push({...meta(),...value});
+ }else fail('Commande opérationnelle inconnue.');
+ for(const k of OPS_COLLECTIONS)if((ops[k]||[]).length>10000)fail('Limite du registre atteinte. Contactez l’administrateur.');
+ if(JSON.stringify(ops).length>8*1024*1024)fail('Capacité du registre dépassée.');
+ return result;
+}

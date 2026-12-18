@@ -1,0 +1,73 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {createHandler} from '../netlify/functions/passport.mjs';
+import {emptyDocument,visibleDocument,actorFor,official} from '../netlify/lib/domain.mjs';
+import {applyOperationalCommand,operationalSummary,analyzeFeedback,trainingFollowups,opsData} from '../shared/operations.mjs';
+const day='2025-12-15',academy={id:'a',role:'admin',academy:true,name:'Academy',email:'a@example.test'};
+const model=(doc,collection,value,id='')=>applyOperationalCommand(doc,{action:'ops-save',collection,value,id},academy,day,{id:'id'+Math.random(),at:'2025-12-15T09:00:00Z'},official);
+const obs={date:day,type:'Ronde quotidienne',service:'Accueil',job:'Accueil',title:'Contrôle des consignes',notes:'Constat non nominatif',gridId:'preset-round',checks:[{label:'Posture',result:'Non conforme',comment:'À revoir'}]};
+const anomaly={date:day,service:'Accueil',theme:'Communication et posture',title:'Posture',description:'Écart constaté',severity:'Critique',owner:'Chef unité',status:'Ouverte',causeMethod:'5 pourquoi',cause:'Consignes non rappelées'};
+const feedback={date:day,channel:'Google Business',service:'Accueil',theme:'Délais et rendez-vous',sentiment:'Réclamation',summary:'Attente signalée',severity:'Modérée',status:'À examiner'};
+function training(doc){
+ doc.employees=[{id:'e',nom:'TEST',prenom:'Agent',matricule:'1',service:'Accueil',skills:[]}];
+ doc.sessions=[{id:'s',courseId:'F01',trainer:'Intervenant',mode:'Présentiel',location:'Salle',coordinator:'CDL',status:'Réalisée',occurrences:[{id:'o',date:'2025-12-08',start:'08:00',end:'09:00'}]}];
+ doc.records=[{id:'r',employeeId:'e',sessionId:'s',courseId:'F01',decision:'Validée',attendance:{o:'Présent'},evaluations:{}}];
+}
+test('Socle : observation, origine, analyse causale, action, contrôle, clôture sans destruction',()=>{
+ const d=emptyDocument();model(d,'grids',{name:'Grille spécifique',job:'Accueil',criteria:['Posture','Écoute']});assert.equal(opsData(d).grids.length,1);
+ model(d,'observations',obs);const o=opsData(d).observations[0];
+ assert.equal(o.checks[0].result,'Non conforme');assert.equal(o.createdBy,academy.id);
+ model(d,'anomalies',{...anomaly,sourceKind:'observations',sourceId:o.id});const a=opsData(d).anomalies[0];assert.equal(a.sourceId,o.id);
+ assert.throws(()=>model(d,'anomalies',{...a,status:'Clôturée',closure:'Contrôle'},a.id),/actions vérifiées/);
+ model(d,'actions',{anomalyId:a.id,title:'Rappel posture',owner:'Référent',type:'Formation',due:day,status:'À faire'});
+ const action=opsData(d).actions[0];
+ assert.throws(()=>model(d,'actions',{...action,status:'Vérifiée'},action.id),/preuve/);
+ model(d,'actions',{...action,status:'Vérifiée',evidence:'Contrôle effectué'},action.id);
+ model(d,'anomalies',{...a,status:'Clôturée',closure:'Contrôle réalisé'},a.id);
+ assert.equal(a.status,'Clôturée');assert.equal(opsData(d).actions[0].verifiedDate,day);
+ assert.throws(()=>model(d,'actions',{...action,status:'En cours'},action.id),/Rouvrez/);
+ const summary=operationalSummary(d,day,day);assert.equal(summary.observations,1);assert.equal(summary.anomalies,1);assert.equal(summary.open,0);assert.equal(summary.verified,1);assert.equal(summary.checked,1);assert.equal(summary.conform,0);
+});
+test('Expérience patient : validation, doublons, import atomique et rapports de période',()=>{
+ const d=emptyDocument();model(d,'feedback',feedback);assert.throws(()=>model(d,'feedback',feedback),/déjà/);
+ const next={...feedback,channel:'WhatsApp'},result=analyzeFeedback([feedback,next,next,{...next,date:'2025-02-31'}],opsData(d).feedback,day);
+ assert.deepEqual(result.map(x=>x.status),['Doublon','Prêt','Doublon','À corriger']);
+ const input={action:'ops-import-feedback',rows:[feedback,next,next]};applyOperationalCommand(d,input,academy,day,{id:'batch',at:day},official);
+ assert.equal(opsData(d).feedback.length,2);
+ const m=operationalSummary(d,day,day);assert.equal(m.feedback,2);assert.equal(m.complaints,2);assert.equal(m.byChannel.length,2);
+ assert.throws(()=>applyOperationalCommand(d,input,{...academy,academy:false},day,{id:'bad',at:day},official),{status:403});
+});
+test('Mini-plan, rattachement réel et J+7 distinct de J0/J+30',()=>{
+ const d=emptyDocument();training(d);
+ model(d,'plans',{date:day,service:'Accueil',title:'Rappel',type:'Microformation',minutes:15,objective:'Mise en situation',status:'Planifiée',courseId:'F01',sessionId:'s'});
+ assert.equal(opsData(d).plans[0].sessionId,'s');
+ assert.throws(()=>model(d,'plans',{date:day,service:'Accueil',title:'Rappel',type:'Microformation',minutes:15,objective:'Mise en situation',status:'Planifiée',courseId:'F02',sessionId:'s'}),/correspondre/);
+ const j=trainingFollowups(d,day)[0];assert.equal(j.due,day);assert.equal(j.status,'À faire aujourd’hui');
+ assert.throws(()=>model(d,'followups',{recordId:'r',date:'2025-12-01',result:'Acquis appliqués',notes:'Contrôle'}),/Date invalide/);
+ model(d,'followups',{recordId:'r',date:day,result:'Application partielle',notes:'Observation',nextAction:'Tutorat'});
+ assert.equal(trainingFollowups(d,day)[0].status,'Renseigné');assert.deepEqual(d.records[0].evaluations,{});
+ assert.throws(()=>model(d,'followups',{recordId:'r',date:day,result:'Acquis appliqués',notes:'Contrôle'}),/existe déjà/);
+});
+test('API : pilotage persistant, notifications privées, contrôles côté serveur, Direction destinataire du seul rapport',async()=>{
+ const pg=new PGlite();
+ try{
+  await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
+  let user={id:'a',roles:['academie'],email:'a@example.test',name:'Académie'};
+  const handler=createHandler({getUser:async()=>user,getDatabase:()=>({pool:{connect:async()=>({query:(...args)=>pg.query(...args),release(){}})}})});
+  const origin='https://passeportcdl.netlify.app';let revision=0;
+  const api=async(body,status=200)=>{const r=await handler(new Request(origin+'/api/passport',body?{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({revision,...body})}:{}));assert.equal(r.status,status,await r.clone().text());const data=await r.json();if(r.ok)revision=data.revision;return data.state;};
+  await api();const write=(collection,value,id)=>api({academyCommand:{action:'ops-save',collection,value,id}});
+  let s=await write('observations',obs);const observation=s.academyData.operations.observations[0];
+  s=await write('anomalies',{...anomaly,sourceKind:'observations',sourceId:observation.id});const a=s.academyData.operations.anomalies[0];
+  assert(s.notifications.some(n=>n.view==='ops'&&n.targetId===a.id&&n.category==='Dysfonctionnements'));
+  s=await write('actions',{anomalyId:a.id,title:'Contrôle',owner:'Chef',type:'Audit / contrôle',due:'2025-12-16',status:'À faire'});
+  const action=s.academyData.operations.actions[0];assert(s.notifications.some(n=>n.targetId===action.id&&n.id.startsWith('ops-reminder:')));
+  s=await api({academyCommand:{action:'ops-report',day,notes:'Synthèse non nominative'}});assert.equal(s.academyData.operations.reports.length,1);
+  user={id:'m',roles:['manager'],email:'manager@example.test',name:'Manager'};s=await api();assert.equal(s.academyData,undefined);assert(!s.notifications.some(n=>n.view==='ops'));await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
+  user={id:'d',roles:['direction'],email:'direction@example.test',name:'Direction'};s=await api();assert.equal(s.academyData,undefined);assert.equal(s.messages.length,1);assert.match(s.messages[0].subject,/Pilotage opérationnel/);assert(!s.messages[0].body.includes(obs.notes));assert(s.notifications.some(n=>n.view==='messages'));await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
+  user={id:'rh',roles:['dch'],email:'rh@example.test',name:'DCH'};s=await api();assert.equal(s.academyData,undefined);assert.equal(s.messages.length,0);await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
+  user={id:'a',roles:['academie'],email:'a@example.test',name:'Académie'};s=await api();assert.equal(s.academyData.operations.observations[0].id,observation.id);assert.equal(s.academyData.operations.reports.length,1);
+ }finally{await pg.close();}
+});

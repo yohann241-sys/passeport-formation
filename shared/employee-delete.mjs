@@ -8,7 +8,8 @@ export function employeeDeletionSummary(doc, ids) {
   const records=doc.records.filter(r=>selected.has(r.employeeId));
   const pms=(doc.pmsReviews||[]).filter(r=>selected.has(r.employeeId));
   const recordIds=new Set(records.map(r=>r.id)),pmsIds=new Set(pms.map(r=>r.id));
-  const notificationMatches=n=>n.view==='employees'&&selected.has(n.targetId)||n.view==='pms'&&pmsIds.has(n.targetId)||['records','evaluations','certificates'].includes(n.view)&&recordIds.has(n.targetId);
+  const followups=(doc.academyData?.operations?.followups||[]).filter(f=>recordIds.has(f.recordId)),followupIds=new Set(followups.map(f=>f.id));
+  const notificationMatches=n=>(n.view==='ops'&&n.opsCollection==='followups'&&(recordIds.has(n.targetId)||followupIds.has(n.targetId)))||n.view==='employees'&&selected.has(n.targetId)||n.view==='pms'&&pmsIds.has(n.targetId)||['records','evaluations','certificates'].includes(n.view)&&recordIds.has(n.targetId);
   return {employees,records,pms,archives:(doc.legacyArchive||[]).filter(archiveMatches),notifications:(doc.notifications||[]).filter(notificationMatches)};
 }
 
@@ -19,5 +20,7 @@ export function removeEmployeeBatch(doc, ids) {
     const removed=new Set(rows);
     doc[collection]=(doc[collection]||[]).filter(row=>!removed.has(row));
   }
+  if(doc.academyData?.operations?.followups){const ids=new Set(summary.records.map(r=>r.id));doc.academyData.operations.followups=doc.academyData.operations.followups.filter(f=>!ids.has(f.recordId));}
+  if(doc.academyData?.operations?.observations){const ids=new Set(summary.records.map(r=>r.id));for(const o of doc.academyData.operations.observations)if(ids.has(o.recordId))o.recordId='';}
   return summary;
 }
