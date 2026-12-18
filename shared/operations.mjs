@@ -10,6 +10,8 @@ export const ACTION_STATUS=['À faire','En cours','Réalisée','Vérifiée'];
 export const FEEDBACK_STATUS=['À examiner','En traitement','Traité'];
 export const SENTIMENTS=['Réclamation','Suggestion','Compliment','Question','Neutre'];
 export const PLAN_STATUS=['À préparer','Planifiée','Réalisée','Reportée','Annulée'];
+export const FACT_TYPES=['Retard','Absence / départ du poste','Posture professionnelle','Tenue / présentation','Usage du téléphone','Accueil et communication','Respect des consignes','Non-conformité de procédure','Hygiène et sécurité','Coordination interservices','Bonne pratique remarquée','Autre fait'];
+export const ANOMALY_OBJECTS=['Retard du personnel','Absence ou abandon de poste','Annulation ou retard de consultation','Attente excessive du patient','Défaut d’accueil ou d’orientation','Comportement ou posture inadaptée','Usage inapproprié du téléphone','Tenue professionnelle non conforme','Erreur de communication','Non-respect des consignes','Non-conformité de procédure','Défaut d’identitovigilance','Dossier ou bon d’assurance non conforme','Défaut de transmission interservices','Hygiène ou sécurité non conforme','Dysfonctionnement informatique','Équipement indisponible','Rupture de matériel ou consommables','Réclamation patient','Autre dysfonctionnement'];
 export const GRID_RESULTS=['Conforme','Partiel','Non conforme','Non observé'];
 export const GRID_PRESETS=[
  {id:'preset-round',name:'Ronde quotidienne · tous services',job:'Tous métiers',criteria:['Accueil et disponibilité','Posture et respect des consignes','Organisation et propreté du poste','Communication et coordination','Respect des procédures','Sécurité et confidentialité']},
@@ -33,6 +35,47 @@ const number=(v,min,max,label)=>{if(v===''||v==null||!Number.isInteger(Number(v)
 const service=v=>str(v,'service ou unité',150);
 const text=(v,label,max=2500,required=true)=>str(v,label,max,required);
 const normalized=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+const searchKey=v=>normalized(v).replace(/[^a-z0-9]+/g,' ').trim();
+const compact=v=>searchKey(v).replace(/ /g,'');
+// Comparaison bornée à une faute de frappe; pas de sélection automatique.
+function oneEdit(a,b){
+ if(Math.abs(a.length-b.length)>1)return false;
+ if(a===b)return true;
+ if(a.length===b.length){let diff=0,first=-1;for(let i=0;i<a.length;i++)if(a[i]!==b[i]){if(first<0)first=i;diff++;if(diff>2)return false;}return diff===1||diff===2&&a[first]===b[first+1]&&a[first+1]===b[first];}
+ const short=a.length<b.length?a:b,long=a.length<b.length?b:a;let i=0,j=0,d=0;while(i<short.length&&j<long.length){if(short[i]===long[j]){i++;j++;}else{if(++d>1)return false;j++;}}return true;
+}
+export function operationalEmployeeSearch(employees,query='',{service='',job='',limit=14}={}){
+ const q=searchKey(query).slice(0,160),tokens=q.split(' ').filter(Boolean),qMat=compact(query);
+ const scope=(employees||[]).filter(e=>e?.id&&(!service||service==='Tous services'||(service==='Non affecté'?!String(e.service||'').trim():serviceLabelKey(e.service)===serviceLabelKey(service)))&&(!job||job==='Tous métiers'||(job==='Métier non renseigné'?!String(e.poste||'').trim():normalized(e.poste)===normalized(job))));
+ const results=[];
+ for(const e of scope){
+  const name=searchKey([e.prenom,e.nom].filter(Boolean).join(' ')),reverse=searchKey([e.nom,e.prenom].filter(Boolean).join(' ')),mat=compact(e.matricule),words=searchKey([e.prenom,e.nom,e.matricule,e.service,e.poste].filter(Boolean).join(' ')).split(' '),nameWords=name.split(' ');
+  let score=0;if(q&&qMat===mat&&mat)score=1000;else if(q&&(q===name||q===reverse))score=900;else{
+   for(const token of tokens){let best=0;
+    if(nameWords.includes(token))best=80;
+    else if(nameWords.some(w=>w.startsWith(token)))best=64;
+    else if(words.includes(token))best=50;
+    else if(words.some(w=>w.startsWith(token)))best=40;
+    else if(words.some(w=>w.includes(token)))best=25;
+    else if(token.length>=4&&nameWords.some(w=>oneEdit(w,token)))best=15;
+    if(!best){score=-1;break;}score+=best;
+   }
+  }
+  if(score>=0)results.push({employee:e,score});
+ }
+ return results.sort((a,b)=>b.score-a.score||String(a.employee.nom||'').localeCompare(String(b.employee.nom||''),'fr',{sensitivity:'base'})||String(a.employee.prenom||'').localeCompare(String(b.employee.prenom||''),'fr',{sensitivity:'base'})||String(a.employee.matricule||'').localeCompare(String(b.employee.matricule||''),'fr')).slice(0,Math.max(1,Math.min(100,Number(limit)||14))).map(x=>x.employee);
+}
+export function operationalJobs(employees,service=''){
+ const jobs=new Map();
+ for(const e of employees||[]){if(service&&service!=='Tous services'&&(service==='Non affecté'?String(e.service||'').trim():serviceLabelKey(e.service)!==serviceLabelKey(service)))continue;const job=String(e.poste||'').trim()||'Métier non renseigné',key=normalized(job);if(!jobs.has(key))jobs.set(key,job);}
+ return [...jobs.values()].sort((a,b)=>a.localeCompare(b,'fr',{sensitivity:'base'}));
+}
+export function employeeOperationalHistory(doc,employeeId){
+ const rows=[];
+ for(const o of items(doc,'observations'))for(const f of o.facts||[])if(f.employeeId===employeeId)rows.push({collection:'observations',id:o.id,date:o.date,title:f.kind,details:f.details,service:o.service,time:f.time||'',status:'Fait observé'});
+ for(const r of items(doc,'feedback'))if(r.employeeId===employeeId)rows.push({collection:'feedback',id:r.id,date:r.date,title:r.theme+' · '+r.sentiment,details:r.summary,service:r.service,status:r.status});
+ return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.time||'').localeCompare(String(a.time||'')));
+}
 const unique=(arr)=>new Set(arr).size===arr.length;
 export const gridList=doc=>[...GRID_PRESETS,...items(doc,'grids')];
 export const finalAction=a=>a.status==='Vérifiée';
@@ -70,7 +113,7 @@ export function analyzeFeedback(rows,existing,today){
 }
 function clean(doc,k,v,today,prior){
  const ops=opsData(doc);
- if(k==='feedback')return normalizeFeedback(v,today);
+ if(k==='feedback')return {...normalizeFeedback(v,today),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné')};
  if(k==='grids'){
   const criteria=Array.isArray(v.criteria)?v.criteria.map(c=>str(c,'critère',180)):[];
   if(!criteria.length||criteria.length>20||!unique(criteria.map(normalized)))fail('Prévoyez 1 à 20 critères distincts.');
@@ -79,10 +122,12 @@ function clean(doc,k,v,today,prior){
  if(k==='observations'){
   const checks=Array.isArray(v.checks)?v.checks.map(c=>({label:str(c.label,'critère',180),result:choice(c.result,GRID_RESULTS,'résultat'),comment:text(c.comment,'commentaire',250,false)})):[];
   if(checks.length>20||!unique(checks.map(c=>normalized(c.label))))fail('Grille de contrôle invalide.');
-  if(!checks.length&&!String(v.notes||'').trim())fail('Renseignez au moins un constat ou une grille.');
+  const facts=Array.isArray(v.facts)?v.facts.map(f=>{if(!f||typeof f!=='object')fail('Fait individuel invalide.');const time=str(f.time,'heure',5,false);if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))fail('Heure du fait invalide.');return {employeeId:ref(doc.employees||[],f.employeeId,'salarié concerné',false),kind:choice(f.kind,FACT_TYPES,'nature du fait'),time,details:text(f.details,'fait individuel observé',1200)};}):v.facts===undefined?(prior?.facts||[]):null;
+  if(!facts||facts.length>30)fail('Maximum 30 faits individuels par observation.');
+  if(!checks.length&&!facts.length&&!String(v.notes||'').trim())fail('Renseignez au moins un constat, une grille ou un fait individuel.');
   const gridId=str(v.gridId,'grille',150,false);
   if(gridId&&!gridList(doc).some(g=>g.id===gridId)&&prior?.gridId!==gridId)fail('Grille introuvable.');
-  return {date:day(v.date,'observation',{max:today}),type:choice(v.type,OBS_TYPES,'type'),service:service(v.service),job:str(v.job,'métier',120,false),title:str(v.title,'objet',180),notes:text(v.notes,'constat factuel',2500,false),gridId,checks,recordId:ref(doc.records||[],v.recordId,'formation liée')};
+  return {date:day(v.date,'observation',{max:today}),type:choice(v.type,OBS_TYPES,'type'),service:service(v.service),job:str(v.job,'métier',120,false),title:str(v.title,'objet',180),notes:text(v.notes,'constat factuel',2500,false),gridId,checks,facts,recordId:ref(doc.records||[],v.recordId,'formation liée')};
  }
  if(k==='anomalies'){
   const sourceKind=choice(v.sourceKind||'direct',['direct','observations','feedback'],'origine'),sourceId=sourceKind==='direct'?'':ref(items(doc,sourceKind),v.sourceId,'origine',false);

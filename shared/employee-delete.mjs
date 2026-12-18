@@ -22,5 +22,7 @@ export function removeEmployeeBatch(doc, ids) {
   }
   if(doc.academyData?.operations?.followups){const ids=new Set(summary.records.map(r=>r.id));doc.academyData.operations.followups=doc.academyData.operations.followups.filter(f=>!ids.has(f.recordId));}
   if(doc.academyData?.operations?.observations){const ids=new Set(summary.records.map(r=>r.id));for(const o of doc.academyData.operations.observations)if(ids.has(o.recordId))o.recordId='';}
+  const removedIds=new Set(summary.employees.map(e=>e.id)),ops=doc.academyData?.operations;
+  if(ops){for(const o of ops.observations||[])if(Array.isArray(o.facts))o.facts=o.facts.filter(f=>!removedIds.has(f.employeeId));for(const r of ops.feedback||[])if(removedIds.has(r.employeeId))r.employeeId='';}
   return summary;
 }

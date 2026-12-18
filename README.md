@@ -1,4 +1,4 @@
-# Passeport de formation CDL · Walyah Académie · V4.25
+# Passeport de formation CDL · Walyah Académie · V4.26
 
 ## Protocole de suivi et d’évaluation des formations · 17 décembre 2026
 
@@ -259,7 +259,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.25.0` et `V4.25 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.26.0` et `V4.26 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
@@ -299,3 +299,13 @@ Version 4.11.0 · 14 décembre 2026.
 - Reporting Direction : synthèse hebdomadaire agrégée et non nominative, génération Excel et impression PDF, envoi explicite dans la messagerie interne et historique sauvegardé. Les données de pilotage brutes restent accessibles uniquement à l'Académie super administrateur, comme le reporting privé antérieur.
 - Alertes thématiques et cliquables, rappels des échéances des actions et J+7, lectures persistantes. Les données existantes, le contrôle des droits par service et la lecture seule des managers et de la Direction sont conservés.
 - Registres opérationnels persistés dans academyData.operations du document partagé. Pas de nouvelle migration ni de données de démonstration injectées en production.
+
+
+## V4.26 — Faits individuels et saisie terrain rapide
+
+- Dans une ronde, ajouter jusqu'à 30 faits individuels datés (heure facultative), chacun rattaché explicitement à un salarié, avec catégorie et constat factuel. Recherche locale par nom, prénom, matricule, métier ou service, tolérance aux accents et aux petites fautes ; confirmation manuelle obligatoire.
+- Service à sélectionner, métiers/équipes issus des salariés du service, option de saisie manuelle du métier et recherche élargie à tous les services si nécessaire.
+- Objets d'anomalie prédéfinis et saisie manuelle si aucun ne correspond.
+- Retour patient : sélection facultative du salarié concerné, sans conclure à une faute ; la synthèse ne doit contenir aucune donnée identifiable du patient.
+- Onglet « Observations terrain » dans le passeport, réservé à l'Académie, avec liens vers les faits et retours d'origine. Suppression d'un salarié : retrait des faits rattachés et rupture de son lien avec les retours patients dans la base active. Les rapports Direction restent agrégés.
+- Afficher/masquer le mot de passe saisi sur les formulaires de connexion et de définition du nouveau mot de passe. Aucun mot de passe enregistré ni récupéré depuis Netlify Identity.

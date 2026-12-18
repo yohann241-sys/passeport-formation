@@ -71,3 +71,36 @@ test('API : pilotage persistant, notifications privées, contrôles côté serve
   user={id:'a',roles:['academie'],email:'a@example.test',name:'Académie'};s=await api();assert.equal(s.academyData.operations.observations[0].id,observation.id);assert.equal(s.academyData.operations.reports.length,1);
  }finally{await pg.close();}
 });
+
+import {operationalEmployeeSearch,operationalJobs,employeeOperationalHistory} from '../shared/operations.mjs';
+import {removeEmployeeBatch} from '../shared/employee-delete.mjs';
+test('Recherche intelligente : accents, inversion des noms, matricule, faute simple et service/métier',()=>{
+ const employees=[
+  {id:'1',nom:'MÉNGUE',prenom:'Judicaël',matricule:'CDL-007',service:'Accueil',poste:'Agent accueil'},
+  {id:'2',nom:'MENGUE',prenom:'Audrey',matricule:'CDL-008',service:'Laboratoire',poste:'Technicienne'},
+  {id:'3',nom:'MBO',prenom:'Jean',matricule:'CDL-009',service:'Accueil',poste:'Facturation'}
+ ];
+ assert.equal(operationalEmployeeSearch(employees,'judicael mengue')[0].id,'1');
+ assert.equal(operationalEmployeeSearch(employees,'mengue judicael')[0].id,'1');
+ assert.equal(operationalEmployeeSearch(employees,'CDL007')[0].id,'1');
+ assert.equal(operationalEmployeeSearch(employees,'judicale')[0].id,'1');
+ assert.deepEqual(operationalEmployeeSearch(employees,'mengue',{service:'laboratoire'}).map(e=>e.id),['2']);
+ assert.deepEqual(operationalEmployeeSearch(employees,'',{service:'Accueil',job:'Facturation'}).map(e=>e.id),['3']);
+ assert.deepEqual(operationalJobs(employees,'Accueil'),['Agent accueil','Facturation']);
+ assert.equal(operationalEmployeeSearch(employees,'inconnu').length,0);
+});
+test('Faits individuels : lien explicite, plusieurs salariés, validation, retour patient et suppression',()=>{
+ const d=emptyDocument();d.employees=[{id:'e1',nom:'A',prenom:'Test',matricule:'1',service:'Accueil',skills:[]},{id:'e2',nom:'B',prenom:'Test',matricule:'2',service:'Accueil',skills:[]}];
+ const facts=[{employeeId:'e1',kind:'Retard',details:'Arrivée après heure prévue',time:'08:15'},{employeeId:'e2',kind:'Bonne pratique remarquée',details:'Orientation du patient conforme',time:''}];
+ model(d,'observations',{...obs,notes:'',checks:[],facts});
+ assert.equal(opsData(d).observations[0].facts.length,2);
+ assert.throws(()=>model(d,'observations',{...obs,facts:[{...facts[0],employeeId:'inexistant'}]}),/Référence introuvable/);
+ assert.throws(()=>model(d,'observations',{...obs,facts:[{...facts[0],time:'25:01'}]}),/Heure/);
+ assert.throws(()=>model(d,'feedback',{...feedback,employeeId:'inexistant'}),/Référence introuvable/);
+ model(d,'feedback',{...feedback,employeeId:'e1'});
+ const history=employeeOperationalHistory(d,'e1');assert.equal(history.length,2);assert(history.some(r=>r.title==='Retard'));
+ assert.equal(employeeOperationalHistory(d,'e2').length,1);
+ const plain=visibleDocument(d,{id:'m',email:'m@example.test',role:'manager'});assert.equal(plain.academyData,undefined);assert.equal(employeeOperationalHistory(plain,'e1').length,0);
+ const body=operationalSummary(d,day,day);assert.equal(body.feedback,1);assert(!JSON.stringify(body).includes('Arrivée après heure prévue'));
+ removeEmployeeBatch(d,['e1']);assert.equal(opsData(d).observations[0].facts.length,1);assert.equal(opsData(d).feedback[0].employeeId,'');assert.equal(employeeOperationalHistory(d,'e1').length,0);
+});

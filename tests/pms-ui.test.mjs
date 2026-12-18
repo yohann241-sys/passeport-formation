@@ -230,3 +230,12 @@ test('Pilotage opérationnel · accueil, organisation des rubriques et droits',a
  run("authUser={role:'manager'};location.hash='#observations';");
  assert.equal(run("route().view"),'dashboard');assert.equal(run("observationsView('grilles')"),'');
 });
+test('Pilotage V4.26 · onglet nominatif privé et bascule mot de passe saisi',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run("authUser={id:'a',role:'admin',academy:true};state=blankState();state.employees=[{id:'e1',nom:'MENGUE',prenom:'Test',matricule:'001',service:'Accueil',poste:'Agent',skills:[]}];state.academyData={operations:{observations:[{id:'o',date:'2025-12-15',service:'Accueil',facts:[{employeeId:'e1',kind:'Retard',time:'08:10',details:'Constat <test>'}]}],feedback:[{id:'f',date:'2025-12-15',employeeId:'e1',theme:'Accueil',sentiment:'Réclamation',summary:'Retour',service:'Accueil',status:'À examiner'}]}};location.hash='#employees/e1?tab=terrain';render()");
+ let html=run("document.querySelector('#main').innerHTML");assert.match(html,/Observations et retours terrain/);assert.match(html,/Retard/);assert.match(html,/&lt;test&gt;/);assert.match(html,/experienc[e]\/f/);
+ run("authUser={id:'m',role:'manager'};state.academyData=undefined;render()");
+ html=run("document.querySelector('#main').innerHTML");assert.doesNotMatch(html,/Observations et retours terrain/);assert.doesNotMatch(html,/Constat &lt;test&gt;/);
+ assert.match(run("field('Mot de passe','password','','password')"),/data-password-toggle/);
+ assert.doesNotMatch(run("field('Nom','nom','','text')"),/data-password-toggle/);
+});
