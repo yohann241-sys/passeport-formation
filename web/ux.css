@@ -337,3 +337,6 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
 .notice-group .message-row{text-align:left;width:100%;min-height:64px}
 .notice-group .message-row.unread{border-left:3px solid #ad2938}
 @media(max-width:620px){.notice-toolbar label{width:100%;flex-wrap:wrap}.notice-group .message-row time{font-size:11px}}
+
+/* Informations RH */
+.rh-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;margin:18px 0 0}.rh-details>div{padding:12px 0;border-bottom:1px solid #ece5df;min-width:0}.rh-details dt{font-size:.78rem;color:#64748b;margin-bottom:5px}.rh-details dd{margin:0;font-weight:600;overflow-wrap:anywhere}

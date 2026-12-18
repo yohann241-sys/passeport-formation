@@ -1,18 +1,39 @@
 // Fonctions pures partagées par l'assistant d'import et ses contrôles.
+export const HR_EMPLOYEE_FIELDS = [
+  {key:'matricule',label:'Matricule',required:true,aliases:['matricule','matr.','matr','id salarié','employee id']},
+  {key:'nom',label:'Nom',required:true,aliases:['nom','nom(s)','nom de famille','last name']},
+  {key:'prenom',label:'Prénom',required:true,aliases:['prénom','prénom(s)','first name']},
+  {key:'civilite',label:'Civilité',aliases:['civilité','sexe','civilite']},
+  {key:'birthDate',label:'Date de naissance',aliases:['date naiss.','date naissance','date de naissance','birth date']},
+  {key:'contractType',label:'Type de contrat',aliases:['type de contrat','type contrat','contrat']},
+  {key:'hireDate',label:'Date d’entrée',required:true,aliases:['date entrée','date d’entrée','dateEmbauche','date embauche','date d’embauche','embauche','hire date']},
+  {key:'endDate',label:'Date de fin',aliases:['date de fin','date fin','fin contrat','date fin contrat']},
+  {key:'poste',label:'Poste',required:true,aliases:['poste','fonction','intitulé du poste']},
+  {key:'department',label:'Département/Service RH',aliases:['département/service','département/service RH','département RH','department RH']},
+];
 export const employeeFields = [
-  {key:'matricule',label:'Matricule',required:true,aliases:['matricule','id salarié','employee id']},
-  {key:'nom',label:'Nom',required:true,aliases:['nom','nom de famille','last name']},
-  {key:'prenom',label:'Prénom',required:true,aliases:['prénom','first name']},
-  {key:'service',label:'Service',required:true,aliases:['service','département','department']},
-  {key:'poste',label:'Fonction / poste',required:true,aliases:['poste','fonction','intitulé du poste']},
-  {key:'hireDate',label:'Date d’embauche',required:true,aliases:['dateEmbauche','date embauche','date d’embauche','embauche','hire date']},
+  ...HR_EMPLOYEE_FIELDS,
+  {key:'service',label:'Unité opérationnelle',required:true,aliases:['service','unité opérationnelle','département','department']},
   {key:'email',label:'Email du salarié',aliases:['email','e-mail','courriel','email salarié']},
   {key:'manager',label:'Manager référent',aliases:['manager','responsable','manager référent']},
   {key:'managerEmail',label:'Email du manager',aliases:['managerEmail','email manager','email du manager','courriel manager']},
 ];
 const normalized=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export const matriculeKey=v=>String(v??'').trim().toLocaleLowerCase('fr');
-export function suggestMapping(headers){return Object.fromEntries(employeeFields.map(f=>[f.key,String(headers.findIndex(h=>[f.key,...f.aliases].some(a=>normalized(a)===normalized(h))))]).map(([k,v])=>[k,v==='-1'?'':v]));}
+export function suggestMapping(headers,{rh=false}={}){
+ const mapping=Object.fromEntries((rh?HR_EMPLOYEE_FIELDS:employeeFields).map(f=>[f.key,String(headers.findIndex(h=>[f.key,...f.aliases,...(rh&&f.key==='department'?['département','service','department']:[])].some(a=>normalized(a)===normalized(h))))]).map(([k,v])=>[k,v==='-1'?'':v]));
+ if(!rh&&mapping.department===mapping.service)mapping.department='';
+ return mapping;
+}
+
+export function employeeHeaderIndex(data){
+  const index=data.findIndex(row=>{const m=suggestMapping(row);return ['matricule','nom','prenom'].every(k=>m[k]!==''&&m[k]!=null);});
+  return index<0?data.findIndex(row=>row.some(v=>String(v??'').trim())):index;
+}
+export function isOfficialHRHeader(headers){
+  const m=suggestMapping(headers,{rh:true});
+  return HR_EMPLOYEE_FIELDS.every(f=>m[f.key]!==''&&m[f.key]!=null);
+}
 export function validDate(value){return /^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00Z'))&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;}
 export function importDate(value,date1904=false){
   if(value instanceof Date)return Number.isNaN(+value)?'':value.toISOString().slice(0,10);

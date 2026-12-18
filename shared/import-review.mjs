@@ -8,6 +8,7 @@ const bytes=value=>{let size=0;for(const char of JSON.stringify(value)){const co
 export const canReviewImports=actor=>['admin','dch','academie'].includes(actor?.role);
 export function validateImportSource(source){
  if(!source||!['mixed','group','employees'].includes(source.format)||typeof source.date1904!=='boolean'||!Array.isArray(source.tables))fail('Source d’import invalide.');
+ if(source.identityMode!==undefined&&(source.format!=='employees'||source.identityMode!=='matricule-rh'))fail('Mode d’identité invalide.');
  const names=source.tables.map(table=>table?.name);
  if(source.format==='employees'&&(names.length!==1||names[0]!=='Salariés')||source.format==='mixed'&&(names.length!==1||!['Formations','Import'].includes(names[0]))||source.format==='group'&&(names.length!==2||!names.includes('Sessions')||!names.includes('Participants')))fail('Feuilles d’import invalides.');
  for(const table of source.tables){
@@ -71,7 +72,7 @@ export function processImportReview(doc,input,actor,today,official=[]){
   const report=analyzeEmployeeSync(source,doc.employees);
   const needsReview=new Set(report.entries.filter(e=>e.status==='review').map(e=>e.row));
   const remaining=source.tables[0].rows.filter(r=>needsReview.has(r.line));
-  const previous=doc.importReviews.find(b=>b.status==='À examiner'&&b.source.format==='employees'&&b.name===name&&JSON.stringify(b.source.tables[0].rows)===JSON.stringify(remaining));
+  const previous=doc.importReviews.find(b=>b.status==='À examiner'&&b.source.format==='employees'&&b.name===name&&b.source.identityMode===source.identityMode&&JSON.stringify(b.source.tables[0].rows)===JSON.stringify(remaining));
   if(remaining.length&&!previous&&doc.importReviews.length>=100)fail('Limite de dossiers d’examen atteinte.');
   const employeeIds=applyEmployeeSync(doc,report,actor,today);
   if(remaining.length&&!previous){

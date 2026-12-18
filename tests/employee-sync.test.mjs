@@ -50,3 +50,34 @@ test('Rappels à échéance : stables, ciblés, reçus persistants, pas de rappe
  d.records[0].evaluations.dch={status:'Suivi clôturé'};
  assert.equal(appendReminders({...d,notifications:[]},d,admin,'2026-11-02').notifications.length,0);
 });
+
+test('Norme RH : en-tête réel après titre, total ignoré, dates et 10 colonnes seulement',async()=>{
+ const {employeeHeaderIndex,isOfficialHRHeader,suggestMapping}=await import('../shared/employee-import.mjs');
+ const headers=['Matr.','Nom(s)','Prénom(S)','Civilité','Nationalité','Date Naiss.','Type de contrat','Date Entrée','Date de fin','No CNSS','No CNAMGS','Nb Enf.','Situation','Code d’Affectation','Poste','Département/Service'];
+ assert.equal(employeeHeaderIndex([['Titre'],[],['Année'],headers]),3);
+ assert.equal(isOfficialHRHeader(headers),true);
+ const m=suggestMapping(headers,{rh:true});
+ const row=id=>[id,'FICTIF','Ada','F','NON IMPORTÉ','12/02/1990','CDI',45000,'','NON IMPORTÉ','NON IMPORTÉ','','','','Agent','Opérations'];
+ const source=employeeSource([row('X001'),['TOTAUX',1]],m,{firstRow:5,identityMode:'matricule-rh'});
+ assert.equal(source.tables[0].rows.length,1);assert.equal(source.tables[0].rows[0].line,5);
+ assert.equal(Object.keys(source.tables[0].rows[0].values).length,10);
+ assert(!JSON.stringify(source).includes('NON IMPORTÉ'));
+ const check=analyzeEmployeeSync(source,[]);
+ assert.equal(check.creates,1);assert.equal(check.entries[0].employee.birthDate,'1990-02-12');assert.equal(check.entries[0].employee.hireDate,'2023-03-15');
+});
+
+test('Norme RH : matricule unique fait foi, unité et historique conservés ; anomalies isolées',()=>{
+ const map={matricule:0,nom:1,prenom:2,civilite:3,birthDate:4,contractType:5,hireDate:6,endDate:7,poste:8,department:9};
+ const row=(mat,nom,prenom,end='',type='CDI')=>[mat,nom,prenom,'F','1990-02-02',type,'2024-01-01',end,'Agent','Opérations'];
+ const source=employeeSource([row('001','Nom rectifié','Élodie'),row('X002','NOUVEAU','Ada'),row('X003','FICTIF','Bob','31/04/2027','CDD'),row('X004','FICTIF','Cam','2023-01-01','CDD')],map,{identityMode:'matricule-rh'});
+ const doc=emptyDocument();doc.employees=[{...existing,endDate:'2027-01-01',photo:{ref:'stable'},baselineNotes:'Garder le bilan'}];
+ const result=processImportReview(doc,{action:'sync-employees',name:'RH-officiel.xlsx',source},admin,'2026-12-18');
+ assert.deepEqual(result.stats,{creates:1,updates:1,unchanged:0,review:2});
+ assert.equal(doc.employees[0].id,'existing');assert.equal(doc.employees[0].nom,'NOM RECTIFIÉ');assert.equal(doc.employees[0].prenom,'Élodie');
+ assert.equal(doc.employees[0].department,'Opérations');assert.equal(doc.employees[0].service,'Accueil');assert.equal(doc.employees[0].endDate,'');assert.equal(doc.employees[0].email,existing.email);
+ assert.equal(doc.employees[0].photo.ref,'stable');assert.equal(doc.employees[0].baselineNotes,'Garder le bilan');
+ assert.equal(doc.employees[1].service,'Opérations');assert.equal(doc.employees[1].baselineStatus,'À compléter');assert.equal(doc.importReviews[0].source.identityMode,'matricule-rh');
+ const retry=processImportReview(doc,{action:'sync-employees',name:'RH-officiel.xlsx',source},admin,'2026-12-18');
+ assert.equal(retry.stats.unchanged,2);assert.equal(doc.importReviews.length,1);assert.equal(doc.employees.length,2);
+ assert.equal(visibleDocument(doc,manager).employees[0].birthDate,undefined);assert.equal(visibleDocument(doc,admin).employees[0].birthDate,'1990-02-02');
+});
