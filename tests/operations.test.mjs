@@ -136,3 +136,48 @@ test('IRL : saisie, import des variantes, dédoublonnage, indicateurs',()=>{
  assert.deepEqual(rows.map(r=>r.status),['Doublon','Prêt']);
  assert(operationalSummary(d,day,day).byChannel.some(r=>r.label==='IRL (en présentiel)'&&r.count===1));
 });
+
+import {INTERVIEW_QUESTIONS,interviewCoverage,reportBody} from '../shared/operations.mjs';
+import {appendReminders,createNotifications,extraNotificationOps} from '../netlify/lib/notifications.mjs';
+test('Entretiens : huit questions standardisées, couverture hebdomadaire unique, enregistrement partiel, rappels privés et reporting agrégé',()=>{
+ const d=emptyDocument();
+ model(d,'observations',obs);model(d,'observations',{...obs,service:' ACCUEIL '});model(d,'observations',{...obs,service:'Laboratoire'});model(d,'observations',{...obs,service:'Tous services'});
+ model(d,'observations',{...obs,service:'Imagerie',date:'2025-12-12'});
+ assert.equal(INTERVIEW_QUESTIONS.length,8);
+ let c=interviewCoverage(d,day);assert.equal(c.observed,2);assert.equal(c.pending,2);
+ const base={date:day,service:'Accueil',responsible:'Responsable fictif',minutes:25,decisions:'Décision confidentielle',answers:{difficulties:'Constat confidentiel'}};
+ assert.throws(()=>model(d,'interviews',{...base,service:'Tous services'}),/service ou une unité/);
+ assert.throws(()=>model(d,'interviews',{...base,date:'2025-12-16'}),/Date invalide/);
+ assert.throws(()=>model(d,'interviews',{...base,responsible:''}),/responsable/);
+ const before=structuredClone(d);model(d,'interviews',base);const i=opsData(d).interviews[0];
+ assert.equal(i.status,'À compléter');assert.equal(i.answers.skills,'');assert.equal(interviewCoverage(d,day).pending,2);
+ createNotifications(before,d,extraNotificationOps(before,d),academy);
+ assert(d.notifications.some(n=>n.opsCollection==='interviews'&&n.targetId===i.id&&n.academyOnly));
+ const reminders=appendReminders({sessions:[],employees:[],records:[],notifications:[]},d,academy,day).notifications;
+ assert(reminders.some(n=>n.opsCollection==='interviews'&&n.targetId==='week:'+day&&n.text.includes('2 service')));
+ assert(!appendReminders({sessions:[],employees:[],records:[],notifications:[]},d,{role:'manager'},day).notifications.length);
+ const answers=Object.fromEntries(INTERVIEW_QUESTIONS.map(q=>[q.id,base.answers[q.id]||'RAS']));
+ model(d,'interviews',{...i,answers},i.id);assert.equal(i.status,'Renseigné');
+ model(d,'interviews',{...base,responsible:'Second responsable',answers});
+ c=interviewCoverage(d,day);assert.equal(c.completed,2);assert.equal(c.covered,1);assert.equal(c.pending,1);
+ assert.equal(interviewCoverage(d,'2025-12-08').observed,1);
+ const m=operationalSummary(d,day,day);assert.equal(m.interviews,2);assert.equal(m.interviewServicesCovered,1);
+ const body=reportBody(m,'Synthèse générale');assert.match(body,/2 renseignés/);assert(!body.includes(base.responsible));assert(!body.includes(base.answers.difficulties));assert(!body.includes(base.decisions));
+ assert.equal(visibleDocument(d,{role:'manager',email:'manager@example.test',id:'m'}).academyData,undefined);
+ assert.throws(()=>applyOperationalCommand(d,{action:'ops-save',collection:'interviews',value:base},{role:'manager'},day,{id:'x',at:day}),{status:403});
+});
+test('Entretiens : créations de suites avec provenance durable et références vérifiées',()=>{
+ const d=emptyDocument();
+ model(d,'interviews',{date:day,service:'Accueil',responsible:'Référente',answers:{skills:'Tutorat',difficulties:'Attente',trainers:'Expert',complaints:'Retour reçu'}});
+ const i=opsData(d).interviews[0];
+ model(d,'anomalies',{...anomaly,sourceKind:'interviews',sourceId:i.id,sourceQuestion:'difficulties'});
+ assert.equal(opsData(d).anomalies[0].sourceQuestion,'difficulties');
+ const plan={date:day,service:'Accueil',title:'Accompagnement',type:'Microformation',minutes:15,objective:'Exercice',status:'À préparer',interviewId:i.id,interviewQuestion:'skills'};
+ model(d,'plans',plan);const p=opsData(d).plans[0];assert.equal(p.interviewId,i.id);assert.equal(p.interviewQuestion,'skills');
+ assert.throws(()=>model(d,'plans',{...plan,interviewId:'absent'}),/Référence introuvable/);
+ assert.throws(()=>model(d,'plans',{...plan,interviewQuestion:'inconnue'}),/question de l’entretien/);
+ model(d,'trainers',{name:'Formateur fictif',type:'Interne',specialty:'Expertise',organization:'Accueil',interviewId:i.id,interviewQuestion:'trainers'});
+ assert.equal(opsData(d).trainers[0].interviewId,i.id);
+ model(d,'feedback',{...feedback,interviewId:i.id,interviewQuestion:'complaints'});
+ assert.equal(opsData(d).feedback[0].interviewId,i.id);
+});

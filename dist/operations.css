@@ -114,3 +114,12 @@
 .password-toggle:focus-visible{outline:2px solid #a92e39}
 @media(max-width:600px){.op-fact-summary{grid-template-columns:1fr;gap:5px}.op-fact-panel .panel-head{flex-wrap:wrap}.op-picked{flex-wrap:wrap}.op-picker-results{max-height:160px}}
 .op-employee-result .employee-avatar,.op-picked .employee-avatar,.op-person-link .employee-avatar{width:34px;height:34px;font-size:12px;flex-shrink:0}
+
+/* Entretiens : réponses courtes, actions explicites, sans formulaire d’inspection. */
+.op-interview-questions{margin:16px 0}.op-interview-question{padding:12px 0;border-top:1px solid var(--line)}
+.op-interview-question-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.op-interview-question-head label{flex:1;min-width:190px;color:#293444;font-size:13px;line-height:1.4}
+.op-interview-question-head small{display:block;color:#687282;font-weight:500;margin-top:3px}
+.op-interview-question textarea{width:100%;resize:vertical;min-height:58px;font:inherit;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:9px;background:#fff}
+.op-interview-detail{padding-top:12px;border-top:1px solid var(--line)}.op-interview-detail h3{font-size:14px;margin:5px 0}
+.op-interview-links{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.op-interview-detail .actions{margin-top:8px}

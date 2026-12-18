@@ -22,7 +22,17 @@ export const GRID_PRESETS=[
  {id:'preset-secu',name:'Sécurité et moyens généraux',job:'Agent de sécurité / moyens généraux',criteria:['Posture professionnelle','Accueil et orientation','Respect du poste et des rondes','Vigilance et signalement des anomalies','Discrétion et usage du téléphone']},
  {id:'preset-rest',name:'Restauration',job:'Agent de restauration',criteria:['Hygiène et propreté','Accueil et hospitalité','Respect des consignes de service','Communication et traitement des réclamations']}
 ];
-export const OPS_COLLECTIONS=['observations','grids','anomalies','actions','feedback','plans','trainers','followups','reports'];
+export const INTERVIEW_QUESTIONS=[
+ {id:'difficulties',question:'Quelles difficultés avez-vous rencontrées cette semaine ?',focus:'Dysfonctionnements',theme:'Autre',links:['anomalies']},
+ {id:'recurrence',question:'Quelles erreurs se répètent régulièrement ?',focus:'Récurrence',theme:'Procédures et qualité',links:['anomalies','plans']},
+ {id:'procedures',question:'Quelles procédures sont mal maîtrisées ?',focus:'Besoins techniques',theme:'Procédures et qualité',links:['plans','anomalies']},
+ {id:'behaviors',question:'Quels comportements doivent être améliorés ?',focus:'Besoins comportementaux',theme:'Communication et posture',links:['plans','anomalies']},
+ {id:'complaints',question:'Quelles réclamations avez-vous reçues ?',focus:'Expérience patient',theme:'Autre',links:['feedback','anomalies']},
+ {id:'skills',question:'Quelles compétences manquent à votre équipe ?',focus:'Besoins pédagogiques',theme:'Autre',links:['plans']},
+ {id:'trainers',question:'Quels collaborateurs pourraient transmettre leur expertise ?',focus:'Formateurs internes',theme:'Autre',links:['trainers']},
+ {id:'effectiveness',question:'Les formations précédentes ont-elles produit des résultats ?',focus:'Efficacité',theme:'Autre',links:['plans','anomalies']}
+];
+export const OPS_COLLECTIONS=['observations','interviews','grids','anomalies','actions','feedback','plans','trainers','followups','reports'];
 export const opsData=doc=>doc.academyData?.operations||{};
 const items=(doc,k)=>opsData(doc)[k]||[];
 const fail=(message,status=422)=>{throw Object.assign(Error(message),{status});};
@@ -131,14 +141,34 @@ export function weekBounds(dayValue){
  if(!validDay(dayValue))fail('Semaine invalide.');
  const d=new Date(dayValue+'T12:00:00Z'),start=shiftProtocolDate(dayValue,-((d.getUTCDay()+6)%7));return {start,end:shiftProtocolDate(start,6)};
 }
+// Une semaine est couverte service par service, sans compter deux fois deux responsables rencontrés.
+export function interviewCoverage(doc,selectedDay){
+ const {start,end}=weekBounds(selectedDay),within=x=>x.date>=start&&x.date<=end,groups=new Map();
+ const group=label=>{
+  const key=serviceLabelKey(label);
+  if(!key||['tous services','non affecte','service a renseigner'].includes(key))return null;
+  if(!groups.has(key))groups.set(key,{key,service:label,observations:0,interviews:[],complete:0});
+  return groups.get(key);
+ };
+ for(const o of items(doc,'observations').filter(within)){const g=group(o.service);if(g)g.observations++;}
+ for(const x of items(doc,'interviews').filter(within)){const g=group(x.service);if(g){g.interviews.push(x);if(x.status==='Renseigné')g.complete++;}}
+ const services=[...groups.values()].map(g=>({...g,status:g.complete?'Renseigné':g.interviews.length?'À compléter':'À rencontrer'})).sort((a,b)=>Number(a.status==='Renseigné')-Number(b.status==='Renseigné')||a.service.localeCompare(b.service,'fr'));
+ return {start,end,services,observed:services.filter(g=>g.observations>0).length,covered:services.filter(g=>g.observations>0&&g.complete>0).length,pending:services.filter(g=>g.observations>0&&!g.complete).length,completed:services.reduce((n,g)=>n+g.complete,0)};
+}
+function interviewLink(doc,v,prior){
+ const id=v.interviewId===undefined?prior?.interviewId:v.interviewId;
+ if(!id)return {};
+ return {interviewId:ref(items(doc,'interviews'),id,'entretien',false),interviewQuestion:choice(v.interviewQuestion===undefined?prior?.interviewQuestion:v.interviewQuestion,INTERVIEW_QUESTIONS.map(q=>q.id),'question de l’entretien')};
+}
 const counts=(list,key)=>{const out=new Map();for(const item of list){const v=item[key]||'Non renseigné';out.set(v,(out.get(v)||0)+1);}return [...out].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr')).map(([label,count])=>({label,count}));};
 export function operationalSummary(doc,today,selectedDay=today){
  const {start,end}=weekBounds(selectedDay),within=d=>d>=start&&d<=end,obs=items(doc,'observations').filter(x=>within(x.date)),anomalies=items(doc,'anomalies'),newAnomalies=anomalies.filter(x=>within(x.date)),open=anomalies.filter(a=>a.status!=='Clôturée'),actions=items(doc,'actions'),late=actions.filter(a=>overdue(a,today)),feedback=items(doc,'feedback').filter(x=>within(x.date)),plans=items(doc,'plans').filter(x=>within(x.date)),follows=trainingFollowups(doc,today),weekFollowups=follows.filter(r=>within(r.due));
  const sessions=(doc.sessions||[]).filter(s=>s.status==='Réalisée'&&s.occurrences.some(o=>within(o.date))),minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
  const weekSessions=new Map(sessions.map(s=>[s.id,s.occurrences.filter(o=>within(o.date))])),trainees=new Set((doc.records||[]).filter(r=>r.decision==='Validée'&&weekSessions.get(r.sessionId)?.some(o=>r.attendance?.[o.id]==='Présent')).map(r=>r.employeeId));
  const trainingMinutes=sessions.reduce((n,s)=>n+weekSessions.get(s.id).reduce((sum,o)=>sum+minutes(o.end)-minutes(o.start),0),0);
+ const coverage=interviewCoverage(doc,selectedDay);
  const checked=obs.flatMap(o=>o.checks||[]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
- return {start,end,trainingSessions:sessions.length,trainees:trainees.size,trainingMinutes,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
+ return {start,end,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:sessions.length,trainees:trainees.size,trainingMinutes,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
 }
 const feedbackChannel=v=>['irl','in real life','en presentiel','presentiel','irl (in real life)','irl (en presentiel)'].includes(normalized(v))?'IRL (en présentiel)':v;
 export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.channel)),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
@@ -152,7 +182,15 @@ export function analyzeFeedback(rows,existing,today){
 }
 function clean(doc,k,v,today,prior){
  const ops=opsData(doc);
- if(k==='feedback')return {...normalizeFeedback(v,today),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné')};
+ if(k==='feedback')return {...normalizeFeedback(v,today),...interviewLink(doc,v,prior),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné')};
+ if(k==='interviews'){
+  const unit=service(v.service);
+  if(['tous services','non affecte','service a renseigner'].includes(serviceLabelKey(unit)))fail('Choisissez un service ou une unité précise.');
+  if(!v.answers||typeof v.answers!=='object'||Array.isArray(v.answers))fail('Réponses de l’entretien invalides.');
+  const answers=Object.fromEntries(INTERVIEW_QUESTIONS.map(q=>[q.id,text(v.answers[q.id],q.focus,1500,false)]));
+  const answered=Object.values(answers).filter(Boolean).length;
+  return {date:day(v.date,'date de l’entretien',{max:today}),service:unit,title:'Entretien · '+unit,responsible:str(v.responsible,'responsable(s) rencontré(s)',300),minutes:v.minutes===''||v.minutes==null?null:number(v.minutes,1,480,'durée'),answers,status:answered===INTERVIEW_QUESTIONS.length?'Renseigné':'À compléter',decisions:text(v.decisions,'suites convenues',2000,false)};
+ }
  if(k==='grids'){
   const criteria=Array.isArray(v.criteria)?v.criteria.map(c=>str(c,'critère',180)):[];
   if(!criteria.length||criteria.length>20||!unique(criteria.map(normalized)))fail('Prévoyez 1 à 20 critères distincts.');
@@ -169,13 +207,13 @@ function clean(doc,k,v,today,prior){
   return {date:day(v.date,'observation',{max:today}),type:choice(v.type,OBS_TYPES,'type'),service:service(v.service),job:str(v.job,'métier',120,false),title:str(v.title,'objet',180),notes:text(v.notes,'constat factuel',2500,false),gridId,checks,facts,recordId:ref(doc.records||[],v.recordId,'formation liée')};
  }
  if(k==='anomalies'){
-  const sourceKind=choice(v.sourceKind||'direct',['direct','observations','feedback'],'origine'),sourceId=sourceKind==='direct'?'':ref(items(doc,sourceKind),v.sourceId,'origine',false);
+  const sourceKind=choice(v.sourceKind||'direct',['direct','observations','feedback','interviews'],'origine'),sourceId=sourceKind==='direct'?'':ref(items(doc,sourceKind),v.sourceId,'origine',false);
   const status=choice(v.status||'Ouverte',ANOMALY_STATUS,'statut'),cause=text(v.cause,'cause',2000,false),closure=text(v.closure,'preuve de clôture',1500,false);
   if(status==='Clôturée'){
    const actions=items(doc,'actions').filter(a=>a.anomalyId===prior?.id);
    if(!prior||!cause||!closure||!actions.length||actions.some(a=>!finalAction(a)))fail('La clôture exige une cause, une preuve et toutes les actions vérifiées.');
   }
-  return {date:day(v.date,'anomalie',{max:today}),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),title:str(v.title,'anomalie',180),description:text(v.description,'constat',2500),severity:choice(v.severity,SEVERITIES,'gravité'),...anomalyOwner(doc,v,prior),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné'),sourceKind,sourceId,status,causeMethod:choice(v.causeMethod||'À analyser',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],'méthode'),cause,closure,closedDate:status==='Clôturée'?(prior?.closedDate||today):''};
+  return {date:day(v.date,'anomalie',{max:today}),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),title:str(v.title,'anomalie',180),description:text(v.description,'constat',2500),severity:choice(v.severity,SEVERITIES,'gravité'),...anomalyOwner(doc,v,prior),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné'),sourceKind,sourceId,...(sourceKind==='interviews'?{sourceQuestion:choice(v.sourceQuestion===undefined?prior?.sourceQuestion:v.sourceQuestion,INTERVIEW_QUESTIONS.map(q=>q.id),'question de l’entretien')}:{sourceQuestion:''}),status,causeMethod:choice(v.causeMethod||'À analyser',['À analyser','5 pourquoi','Ishikawa','Analyse factuelle','Autre'],'méthode'),cause,closure,closedDate:status==='Clôturée'?(prior?.closedDate||today):''};
  }
  if(k==='actions'){
   const anomalyId=ref(items(doc,'anomalies'),v.anomalyId,'anomalie',false),parent=items(doc,'anomalies').find(x=>x.id===anomalyId);
@@ -190,9 +228,9 @@ function clean(doc,k,v,today,prior){
   if(sessionId&&v.courseId&&doc.sessions.find(s=>s.id===sessionId)?.courseId!==v.courseId)fail('Le module et la session associée doivent correspondre.');
   if(status==='Réalisée'&&(v.date>today||!String(v.notes||'').trim()&&!sessionId))fail('Une activité déclarée réalisée exige une date passée ou du jour et un résultat ou une session liée.');
   if(status==='Réalisée'&&sessionId&&doc.sessions.find(s=>s.id===sessionId)?.status!=='Réalisée')fail('La session associée doit être réalisée.');
-  return {date:day(v.date,'date planifiée'),service:service(v.service),title:str(v.title,'thème',180),type:choice(v.type,['Microformation','Formation','Atelier pratique'],'format'),minutes:number(v.minutes,5,1440,'durée'),trainer:str(v.trainer,'formateur',150,false),objective:text(v.objective,'objectif / activité',1500),status,courseId:ref([...(doc.courses||[]),...(v.availableCourses||[])],v.courseId,'module',true),sessionId,anomalyId:ref(items(doc,'anomalies'),v.anomalyId,'anomalie'),notes:text(v.notes,'résultat / notes',1500,false)};
+  return {...interviewLink(doc,v,prior),date:day(v.date,'date planifiée'),service:service(v.service),title:str(v.title,'thème',180),type:choice(v.type,['Microformation','Formation','Atelier pratique'],'format'),minutes:number(v.minutes,5,1440,'durée'),trainer:str(v.trainer,'formateur',150,false),objective:text(v.objective,'objectif / activité',1500),status,courseId:ref([...(doc.courses||[]),...(v.availableCourses||[])],v.courseId,'module',true),sessionId,anomalyId:ref(items(doc,'anomalies'),v.anomalyId,'anomalie'),notes:text(v.notes,'résultat / notes',1500,false)};
  }
- if(k==='trainers'){if(v.email&&!/^\S+@[^@\s]+\.[^@\s]+$/.test(v.email))fail('Email professionnel invalide.');return {name:str(v.name,'nom',150),type:choice(v.type,['Interne','Externe'],'type'),specialty:str(v.specialty,'expertise',250),organization:str(v.organization,'organisme / service',150,false),email:str(v.email,'email professionnel',254,false),notes:text(v.notes,'observations',1200,false)};}
+ if(k==='trainers'){if(v.email&&!/^\S+@[^@\s]+\.[^@\s]+$/.test(v.email))fail('Email professionnel invalide.');return {...interviewLink(doc,v,prior),name:str(v.name,'nom',150),type:choice(v.type,['Interne','Externe'],'type'),specialty:str(v.specialty,'expertise',250),organization:str(v.organization,'organisme / service',150,false),email:str(v.email,'email professionnel',254,false),notes:text(v.notes,'observations',1200,false)};}
  if(k==='followups'){
   const row=trainingFollowups(doc,today).find(r=>r.recordId===v.recordId);if(!row)fail('Une formation réalisée avec présence complète est nécessaire.');
   if(prior&&prior.recordId!==v.recordId)fail('Le rattachement du suivi est immuable.');
@@ -204,6 +242,7 @@ function clean(doc,k,v,today,prior){
 export function reportBody(m,notes){
  return ['Pilotage opérationnel · '+m.start+' au '+m.end,
  'Terrain : '+m.observations+' observations, '+m.rounds+' rondes, '+m.diagnostics+' diagnostics. Grilles : '+m.conform+' critères conformes sur '+m.checked+' observés.',
+ 'Entretiens responsables d’unité : '+(m.interviews||0)+' renseignés ; '+(m.interviewServicesCovered||0)+' / '+(m.interviewServicesObserved||0)+' services observés couverts, '+(m.interviewServicesPending||0)+' à rencontrer ou compléter.',
  'Dysfonctionnements : '+m.anomalies+' signalés cette semaine ; '+m.open+' ouverts à la date du rapport (dont '+m.critical+' élevés/critiques). Actions : '+m.verified+' vérifiées cette semaine ; '+m.late+' en retard.',
  'Services les plus signalés : '+(m.byService.slice(0,5).map(x=>x.label+' ('+x.count+')').join(', ')||'aucune anomalie saisie')+'.',
  'Expérience patient : '+m.feedback+' retours saisis, '+m.complaints+' réclamations. Canaux : '+(m.byChannel.map(x=>x.label+' '+x.count).join(', ')||'aucun retour saisi')+'.',
