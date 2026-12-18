@@ -88,3 +88,68 @@ test('API PostgreSQL · compte sans rôle, services, suspension, réactivation, 
   user=root;assert.equal((await request()).state.academyData.rightsHistory.length,5);
  }finally{await pg.close();}
 });
+
+test('Invitation · permissions validées avant envoi, lien salarié unique, statut et accès au service',async()=>{
+ const {inviteAccount}=await import('../netlify/lib/permissions.mjs');
+ const doc=fixture(),actor=actorFor(root),people=[root,admin,account];let calls=0;
+ const directory={async listUsers({page}){return page===1?people:[]},async getUser(id){return people.find(u=>u.id===id)},async inviteUser(email){calls++;const u={id:'invite-'+calls,email,invitedAt:'2026-12-18T10:00:00Z',roles:[]};people.push(u);return u;}};
+ const cmd={action:'invite',email:'  manager@example.test ',name:'Manager clinique',employeeId:'e0',profile:'manager',services:['Accueil'],canDelete:false,confirmSuper:false};
+ for(const role of ['admin','dch','formateur','manager','direction','collaborateur'])await assert.rejects(inviteAccount(directory,doc,actorFor(person('no',role)),cmd),{status:403});
+ for(const bad of [{profile:'academie',services:null},{services:[]},{services:['Inconnu']},{email:'invalide'},{email:'compte@example.test'},{employeeId:'absent'},{profile:'collaborateur',services:null,employeeId:null}]){
+  await assert.rejects(inviteAccount(directory,doc,actor,{...cmd,...bad}),{status:422});
+ }
+ assert.equal(calls,0);
+ const next=await inviteAccount(directory,doc,actor,cmd);
+ assert.equal(calls,1);assert.equal(doc.employees[0].email,undefined);assert.equal(next.employees[0].email,'manager@example.test');
+ const granted=people.at(-1),actual=effectiveActor(next,granted);
+ assert.equal(actual.role,'manager');assert.equal(actual.name,'Prénom NOM0');assert.equal(actual.readOnly,true);
+ assert.deepEqual(visibleDocument(next,actual).employees.map(e=>e.id),['e0','e2']);
+ const info=(await listAccounts(directory,next,actor)).find(a=>a.id===granted.id);
+ assert.equal(info.status,'invited');assert.equal(info.profile,'manager');assert.deepEqual(info.services,['Accueil']);
+ granted.confirmedAt='2026-12-18T12:00:00Z';
+ assert.equal((await listAccounts(directory,next,actor)).find(a=>a.id===granted.id).status,'active');
+ await assert.rejects(inviteAccount(directory,next,actor,cmd),{status:422});assert.equal(calls,1);
+ const next2=await inviteAccount(directory,next,actor,{...cmd,email:'manager2@example.test',name:'Second manager',employeeId:null});
+ assert.deepEqual(visibleDocument(next2,effectiveActor(next2,people.at(-1))).employees.map(e=>e.id),['e0','e2']);
+ assert.deepEqual(visibleDocument(next2,effectiveActor(next2,granted)).employees.map(e=>e.id),['e0','e2']);
+ assert.equal(next2.academyData.rightsHistory.at(-1).action,'invite');
+ await assert.rejects(inviteAccount(directory,next2,actor,{...cmd,email:'autre@example.test'}),{status:422});
+ assert.equal(calls,2);
+});
+
+test('Invitation Identity · requête POST documentée, aucune donnée ou jeton exposé, réponses vides et erreurs',async()=>{
+ const {inviteIdentityUser}=await import('../netlify/lib/permissions.mjs');
+ let request;
+ const config=()=>({url:'https://example.test/.netlify/identity',token:'SECRET_TEST'});
+ const result=await inviteIdentityUser('new@example.test',{getConfig:config,fetcher:async(url,options)=>{request={url,...options};return Response.json({id:'new-id',email:'new@example.test',secret:'should-never-return'});}});
+ assert.deepEqual(result,{id:'new-id',email:'new@example.test'});assert.equal(request.url,'https://example.test/.netlify/identity/invite');assert.equal(request.method,'POST');assert.equal(request.redirect,'error');
+ assert.deepEqual(JSON.parse(request.body),{email:'new@example.test'});assert.equal(request.headers.Authorization,'Bearer SECRET_TEST');
+ assert.equal(await inviteIdentityUser('new@example.test',{getConfig:config,fetcher:async()=>new Response(null,{status:204})}),null);
+ await assert.rejects(inviteIdentityUser('new@example.test',{getConfig:()=>null,fetcher:async()=>assert.fail('pas d’appel sans configuration')}),{status:503});
+ await assert.rejects(inviteIdentityUser('new@example.test',{getConfig:config,fetcher:async()=>new Response('SECRET_TEST',{status:422})}),err=>err.status===422&&!err.message.includes('SECRET_TEST'));
+});
+
+test('API PostgreSQL · invitation externe Direction, salarié rattaché et annuaire persistant ; aucun accès forgé',async()=>{
+ const pg=new PGlite();
+ try{
+  await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
+  let user=root,rev=0,calls=0;
+  const people=[root];const directory={async listUsers({page}){return page===1?people:[]},async getUser(id){return people.find(u=>u.id===id)},async inviteUser(email){calls++;people.push({id:'new-'+calls,email,invitedAt:new Date().toISOString(),roles:[]});return null;}};
+  const handler=createHandler({getUser:async()=>user,directory,getDatabase:()=>({pool:{connect:async()=>({query:(...args)=>pg.query(...args),release(){}})}})});
+  const origin='https://passeportcdl.netlify.app';
+  async function request(payload,status=200,path=''){
+   const r=await handler(new Request(origin+'/api/passport'+path,payload?{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({revision:rev,...payload})}:{}));
+   const result=await r.json();assert.equal(r.status,status,result.error);if(r.ok)rev=result.revision;return result;
+  }
+  await request({restore:fixture()});const direction={action:'invite',email:'dg@example.test',name:'Direction',employeeId:null,profile:'direction',services:null};
+  user=person('RH','dch');await request({accessCommand:direction},403);assert.equal(calls,0);
+  user=root;let reply=await request({accessCommand:direction});assert.equal(reply.state.academyData.permissions.length,1);
+  user=people.at(-1);reply=await request();assert.equal(reply.user.role,'direction');assert.equal(reply.state.employees.length,0);await request({accessCommand:direction},403);
+  user=root;reply=await request({accessCommand:{action:'invite',email:'salarie@example.test',name:'Salarié',employeeId:'e1',profile:'collaborateur',services:null}});
+  assert.equal(reply.state.employees.find(e=>e.id==='e1').email,'salarie@example.test');
+  user=people.at(-1);reply=await request();assert.deepEqual(reply.state.employees.map(e=>e.id),['e1']);
+  assert.equal(reply.user.role,'collaborateur');await request(null,403,'?users=1');
+  user=root;const accounts=(await request(null,200,'?users=1')).accounts;assert.equal(accounts.length,3);assert.equal(accounts.filter(a=>a.status==='invited').length,2);
+  const before=rev;await request({accessCommand:direction},422);assert.equal(calls,2);assert.equal(rev,before);
+ }finally{await pg.close();}
+});

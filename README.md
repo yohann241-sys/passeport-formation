@@ -1,4 +1,4 @@
-# Passeport de formation CDL · Walyah Académie · V4.30
+# Passeport de formation CDL · Walyah Académie · V4.31
 
 ## Protocole de suivi et d’évaluation des formations · 17 décembre 2026
 
@@ -30,7 +30,7 @@ Dans **Pilotage et reporting → Utilisateurs et droits**, un super administrate
 - Pour un **manager**, choisir les services qu’il peut consulter. Un ajout par compte conserve les rattachements individuels des autres responsables. Lorsqu’un périmètre explicite a été attribué, ses fiches individuelles ne donnent plus d’accès supplémentaire. Le remplacement collectif reste disponible sous **Accès managers**.
 - Pour les profils **DCH et Administration**, une case autorise la suppression des salariés et de leurs dossiers. Sans cette autorisation, le serveur interdit aussi à un administrateur de restaurer une sauvegarde.
 - **Suspendre** bloque le Passeport à la requête suivante. **Réactiver** permet de contrôler les droits avant de rétablir l’accès. La suspension conserve les dossiers, le compte Identity et le périmètre enregistré. Les 500 derniers changements de comptes sont consultables dans l’historique.
-- Les profils enregistrés dans le Passeport priment sur les rôles Identity de ces utilisateurs. Un changement d’adresse nécessite une nouvelle vérification du compte par l’Académie. Pour retirer un accès au Passeport, utiliser **Suspendre**. Ces actions ne modifient pas les identifiants ou les autres applications. La création des comptes reste dans Netlify Identity.
+- Les profils enregistrés dans le Passeport priment sur les rôles Identity de ces utilisateurs. Un changement d’adresse nécessite une nouvelle vérification du compte par l’Académie. Pour retirer un accès au Passeport, utiliser **Suspendre**. Ces actions ne modifient pas les identifiants ou les autres applications. La création des comptes et l’envoi d’invitations passent par Netlify Identity depuis le formulaire Nouvel utilisateur (V4.31).
 
 ## Pilotage et reporting · 17 décembre 2026
 
@@ -259,7 +259,7 @@ Dépôt connu : https://github.com/yohann241-sys/passeport-formation · branche 
 2. Extraire cette archive, puis remplacer les sources à la racine du dépôt existant. Inclure `web/`, `shared/`, `src/`, `netlify/`, `scripts/`, `tests/`, `package.json`, `package-lock.json` et `netlify.toml`. Conserver les paramètres et secrets Netlify existants. Ne pas envoyer seulement le ZIP dans le dépôt.
 3. Conserver le projet Netlify `passeportcdl.netlify.app` et sa base actuelle. Ne pas créer un nouveau projet ou une nouvelle base.
 4. Paramètres : Node 22 ; build `npm run build` ; publication `dist` ; fonctions `netlify/functions`.
-5. Vérifier la compilation `walyah-passeport-formation@4.30.0` et `V4.30 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
+5. Vérifier la compilation `walyah-passeport-formation@4.31.0` et `V4.31 : dist reconstruit depuis web/`. Le build recrée `dist` depuis les sources en mode serveur.
 6. Après déploiement, vérifier la présence du lien PMS, créer un brouillon de contrôle, vérifier le périmètre d’un manager et le circuit de validation DCH.
 
 Le ZIP est un projet complet, pas un simple site statique à déposer dans Netlify Drop : les fonctions serveur et les dépendances doivent être construites.
@@ -335,3 +335,7 @@ Version 4.11.0 · 14 décembre 2026.
 ## V4.30 — Référentiel officiel RH
 
 Le modèle salarié contient dix colonnes : matricule, nom, prénom, civilité, date de naissance, type de contrat, date d’entrée, date de fin, poste et département/service RH. L’assistant détecte l’en-tête même après un titre et reconnaît les libellés du fichier RH. En mode officiel, le matricule unique est la référence : un écart de nom/prénom est une correction, pas une création. Le département RH est distinct de l’unité opérationnelle, préservée sur les dossiers existants. Les nouveaux passeports prennent initialement le département RH comme unité, ajustable ensuite. Les anomalies et doublons sont isolés pour examen manuel. Les lignes absentes du fichier ne sont jamais supprimées. Les informations RH sensibles restent réservées aux rôles de gestion et au collaborateur concerné. Aucun fichier nominatif ne doit être placé dans le dépôt Git.
+
+## V4.31 — Invitations depuis l’Académie
+
+Dans Administration → Utilisateurs et droits → Nouvel utilisateur, recherchez un salarié par nom ou matricule ou saisissez une identité externe. Choisissez l’adresse professionnelle, le profil, et les services pour un manager. Les droits sont contrôlés sur le serveur avant la demande d’invitation Netlify Identity. Le compte invité est rattaché à la fiche sélectionnée par son adresse (une adresse déjà présente sur une autre fiche est refusée). Le destinataire choisit son mot de passe dans le lien Netlify ; aucun mot de passe ni jeton n’est enregistré ou affiché dans le Passeport. Les comptes sont distingués selon leur état Identity, et les invitations apparaissent dans l’historique des droits. Une invitation réussie côté Identity mais non confirmée par le Passeport doit être vérifiée via Actualiser et Gérer les droits avant une nouvelle tentative ; le compte n’est jamais automatiquement supprimé.

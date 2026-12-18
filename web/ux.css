@@ -340,3 +340,5 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
 
 /* Informations RH */
 .rh-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;margin:18px 0 0}.rh-details>div{padding:12px 0;border-bottom:1px solid #ece5df;min-width:0}.rh-details dt{font-size:.78rem;color:#64748b;margin-bottom:5px}.rh-details dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+
+.rights-status{display:block;margin-top:4px;color:#5f5b56}.rights-tools+.rights-table{margin-top:4px}#rights-form input[readonly]{background:#f4f2ef;color:#555}

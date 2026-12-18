@@ -239,3 +239,18 @@ test('Pilotage V4.26 · onglet nominatif privé et bascule mot de passe saisi',a
  assert.match(run("field('Mot de passe','password','','password')"),/data-password-toggle/);
  assert.doesNotMatch(run("field('Nom','nom','','text')"),/data-password-toggle/);
 });
+
+test('Interface invitations · bouton visible uniquement à l’Académie, sélection du salarié et profils',async()=>{
+ const ctx=await interfaceContext();const run=source=>vm.runInContext(source,ctx);
+ run("authUser={role:'admin',academy:true};state=blankState();state.employees=[{id:'e1',nom:'NOM',prenom:'Prénom',matricule:'M001',email:'agent@example.test',service:'Accueil',skills:[]}];");
+ assert.match(run('rightsView()'),/Nouvel utilisateur/);assert.match(run('rightsView()'),/Invités · en attente/);
+ run(`document.querySelector('#rights-form').elements={profile:{value:''},employeeId:{value:'',innerHTML:''},fullName:{value:''},email:{value:''},superAccess:{},remove:{}};inviteRights();`);
+ const html=run("document.querySelector('#modal-body').innerHTML");
+ assert.match(html,/Envoyer l’invitation/);assert.match(html,/M001/);assert.match(html,/Direction/);assert.match(html,/Manager/);assert.match(html,/Accueil/);assert.doesNotMatch(html,/name="password"/);
+ run("document.querySelector('#rights-form').elements.employeeId.value='e1';document.querySelector('#rights-form').elements.employeeId.onchange();");
+ assert.equal(run("document.querySelector('#rights-form').elements.email.value"),'agent@example.test');
+ assert.equal(run("document.querySelector('#rights-form').elements.fullName.value"),'Prénom NOM');
+ run("document.querySelector('#rights-form').elements.profile.value='manager';document.querySelector('#rights-form').elements.profile.onchange();");
+ assert.equal(run("document.querySelector('#rights-manager').hidden"),false);
+ run("authUser={role:'dch',academy:false};");assert.equal(run('rightsView()'),'');
+});
