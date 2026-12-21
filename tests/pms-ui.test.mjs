@@ -251,6 +251,16 @@ test('Expérience patient : saisie libre, réouverture, recherche et affichage d
  run("opFilters.feedback={q:'introuvable'}");assert.doesNotMatch(run("experienceView()"),/Exemple &lt;Prestataire&gt;/);
  run("authUser={role:'manager'}");assert.equal(run("experienceView()"),'');
 });
+test('Activités de formation : affichage multi-modules et rattachement sans écrasement',async()=>{
+ const ctx=await interfaceContext(),run=source=>vm.runInContext(source,ctx);
+ run(`authUser={id:'a',role:'admin',academy:true};state=blankState();state.sessions=[{id:'s',courseId:'F01',status:'Réalisée',occurrences:[{id:'o',date:'2025-12-15',start:'08:00',end:'09:00'}],trainer:'Test'},{id:'s2',courseId:'F02',status:'Planifiée',occurrences:[{id:'o2',date:'2025-12-16',start:'09:00',end:'10:00'}],trainer:'Test'}];state.academyData={operations:{plans:[{id:'p',date:'2025-12-15',service:'Accueil',title:'Atelier combiné',type:'Formation',minutes:90,objective:'Pratique',status:'Planifiée',modules:[{courseId:'F01',sessionId:'s'},{courseId:'F02',sessionId:''},{manualTitle:'Module local <test>'}],updatedAt:'2025-12-15T09:00:00Z'}]}};`);
+ const form=run("opPlanModuleField(opItems('plans')[0])");
+ assert.match(form,/Ajouter un module/);assert.match(form,/Autre module – saisie manuelle/);assert.match(form,/Créer dans le catalogue/);assert.match(form,/Module local &lt;test&gt;/);
+ assert.equal((form.match(/data-plan-module>/g)||[]).length,3);
+ const detail=run("opDetails('plans','p')");assert.match(detail,/Modules de formation \(3\)/);assert.match(detail,/Planifier ce module/);assert.match(detail,/Ouvrir la session/);
+ let v=run("opPlanSessionValue(opItems('plans')[0],'F02','s2','Planifiée','Test','2025-12-16')");
+ assert.equal(v.modules.length,3);assert.equal(v.modules[0].sessionId,'s');assert.equal(v.modules[1].sessionId,'s2');assert.equal(v.modules[2].manualTitle,'Module local <test>');assert.equal(v.status,'Planifiée');assert.equal(v.date,'2025-12-15');
+});
 
 test('Interface invitations · bouton visible uniquement à l’Académie, sélection du salarié et profils',async()=>{
  const ctx=await interfaceContext();const run=source=>vm.runInContext(source,ctx);

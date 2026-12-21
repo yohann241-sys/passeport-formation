@@ -144,7 +144,7 @@ function opFilterBar(key,statuses=[]){
 }
 function opFiltered(rows,key){
  const f=opFilters[key]||{},q=norm(f.q||'');
- return rows.filter(x=>(!f.service||norm(x.service)===norm(f.service)||(x.points||[]).some(p=>norm(p.service)===norm(f.service)))&&(!f.status||(x.type==='Ronde quotidienne'?(x.roundStatus||'Clôturée'):x.status)===f.status)&&(!q||norm([x.title,x.name,x.theme,x.description,x.notes,x.owner,x.summary,x.job,x.courseId,x.trainer,x.responsible,x.decisions,x.manualPersonName,x.manualPersonRole,x.manualPersonOrganization,...Object.values(x.answers||{}),...(x.points||[]).map(p=>[p.service,p.job,p.kind,p.details,p.action,p.owner,p.otherActors,...(p.employeeIds||[]).map(id=>opEmployeeLabel(emp(id)))].join(' ')),x.employeeId?opEmployeeLabel(emp(x.employeeId)):'',...(x.facts||[]).map(f=>opEmployeeLabel(emp(f.employeeId))+' '+f.kind+' '+f.details)].join(' ')).includes(q)));
+ return rows.filter(x=>(!f.service||norm(x.service)===norm(f.service)||(x.points||[]).some(p=>norm(p.service)===norm(f.service)))&&(!f.status||(x.type==='Ronde quotidienne'?(x.roundStatus||'Clôturée'):x.status)===f.status)&&(!q||norm([x.title,x.name,x.theme,x.description,x.notes,x.owner,x.summary,x.job,x.courseId,x.trainer,x.responsible,x.decisions,x.manualPersonName,x.manualPersonRole,x.manualPersonOrganization,...Object.values(x.answers||{}),...(x.points||[]).map(p=>[p.service,p.job,p.kind,p.details,p.action,p.owner,p.otherActors,...(p.employeeIds||[]).map(id=>opEmployeeLabel(emp(id)))].join(' ')),...(key==='plans'?opPlanModules(x).map(opPlanModuleLabel):[]),x.employeeId?opEmployeeLabel(emp(x.employeeId)):'',...(x.facts||[]).map(f=>opEmployeeLabel(emp(f.employeeId))+' '+f.kind+' '+f.details)].join(' ')).includes(q)));
 }
 function opList(rows,k,opts={}){
  if(!rows.length)return '<div class="op-empty">Aucun élément pour cette sélection.</div>';
@@ -315,12 +315,64 @@ function opBindTrainer(form){
   choice.addEventListener('change',()=>{toggle();if(!input.disabled)input.focus();});toggle();
  }
 }
-function opForm(k,id='',preset={}){
+const opPlanModules=x=>opModel().planModules(x).map(m=>({...m,courseId:m.courseId||session(m.sessionId)?.courseId||''}));
+const opPlanModuleLabel=m=>m.manualTitle||course(m.courseId)?.title||m.courseId||'';
+function opPlanModuleRow(m={}){
+ const manual=!!(m.manualTitle||m.manual),selected=manual?'__manual__':m.courseId||'';
+ const choices=[...courses().map(c=>[c.id,c.id+' · '+c.title]),['__manual__','Autre module – saisie manuelle']];
+ const sessions=state.sessions.filter(s=>s.courseId===selected).map(s=>[s.id,fmt(startDate(s))+' · '+s.status+' · '+s.trainer]);
+ return `<div class="op-plan-module" data-plan-module><div class="form-grid">${opSelect('Module du catalogue','moduleCourse',choices,selected,false,'Choisir un module')}<label class="field" data-plan-session ${manual||!selected?'hidden':''}><span>Session liée (facultatif)</span><select name="moduleSession" ${manual||!selected?'disabled':''}>${options(sessions,m.sessionId||'','Pas encore planifiée')}</select></label><div class="form-grid full" data-plan-manual ${manual?'':'hidden'}>${field('Intitulé du nouveau module','moduleTitle',m.manualTitle||'','text',true,'maxlength="180" '+(manual?'':'disabled'))}<div class="actions"><button class="btn small" type="button" data-plan-create>Créer dans le catalogue</button></div></div></div><button class="btn small" type="button" data-plan-remove>Retirer</button></div>`;
+}
+function opPlanModuleField(v){
+ const modules=opPlanModules(v);
+ return `<section class="op-plan-module-panel full"><div class="panel-head"><h3>Modules de formation</h3><button class="btn soft small" type="button" data-plan-add>${icon('plus')} Ajouter un module</button></div><div data-plan-modules>${(modules.length?modules:[{}]).map(opPlanModuleRow).join('')}</div><p class="tiny muted">Sélectionnez plusieurs modules, ou saisissez un module absent du catalogue. Chaque module peut avoir sa propre session.</p></section>`;
+}
+function opReadPlanModules(form,draft=false){
+ const modules=[],seen=new Set();
+ for(const row of form.querySelectorAll('[data-plan-module]')){
+  const select=row.querySelector('[name=moduleCourse]'),id=select.value,title=row.querySelector('[name=moduleTitle]'),s=row.querySelector('[name=moduleSession]');
+  if(!id){if(draft)modules.push({courseId:'',sessionId:'',manualTitle:''});continue;}
+  const manual=id==='__manual__',manualTitle=manual?title.value.trim():'',key=manual?'manual:'+norm(manualTitle):id;
+  if(!draft&&manual&&!manualTitle)throw Object.assign(Error('Renseignez l’intitulé du nouveau module.'),{fieldTarget:title});
+  if(!draft&&seen.has(key))throw Object.assign(Error('Ce module est déjà ajouté à cette activité.'),{fieldTarget:manual?title:select});
+  seen.add(key);modules.push({courseId:manual?'':id,sessionId:manual?'':s.value||'',manualTitle,...(draft&&manual?{manual:true}:{})});
+ }
+ return modules;
+}
+function opBindPlanModules(form,id,preset){
+ const list=form.querySelector('[data-plan-modules]');
+ form.addEventListener('change',ev=>{
+  if(ev.target.name!=='moduleCourse')return;
+  const row=ev.target.closest('[data-plan-module]'),id=ev.target.value,manual=id==='__manual__',title=row.querySelector('[name=moduleTitle]'),s=row.querySelector('[name=moduleSession]');
+  row.querySelector('[data-plan-manual]').hidden=!manual;title.disabled=!manual;title.required=manual;
+  row.querySelector('[data-plan-session]').hidden=!id||manual;s.disabled=!id||manual;
+  s.innerHTML=options(state.sessions.filter(x=>x.courseId===id).map(x=>[x.id,fmt(startDate(x))+' · '+x.status+' · '+x.trainer]),'','Pas encore planifiée');
+  if(manual)title.focus();
+ });
+ form.addEventListener('click',ev=>{
+  const add=ev.target.closest('[data-plan-add]'),remove=ev.target.closest('[data-plan-remove]'),create=ev.target.closest('[data-plan-create]');
+  if(add){if(list.children.length>=opModel().PLAN_MODULE_LIMIT)return toast('Maximum '+opModel().PLAN_MODULE_LIMIT+' modules par activité.');list.insertAdjacentHTML('beforeend',opPlanModuleRow());list.lastElementChild.querySelector('select').focus();}
+  if(remove)remove.closest('[data-plan-module]').remove();
+  if(create){
+   const rows=[...list.querySelectorAll('[data-plan-module]')],index=rows.indexOf(create.closest('[data-plan-module]')),draft=Object.fromEntries(new FormData(form));draft.modules=opReadPlanModules(form,true);
+   const resume=()=>opForm('plans',id,preset,draft);
+   customCourseForm({title:draft.modules[index]?.manualTitle||'',audience:draft.service||'',onCancel:resume,onCreated:courseId=>{draft.modules[index]={courseId,sessionId:'',manualTitle:''};resume();}});
+  }
+ });
+}
+// Le rattachement d’une session ne remplace jamais les autres modules du mini-plan.
+function opPlanSessionValue(p,courseId,sessionId,sessionStatus,trainer,date){
+ const modules=opPlanModules(p),m=modules.find(m=>m.courseId===courseId);
+ if(m)m.sessionId=sessionId;else modules.push({courseId,sessionId,manualTitle:''});
+ const single=modules.length===1,allDone=modules.every(m=>m.sessionId&&session(m.sessionId)?.status==='Réalisée');
+ return {...p,modules,...(single?{trainer,date}:{}),status:allDone?'Réalisée':single&&sessionStatus==='Annulée'?'Annulée':'Planifiée'};
+}
+function opForm(k,id='',preset={},draft=null){
  if(!opCan())return;
  const M=opModel(),old=id?opItems(k).find(x=>x.id===id):null;
  if(id&&!old){toast('Élément introuvable.');return;}
  if(k==='observations'&&(M.isMultiRound(old)||!old&&(!preset.type||preset.type==='Ronde quotidienne')))return opRoundForm(id,preset);
- const v={...preset,...old};let fields='',extra='';
+ const v={...preset,...old,...draft};let fields='',extra='';
  const notes=(label='Constat factuel',key='notes',required=false)=>textfield(label,key,v[key]||'',required);
  const f=(label,key,required=false)=>field(label,key,v[key]||'','text',required);
  if(k==='observations'){
@@ -343,7 +395,7 @@ function opForm(k,id='',preset={}){
   extra='<p class="tiny muted">L’identité de l’intervenant est facultative et réservée à l’Académie. Le retour n’établit pas à lui seul sa responsabilité. Ne saisissez aucune identité de patient, coordonnée ou donnée médicale identifiable.</p>';
  }else if(k==='plans'){
   const trainerNames=[...new Set([...opItems('trainers').map(t=>t.name),...state.sessions.map(s=>s.trainer)].filter(Boolean))];
-  fields=opDate('Date proposée','date',v.date,true)+opService(v.service)+opTitle('Thème / sujet','title',v.title)+opSelect('Format','type',['Microformation','Formation','Atelier pratique'],v.type||'Microformation')+field('Durée (minutes)','minutes',v.minutes||15,'number',true,'min="5" max="1440" step="1"')+field('Formateur','trainer',v.trainer||'','text',false,'list="op-trainers-list"')+`<datalist id="op-trainers-list">${trainerNames.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`+notes('Objectif et activité pratique','objective',true)+opSelect('Statut','status',M.PLAN_STATUS,v.status||'À préparer')+opSelect('Module du catalogue (facultatif)','courseId',courses().map(c=>[c.id,c.id+' · '+c.title]),v.courseId||'',false,'Aucun')+opSelect('Session à rattacher (facultatif)','sessionId',state.sessions.map(s=>[s.id,(course(s.courseId)?.title||s.courseId)+' · '+fmt(startDate(s))+' · '+s.status]),v.sessionId||'',false,'Pas encore planifiée')+opSelect('Anomalie à traiter (facultatif)','anomalyId',opItems('anomalies').map(a=>[a.id,a.title]),v.anomalyId||'',false,'Aucune')+notes('Résultat / notes','notes');
+  fields=opDate('Date proposée','date',v.date,true)+opService(v.service)+opTitle('Thème / sujet','title',v.title)+opSelect('Format','type',['Microformation','Formation','Atelier pratique'],v.type||'Microformation')+field('Durée totale (minutes)','minutes',v.minutes||15,'number',true,'min="5" max="1440" step="1"')+field('Formateur','trainer',v.trainer||'','text',false,'list="op-trainers-list"')+`<datalist id="op-trainers-list">${trainerNames.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`+notes('Objectif et activité pratique','objective',true)+opSelect('Statut','status',M.PLAN_STATUS,v.status||'À préparer')+opPlanModuleField(v)+opSelect('Anomalie à traiter (facultatif)','anomalyId',opItems('anomalies').map(a=>[a.id,a.title]),v.anomalyId||'',false,'Aucune')+notes('Résultat / notes','notes');
  }else if(k==='trainers'){
   fields=field('Nom du formateur','name',v.name,'text',true,'maxlength="150"')+opSelect('Type','type',['Interne','Externe'],v.type||'Interne')+opTrainerField('specialty','Expertise / spécialité',v.specialty,true)+opTrainerField('organization','Service / organisme (facultatif)',v.organization)+field('Email professionnel','email',v.email||'','email',false,'maxlength="254"')+textfield('Observations','notes',v.notes||'');
  }else if(k==='followups'){
@@ -358,10 +410,12 @@ function opForm(k,id='',preset={}){
  if(k==='feedback')opBindFeedbackPerson(form);
  if(k==='interviews')opBindInterview(form);
  if(k==='trainers')opBindTrainer(form);
+ if(k==='plans')opBindPlanModules(form,id,preset);
  if(k==='observations')form.querySelector('[name=gridId]').onchange=ev=>{$('#op-checks').innerHTML=opRenderChecks(ev.target.value,old);};
  form.onsubmit=async ev=>{
   ev.preventDefault();const fd=new FormData(form),value=Object.fromEntries(fd);
   if(k==='trainers'){for(const key of ['specialty','organization']){value[key]=value[key+'Choice']==='__trainer_manual__'?String(value[key]||'').trim():value[key+'Choice'];delete value[key+'Choice'];}if(!value.specialty)return errorIn(form,'Sélectionnez ou précisez une spécialité.',form.elements.specialty.disabled?'specialtyChoice':'specialty');}
+  if(k==='plans'){try{value.modules=opReadPlanModules(form);}catch(e){return errorIn(form,e);}for(const field of ['moduleCourse','moduleSession','moduleTitle'])delete value[field];}
   if(k==='interviews')value.answers=Object.fromEntries(M.INTERVIEW_QUESTIONS.map(q=>[q.id,fd.get('answer-'+q.id)]));
   if(k==='grids')value.criteria=value.criteria.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   if(k==='observations'){try{value.facts=opFactsFromForm(form);}catch(e){return errorIn(form,e);}value.job=value.jobChoice==='__manual__'?value.jobManual:value.jobChoice;delete value.employeeId;value.checks=[];for(let i=0;fd.has('check-label-'+i);i++)value.checks.push({label:fd.get('check-label-'+i),result:fd.get('check-result-'+i),comment:fd.get('check-comment-'+i)});}
@@ -407,8 +461,8 @@ function opDetails(k,id){
   main+=`<div class="op-detail full"><h3>Anomalies liées</h3>${opList(opItems('anomalies').filter(a=>a.sourceKind===k&&a.sourceId===id),'anomalies')}</div>`;
  }else if(k==='plans'){
   main=detail('Format',x.type)+detail('Durée prévue',x.minutes+' min')+detail('Formateur',x.trainer)+detail('Statut',x.status)+detail('Objectif et activité',x.objective)+detail('Résultat / notes',x.notes);
-  if(x.courseId)main+=detail('Catalogue',course(x.courseId)?.title||x.courseId);
-  if(x.sessionId&&session(x.sessionId))main+=`<div class="op-detail full">${btn('Ouvrir la session','session-open','soft',`data-id="${esc(x.sessionId)}"`)}</div>`;
+  const modules=opPlanModules(x);
+  if(modules.length)main+=`<div class="op-detail full"><h3>Modules de formation (${modules.length})</h3>${modules.map((m,i)=>`<article class="op-row"><div class="op-row-content"><strong>${esc(opPlanModuleLabel(m))}</strong><p>${esc(m.manualTitle?'Saisie libre – hors catalogue':m.courseId)}${m.sessionId&&session(m.sessionId)?' · '+esc(fmt(startDate(session(m.sessionId)))+' · '+session(m.sessionId).status):''}</p></div><div class="op-row-end">${m.sessionId&&session(m.sessionId)?btn('Ouvrir la session','session-open','soft small',`data-id="${esc(m.sessionId)}"`):m.courseId?`<button class="btn soft small" data-op="plan-session" data-id="${esc(id)}" data-course="${esc(m.courseId)}">Planifier ce module</button>`:`<button class="btn small" data-op="plan-catalogue" data-id="${esc(id)}" data-index="${i}">Créer dans le catalogue</button>`}</div></article>`).join('')}</div>`;
   else actions+=`<button class="btn soft" data-op="plan-session" data-id="${esc(id)}">Planifier cette activité</button>`;
   if(x.anomalyId&&opItems('anomalies').some(a=>a.id===x.anomalyId))main+=`<div class="op-detail full"><a href="${esc(opHref('anomalies',x.anomalyId))}">Anomalie d’origine</a></div>`;
  }else if(k==='trainers')main=detail('Type',x.type)+detail('Expertise',x.specialty)+detail('Service / organisme',x.organization)+detail('Email professionnel',x.email)+detail('Observations',x.notes);
@@ -460,7 +514,7 @@ function formationsOpsView(id){
   return head+`<section class="panel"><h2>Annuaire des formateurs</h2>${opList(opItems('trainers'),'trainers',{meta:t=>[t.type,t.specialty,t.organization].filter(Boolean).join(' · ')})}${derived.length?`<h3>Intervenants détectés dans les sessions</h3>${derived.map(n=>`<div class="op-row"><strong>${esc(n)}</strong><button class="btn small" data-op="trainer-from" data-name="${esc(n)}">Compléter la fiche</button></div>`).join('')}`:''}</section>`;
  }
  const M=opModel(),m=M.operationalSummary(state,today(),opWeek||today()),all=opItems('plans').filter(p=>p.date>=m.start&&p.date<=m.end&&(!tab||p.type==='Microformation')).sort((a,b)=>a.date.localeCompare(b.date));
- return head+opWeekControl(m)+`<div class="op-kpis small-kpis">${opKpi('Activités prévues',m.plans,'Semaine','#formations')}${opKpi('Microformations',m.micro,'Semaine','#formations/micro')}${opKpi('Déclarées réalisées',m.planDone,'Vérifier le registre','#academy/register')}</div><section class="panel">${opFilterBar('plans',M.PLAN_STATUS)}${opList(opFiltered(all,'plans'),'plans',{meta:x=>fmt(x.date)+' · '+x.service+' · '+x.minutes+' min · '+(x.trainer||'Formateur à définir')})}</section>`;
+ return head+opWeekControl(m)+`<div class="op-kpis small-kpis">${opKpi('Activités prévues',m.plans,'Semaine','#formations')}${opKpi('Microformations',m.micro,'Semaine','#formations/micro')}${opKpi('Déclarées réalisées',m.planDone,'Vérifier le registre','#academy/register')}</div><section class="panel">${opFilterBar('plans',M.PLAN_STATUS)}${opList(opFiltered(all,'plans'),'plans',{meta:x=>fmt(x.date)+' · '+x.service+' · '+x.minutes+' min · '+(x.trainer||'Formateur à définir'),note:x=>opPlanModules(x).map(opPlanModuleLabel).join(' · ')})}</section>`;
 }
 function opJ7Detail(recordId){
  const x=opModel().trainingFollowups(state,today()).find(r=>r.recordId===recordId);if(!x)return opNotFound();
@@ -502,7 +556,7 @@ function opExportRegister(k){
  else if(k==='interviews'){const M=opModel(),c=M.interviewCoverage(state,opWeek||today());rows=opItems(k).filter(x=>x.date>=c.start&&x.date<=c.end).map(x=>({Date:x.date,Service:x.service,'Responsable(s)':x.responsible,'Durée (min)':x.minutes??'',Statut:x.status,...Object.fromEntries(M.INTERVIEW_QUESTIONS.map(q=>[q.question,x.answers?.[q.id]||''])),'Décisions / suites':x.decisions}));}
  else if(k==='anomalies')rows=opItems(k).map(x=>({Date:x.date,Service:x.service,Thème:x.theme,Anomalie:x.title,'Salarié concerné':opEmployeeLabel(emp(x.employeeId)),Constat:x.description,Gravité:x.severity,Responsable:x.owner,'Service du responsable':x.ownerService||'',Statut:x.status,Méthode:x.causeMethod,Cause:x.cause,Clôture:x.closure,'Date clôture':x.closedDate}));
  else if(k==='actions')rows=opItems(k).map(x=>({Anomalie:opItems('anomalies').find(a=>a.id===x.anomalyId)?.title||'',Service:x.service,Action:x.title,Type:x.type,Responsable:x.owner,Échéance:x.due,Statut:x.status,Preuve:x.evidence,Vérification:x.verifiedDate}));
- else if(k==='plans')rows=opItems(k).map(x=>({Date:x.date,Service:x.service,Thème:x.title,Format:x.type,Minutes:x.minutes,Formateur:x.trainer,Objectif:x.objective,Statut:x.status,Module:x.courseId,Session:x.sessionId,Notes:x.notes}));
+ else if(k==='plans')rows=opItems(k).map(x=>({Date:x.date,Service:x.service,Thème:x.title,Format:x.type,Minutes:x.minutes,Formateur:x.trainer,Objectif:x.objective,Statut:x.status,Modules:opPlanModules(x).map(opPlanModuleLabel).join(' | '),Sessions:opPlanModules(x).map(m=>[opPlanModuleLabel(m),m.sessionId&&session(m.sessionId)?fmt(startDate(session(m.sessionId)))+' · '+session(m.sessionId).status:'Non planifiée'].join(' : ')).join(' | '),Notes:x.notes}));
  else if(k==='followups')rows=opModel().trainingFollowups(state,today()).map(x=>({Salarié:x.name,Service:x.service,Module:x.courseId,'Fin de formation':x.end,'Échéance J+7':x.due,Statut:x.status,'Date du suivi':x.followup?.date||'',Résultat:x.followup?.result||'',Observation:x.followup?.notes||'','Action complémentaire':x.followup?.nextAction||''}));
  else return;
  if(k==='observations'){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Information:'Aucun élément'}]),'Registre');const points=opItems(k).flatMap(o=>(o.points||[]).map((p,i)=>({'Identifiant ronde':o.id,Date:o.date,Ronde:o.title,...opRoundPointExport(p,i)})));XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(points.length?points:[{Information:'Aucun point'}]),'Points regroupés');XLSX.writeFile(wb,'Registre_observations_CDL_'+today()+'.xlsx');return;}
@@ -576,7 +630,8 @@ document.addEventListener('click',async ev=>{
  else if(op==='from-fact'){const x=opItems('observations').find(x=>x.id===id),f=x?.facts?.[Number(b.dataset.index)];if(f)opForm('anomalies','',{sourceKind:'observations',sourceId:id,service:x.service,employeeId:f.employeeId,title:f.kind==='Retard'?'Retard du personnel':f.kind,description:[f.time,f.details].filter(Boolean).join(' · '),date:x.date});}
  else if(op==='new-action'){const x=opItems('anomalies').find(x=>x.id===id);if(x)opForm('actions','',{anomalyId:id,owner:x.owner});}
  else if(op==='new-plan'){const x=opItems('anomalies').find(x=>x.id===id);if(x)opForm('plans','',{anomalyId:id,service:x.service,title:x.title});}
- else if(op==='plan-session'){const x=opItems('plans').find(x=>x.id===id);if(x)sessionForm('','',x.date,{courseId:x.courseId,trainer:x.trainer,minutes:x.minutes,notes:x.objective,planId:id});}
+ else if(op==='plan-session'){const x=opItems('plans').find(x=>x.id===id),courseId=b.dataset.course||'';if(x){const modules=opPlanModules(x),duration=modules.length>1?(course(courseId)?.hours?Math.round(course(courseId).hours*60):Math.max(5,Math.round(x.minutes/modules.length))):x.minutes;sessionForm('','',x.date,{courseId,planCourseId:courseId,trainer:x.trainer,minutes:duration,notes:x.objective,planId:id});}}
+ else if(op==='plan-catalogue'){const x=opItems('plans').find(x=>x.id===id),index=Number(b.dataset.index),m=x&&opPlanModules(x)[index];if(m?.manualTitle)customCourseForm({title:m.manualTitle,audience:x.service,onCancel:()=>{close();opNavigate('plans',id);},onCreated:async courseId=>{const p=opItems('plans').find(p=>p.id===id);if(!p){close();return;}const modules=opPlanModules(p);if(!modules[index]?.manualTitle){close();toast('Module ajouté au catalogue. Rechargez la fiche pour le rattacher.');return;}modules[index]={courseId,sessionId:'',manualTitle:''};if(await save(()=>{},'Référencer le module dans l’activité',{academyCommand:{action:'ops-save',collection:'plans',id,value:{...p,modules}}})){close();opNavigate('plans',id);toast('Module ajouté au catalogue et rattaché à l’activité.');}else{close();opNavigate('plans',id);toast('Module créé dans le catalogue. Rattachez-le en modifiant l’activité.');}}});}
  else if(op==='trainer-from')opForm('trainers','',{name});
  else if(op==='j7'){const saved=opItems('followups').find(f=>f.recordId===id);opForm('followups',saved?.id||'',{recordId:id});}
  else if(op==='reset'){delete opFilters[key];render();}

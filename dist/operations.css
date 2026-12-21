@@ -139,3 +139,12 @@
 .op-feedback-person>.form-grid>label:first-child{grid-column:1/-1}
 .op-feedback-person [data-feedback-manual]{margin:0}
 .op-feedback-person [data-feedback-manual] p{margin:0}
+
+.op-plan-module-panel{border:1px solid #e4e6e9;border-radius:10px;padding:12px;background:#fafafa;min-width:0}
+.op-plan-module-panel>.panel-head{flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.op-plan-module-panel h3{margin:0}
+.op-plan-module{display:flex;align-items:flex-start;gap:10px;padding:10px;margin:8px 0;border:1px solid #e4e6e9;background:white;border-radius:8px}
+.op-plan-module>.form-grid{flex:1;min-width:0}
+.op-plan-module>button{margin-top:20px}
+.op-plan-module [data-plan-manual]{align-items:end}
+@media(max-width:600px){.op-plan-module{flex-wrap:wrap}.op-plan-module>.form-grid{flex-basis:100%}.op-plan-module>button{margin-top:0}}

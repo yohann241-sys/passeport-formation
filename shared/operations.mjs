@@ -10,6 +10,12 @@ export const ACTION_STATUS=['À faire','En cours','Réalisée','Vérifiée'];
 export const FEEDBACK_STATUS=['À examiner','En traitement','Traité'];
 export const SENTIMENTS=['Réclamation','Suggestion','Compliment','Question','Neutre'];
 export const PLAN_STATUS=['À préparer','Planifiée','Réalisée','Reportée','Annulée'];
+export const PLAN_MODULE_LIMIT=30;
+// Les anciennes activités conservent leur rattachement unique sans migration.
+export function planModules(plan){
+ if(Array.isArray(plan?.modules))return plan.modules;
+ return plan?.courseId||plan?.sessionId?[{courseId:plan.courseId||'',sessionId:plan.sessionId||'',manualTitle:''}]:[];
+}
 export const FACT_TYPES=['Retard','Absence / départ du poste','Posture professionnelle','Tenue / présentation','Usage du téléphone','Accueil et communication','Respect des consignes','Non-conformité de procédure','Hygiène et sécurité','Coordination interservices','Bonne pratique remarquée','Autre fait'];
 export const ANOMALY_OBJECTS=['Retard du personnel','Absence ou abandon de poste','Annulation ou retard de consultation','Attente excessive du patient','Défaut d’accueil ou d’orientation','Comportement ou posture inadaptée','Usage inapproprié du téléphone','Tenue professionnelle non conforme','Erreur de communication','Non-respect des consignes','Non-conformité de procédure','Défaut d’identitovigilance','Dossier ou bon d’assurance non conforme','Défaut de transmission interservices','Hygiène ou sécurité non conforme','Dysfonctionnement informatique','Équipement indisponible','Rupture de matériel ou consommables','Réclamation patient','Autre dysfonctionnement'];
 export const ROUND_POINT_TYPES=[...FACT_TYPES,'Dysfonctionnement organisationnel','Contrôle / grille métier','Rappel de consigne','Correction immédiate','Microformation / accompagnement','Échange avec un responsable','Retour patient','Vérification de suivi','Autre action'];
@@ -281,11 +287,24 @@ function clean(doc,k,v,today,prior){
   return {anomalyId,service:parent.service,title:str(v.title,'action',180),type:choice(v.type,['Formation','Procédure / organisation','Communication','Équipement / outil','Audit / contrôle','Autre'],'type'),owner:str(v.owner,'responsable',150),due:day(v.due,'échéance'),status,evidence,verifiedDate:status==='Vérifiée'?(prior?.verifiedDate||today):''};
  }
  if(k==='plans'){
-  const sessionId=ref(doc.sessions||[],v.sessionId,'session'),status=choice(v.status,PLAN_STATUS,'statut');
-  if(sessionId&&v.courseId&&doc.sessions.find(s=>s.id===sessionId)?.courseId!==v.courseId)fail('Le module et la session associée doivent correspondre.');
-  if(status==='Réalisée'&&(v.date>today||!String(v.notes||'').trim()&&!sessionId))fail('Une activité déclarée réalisée exige une date passée ou du jour et un résultat ou une session liée.');
-  if(status==='Réalisée'&&sessionId&&doc.sessions.find(s=>s.id===sessionId)?.status!=='Réalisée')fail('La session associée doit être réalisée.');
-  return {...interviewLink(doc,v,prior),date:day(v.date,'date planifiée'),service:service(v.service),title:str(v.title,'thème',180),type:choice(v.type,['Microformation','Formation','Atelier pratique'],'format'),minutes:number(v.minutes,5,1440,'durée'),trainer:str(v.trainer,'formateur',150,false),objective:text(v.objective,'objectif / activité',1500),status,courseId:ref([...(doc.courses||[]),...(v.availableCourses||[])],v.courseId,'module',true),sessionId,anomalyId:ref(items(doc,'anomalies'),v.anomalyId,'anomalie'),notes:text(v.notes,'résultat / notes',1500,false)};
+  const status=choice(v.status,PLAN_STATUS,'statut'),catalogue=[...(doc.courses||[]),...(v.availableCourses||[])],sessions=doc.sessions||[];
+  if(v.modules===undefined&&prior?.modules&&(v.courseId!==undefined&&v.courseId!==prior.courseId||v.sessionId!==undefined&&v.sessionId!==prior.sessionId))fail('Actualisez l’application avant de modifier les modules de cette activité.',409);
+  const raw=v.modules!==undefined?v.modules:prior?.modules??planModules(v);
+  if(!Array.isArray(raw)||raw.length>PLAN_MODULE_LIMIT)fail('Maximum '+PLAN_MODULE_LIMIT+' modules par activité.');
+  const keys=new Set(),modules=raw.map(m=>{
+   if(!m||typeof m!=='object')fail('Module invalide.');
+   const sessionId=ref(sessions,m.sessionId,'session'),linked=sessions.find(s=>s.id===sessionId),courseId=ref(catalogue,m.courseId||linked?.courseId,'module'),manualTitle=str(m.manualTitle,'intitulé du module libre',180,false);
+   if(!courseId&&!manualTitle)fail('Sélectionnez ou saisissez un module.');
+   if(courseId&&manualTitle)fail('Choisissez un module du catalogue ou un intitulé libre.');
+   if(linked&&linked.courseId!==courseId)fail('Le module et la session associée doivent correspondre.');
+   const key=courseId?'course:'+courseId:'manual:'+normalized(manualTitle);
+   if(keys.has(key))fail('Ce module est déjà ajouté à cette activité.');keys.add(key);
+   if(status==='Réalisée'&&linked&&linked.status!=='Réalisée')fail('La session associée doit être réalisée.');
+   return {courseId,sessionId,manualTitle};
+  });
+  if(status==='Réalisée'&&(v.date>today||!String(v.notes||'').trim()&&(!modules.length||modules.some(m=>!m.sessionId))))fail('Une activité déclarée réalisée exige une date passée ou du jour et un résultat ou une session réalisée pour chaque module.');
+  const first=modules.find(m=>m.courseId);
+  return {...interviewLink(doc,v,prior),date:day(v.date,'date planifiée'),service:service(v.service),title:str(v.title,'thème',180),type:choice(v.type,['Microformation','Formation','Atelier pratique'],'format'),minutes:number(v.minutes,5,1440,'durée'),trainer:str(v.trainer,'formateur',150,false),objective:text(v.objective,'objectif / activité',1500),status,modules,courseId:first?.courseId||'',sessionId:first?.sessionId||'',anomalyId:ref(items(doc,'anomalies'),v.anomalyId,'anomalie'),notes:text(v.notes,'résultat / notes',1500,false)};
  }
  if(k==='trainers'){if(v.email&&!/^\S+@[^@\s]+\.[^@\s]+$/.test(v.email))fail('Email professionnel invalide.');return {...interviewLink(doc,v,prior),name:str(v.name,'nom',150),type:choice(v.type,['Interne','Externe'],'type'),specialty:str(v.specialty,'expertise',250),organization:str(v.organization,'organisme / service',150,false),email:str(v.email,'email professionnel',254,false),notes:text(v.notes,'observations',1200,false)};}
  if(k==='followups'){
