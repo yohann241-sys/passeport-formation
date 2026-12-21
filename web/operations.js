@@ -107,6 +107,27 @@ const opEmployeeHistoryHref=id=>'#employees/'+encodeURIComponent(id)+'?tab=terra
 function opEmployeeReference(id){
  const e=emp(id);return e?`<a class="op-person-link" href="${esc(opEmployeeHistoryHref(e.id))}">${employeeAvatar(e,'small')}<span><b>${esc(fullName(e))}</b><small>${esc([e.matricule,e.service,e.poste].filter(Boolean).join(' · '))}</small></span>${icon('chevron')}</a>`:'<span class="muted tiny">Aucun salarié identifié</span>';
 }
+const opFeedbackPersonLabel=x=>x.manualPersonName?[x.manualPersonName,x.manualPersonRole,x.manualPersonOrganization,'Saisie manuelle'].filter(Boolean).join(' · '):opEmployeeLabel(emp(x.employeeId));
+function opFeedbackPersonReference(x){
+ if(x.manualPersonName)return `<div class="op-person-link"><span><b>${esc(x.manualPersonName)}</b><small>${esc([x.manualPersonRole,x.manualPersonOrganization].filter(Boolean).join(' · '))}</small></span>${pill('Saisie manuelle','blue')}</div>`;
+ return opEmployeeReference(x.employeeId);
+}
+function opFeedbackPersonField(v){
+ const manual=!!v.manualPersonName;
+ return `<section class="op-feedback-person full"><div class="form-grid">${opSelect('Personne concernée par le retour (facultatif)','personMode',[['employee','Rechercher dans le personnel'],['manual','Saisie manuelle – prestataire / autre']],manual?'manual':'employee')}<div class="full" data-feedback-employee ${manual?'hidden':''}>${opEmployeePicker(v.employeeId||'','Rechercher le salarié concerné')}</div><div class="form-grid full" data-feedback-manual ${manual?'':'hidden'}>${field('Nom et prénom de l’intervenant','manualPersonName',v.manualPersonName||'','text',true,'maxlength="150" autocomplete="off" '+(manual?'':'disabled'))}${field('Fonction / métier','manualPersonRole',v.manualPersonRole||'','text',false,'maxlength="150" '+(manual?'':'disabled'))}${field('Société / organisme','manualPersonOrganization',v.manualPersonOrganization||'','text',false,'maxlength="150" '+(manual?'':'disabled'))}<p class="tiny muted full">Cette saisie identifie un intervenant pour ce retour uniquement, sans créer de passeport salarié.</p></div></div></section>`;
+}
+function opBindFeedbackPerson(form){
+ const mode=form.elements.personMode,picker=form.querySelector('[data-feedback-employee]'),manual=form.querySelector('[data-feedback-manual]');
+ const toggle=()=>{
+  const isManual=mode.value==='manual';
+  picker.hidden=isManual;manual.hidden=!isManual;
+  for(const el of picker.querySelectorAll('input,button'))el.disabled=isManual;
+  for(const el of manual.querySelectorAll('input'))el.disabled=!isManual;
+  form.elements.manualPersonName.required=isManual;
+  if(!isManual)opRefreshPicker(picker.querySelector('[data-op-picker]'));
+ };
+ mode.addEventListener('change',()=>{toggle();if(mode.value==='manual')form.elements.manualPersonName.focus();});toggle();
+}
 function opEmployeeHistoryPanel(e){
  if(!opCan())return '';
  const rows=opModel().employeeOperationalHistory(state,e.id);
@@ -123,7 +144,7 @@ function opFilterBar(key,statuses=[]){
 }
 function opFiltered(rows,key){
  const f=opFilters[key]||{},q=norm(f.q||'');
- return rows.filter(x=>(!f.service||norm(x.service)===norm(f.service)||(x.points||[]).some(p=>norm(p.service)===norm(f.service)))&&(!f.status||(x.type==='Ronde quotidienne'?(x.roundStatus||'Clôturée'):x.status)===f.status)&&(!q||norm([x.title,x.name,x.theme,x.description,x.notes,x.owner,x.summary,x.job,x.courseId,x.trainer,x.responsible,x.decisions,...Object.values(x.answers||{}),...(x.points||[]).map(p=>[p.service,p.job,p.kind,p.details,p.action,p.owner,p.otherActors,...(p.employeeIds||[]).map(id=>opEmployeeLabel(emp(id)))].join(' ')),x.employeeId?opEmployeeLabel(emp(x.employeeId)):'',...(x.facts||[]).map(f=>opEmployeeLabel(emp(f.employeeId))+' '+f.kind+' '+f.details)].join(' ')).includes(q)));
+ return rows.filter(x=>(!f.service||norm(x.service)===norm(f.service)||(x.points||[]).some(p=>norm(p.service)===norm(f.service)))&&(!f.status||(x.type==='Ronde quotidienne'?(x.roundStatus||'Clôturée'):x.status)===f.status)&&(!q||norm([x.title,x.name,x.theme,x.description,x.notes,x.owner,x.summary,x.job,x.courseId,x.trainer,x.responsible,x.decisions,x.manualPersonName,x.manualPersonRole,x.manualPersonOrganization,...Object.values(x.answers||{}),...(x.points||[]).map(p=>[p.service,p.job,p.kind,p.details,p.action,p.owner,p.otherActors,...(p.employeeIds||[]).map(id=>opEmployeeLabel(emp(id)))].join(' ')),x.employeeId?opEmployeeLabel(emp(x.employeeId)):'',...(x.facts||[]).map(f=>opEmployeeLabel(emp(f.employeeId))+' '+f.kind+' '+f.details)].join(' ')).includes(q)));
 }
 function opList(rows,k,opts={}){
  if(!rows.length)return '<div class="op-empty">Aucun élément pour cette sélection.</div>';
@@ -318,8 +339,8 @@ function opForm(k,id='',preset={}){
   if(!linked.length){toast('Enregistrez d’abord une anomalie.');return;}
   fields=opSelect('Anomalie concernée','anomalyId',linked.map(a=>[a.id,a.title+' · '+a.service]),v.anomalyId||'',true,'Choisir')+opTitle('Action à mener','title',v.title)+opSelect('Type','type',['Formation','Procédure / organisation','Communication','Équipement / outil','Audit / contrôle','Autre'],v.type||'Formation')+f('Responsable','owner',true)+opDate('Échéance','due',v.due||addDays(today(),7),true)+opSelect('Statut','status',M.ACTION_STATUS,v.status||'À faire')+notes('Preuve de réalisation / efficacité','evidence');
  }else if(k==='feedback'){
-  fields=opDate('Date du retour','date',v.date)+opSelect('Canal','channel',M.CHANNELS,v.channel||'WhatsApp')+opService(v.service)+opEmployeePicker(v.employeeId||'','Salarié concerné par le retour (facultatif)')+opSelect('Thème','theme',M.THEMES,v.theme||'Autre')+opSelect('Nature','sentiment',M.SENTIMENTS,v.sentiment||'Réclamation')+opSelect('Priorité','severity',M.SEVERITIES,v.severity||'Modérée')+notes('Synthèse anonymisée','summary',true)+f('Référence non nominative (facultative)','reference')+opSelect('Statut','status',M.FEEDBACK_STATUS,v.status||'À examiner');
-  extra='<p class="tiny muted">L’identité du salarié est facultative et réservée à l’Académie. Le retour n’établit pas à lui seul sa responsabilité. Ne saisissez aucune identité de patient, coordonnée ou donnée médicale identifiable.</p>';
+  fields=opDate('Date du retour','date',v.date)+opSelect('Canal','channel',M.CHANNELS,v.channel||'WhatsApp')+opService(v.service)+opFeedbackPersonField(v)+opSelect('Thème','theme',M.THEMES,v.theme||'Autre')+opSelect('Nature','sentiment',M.SENTIMENTS,v.sentiment||'Réclamation')+opSelect('Priorité','severity',M.SEVERITIES,v.severity||'Modérée')+notes('Synthèse anonymisée','summary',true)+f('Référence non nominative (facultative)','reference')+opSelect('Statut','status',M.FEEDBACK_STATUS,v.status||'À examiner');
+  extra='<p class="tiny muted">L’identité de l’intervenant est facultative et réservée à l’Académie. Le retour n’établit pas à lui seul sa responsabilité. Ne saisissez aucune identité de patient, coordonnée ou donnée médicale identifiable.</p>';
  }else if(k==='plans'){
   const trainerNames=[...new Set([...opItems('trainers').map(t=>t.name),...state.sessions.map(s=>s.trainer)].filter(Boolean))];
   fields=opDate('Date proposée','date',v.date,true)+opService(v.service)+opTitle('Thème / sujet','title',v.title)+opSelect('Format','type',['Microformation','Formation','Atelier pratique'],v.type||'Microformation')+field('Durée (minutes)','minutes',v.minutes||15,'number',true,'min="5" max="1440" step="1"')+field('Formateur','trainer',v.trainer||'','text',false,'list="op-trainers-list"')+`<datalist id="op-trainers-list">${trainerNames.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`+notes('Objectif et activité pratique','objective',true)+opSelect('Statut','status',M.PLAN_STATUS,v.status||'À préparer')+opSelect('Module du catalogue (facultatif)','courseId',courses().map(c=>[c.id,c.id+' · '+c.title]),v.courseId||'',false,'Aucun')+opSelect('Session à rattacher (facultatif)','sessionId',state.sessions.map(s=>[s.id,(course(s.courseId)?.title||s.courseId)+' · '+fmt(startDate(s))+' · '+s.status]),v.sessionId||'',false,'Pas encore planifiée')+opSelect('Anomalie à traiter (facultatif)','anomalyId',opItems('anomalies').map(a=>[a.id,a.title]),v.anomalyId||'',false,'Aucune')+notes('Résultat / notes','notes');
@@ -334,6 +355,7 @@ function opForm(k,id='',preset={}){
  modal((old?'Modifier : ':'Nouveau : ')+opNames[k],`<form id="op-form" class="op-form"><div class="form-grid">${fields}</div>${extra}${actionsForm('Enregistrer')}</form>`,'PILOTAGE OPÉRATIONNEL');
  const form=$('#op-form');
  if(['observations','anomalies','feedback'].includes(k))opBindPeople(form,k);
+ if(k==='feedback')opBindFeedbackPerson(form);
  if(k==='interviews')opBindInterview(form);
  if(k==='trainers')opBindTrainer(form);
  if(k==='observations')form.querySelector('[name=gridId]').onchange=ev=>{$('#op-checks').innerHTML=opRenderChecks(ev.target.value,old);};
@@ -343,7 +365,11 @@ function opForm(k,id='',preset={}){
   if(k==='interviews')value.answers=Object.fromEntries(M.INTERVIEW_QUESTIONS.map(q=>[q.id,fd.get('answer-'+q.id)]));
   if(k==='grids')value.criteria=value.criteria.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   if(k==='observations'){try{value.facts=opFactsFromForm(form);}catch(e){return errorIn(form,e);}value.job=value.jobChoice==='__manual__'?value.jobManual:value.jobChoice;delete value.employeeId;value.checks=[];for(let i=0;fd.has('check-label-'+i);i++)value.checks.push({label:fd.get('check-label-'+i),result:fd.get('check-result-'+i),comment:fd.get('check-comment-'+i)});}
-  if(['feedback','anomalies'].includes(k)&&!value.employeeId&&form.querySelector('[data-employee-search]').value.trim())return errorIn(form,'Confirmez le salarié concerné dans les résultats, ou effacez la recherche.',form.querySelector('[data-employee-search]'));
+  if(k==='feedback'){
+   if(value.personMode==='manual'){value.employeeId='';if(!value.manualPersonName?.trim())return errorIn(form,'Renseignez le nom et prénom de l’intervenant.','manualPersonName');}
+   else{value.manualPersonName='';value.manualPersonRole='';value.manualPersonOrganization='';}
+  }
+  if((k==='anomalies'||k==='feedback'&&value.personMode!=='manual')&&!value.employeeId&&form.querySelector('[data-employee-search]').value.trim())return errorIn(form,'Confirmez le salarié dans les résultats'+(k==='feedback'?', choisissez la saisie manuelle':'')+' ou effacez la recherche.',form.querySelector('[data-employee-search]'));
   if(k==='anomalies'){value.title=value.anomalyChoice==='__manual__'?value.title:value.anomalyChoice;if(!value.title?.trim())return errorIn(form,'Choisissez ou saisissez un objet.',value.anomalyChoice==='__manual__'?'title':'anomalyChoice');if(value.ownerChoice==='__manual__'&&!value.owner?.trim())return errorIn(form,'Précisez le responsable du traitement.','owner');}
   const before=new Set(opItems(k).map(x=>x.id)),submit=$('button[type=submit]',form);submit.disabled=true;
   if(await save(()=>{},'Pilotage · '+opNames[k],{academyCommand:{action:'ops-save',collection:k,id:id||undefined,value}})){
@@ -376,7 +402,7 @@ function opDetails(k,id){
   main=detail('Responsable',x.owner)+detail('Échéance',fmt(x.due))+detail('Type',x.type)+detail('Statut',x.status)+detail('Preuve / efficacité',x.evidence)+detail('Contrôle réalisé',x.verifiedDate?fmt(x.verifiedDate):'');
   if(a)main+=`<div class="op-detail full"><a href="${esc(opHref('anomalies',a.id))}">Anomalie d’origine : ${esc(a.title)}</a></div>`;
  }else if(k==='feedback'){
-  main=`<div class="op-detail full"><h3>Salarié concerné</h3>${opEmployeeReference(x.employeeId)}</div>`+detail('Canal',x.channel)+detail('Nature',x.sentiment)+detail('Thème',x.theme)+detail('Statut',x.status)+detail('Priorité',x.severity)+detail('Référence',x.reference)+detail('Synthèse anonymisée',x.summary);
+  main=`<div class="op-detail full"><h3>Personne concernée</h3>${opFeedbackPersonReference(x)}</div>`+detail('Canal',x.channel)+detail('Nature',x.sentiment)+detail('Thème',x.theme)+detail('Statut',x.status)+detail('Priorité',x.severity)+detail('Référence',x.reference)+detail('Synthèse anonymisée',x.summary);
   actions+=`<button class="btn soft" data-op="from-source" data-k="feedback" data-id="${esc(id)}">Créer une anomalie</button>`;
   main+=`<div class="op-detail full"><h3>Anomalies liées</h3>${opList(opItems('anomalies').filter(a=>a.sourceKind===k&&a.sourceId===id),'anomalies')}</div>`;
  }else if(k==='plans'){
@@ -421,7 +447,7 @@ function experienceView(id){
  const actions=`<button class="btn primary" data-op="new-feedback" data-channel="${esc(M.CHANNELS.includes(channel)?channel:'WhatsApp')}">Nouveau retour</button><button class="btn" data-op="import-feedback">Import Excel / CSV</button><button class="btn" data-op="export-feedback">Exporter</button>`;
  return heading('Expérience patient','Réclamations, suggestions et signaux positifs. Saisies et imports de synthèses anonymisées.',actions,'PILOTAGE OPÉRATIONNEL')+opTabs('experience',opChannelTabs,tab)+
  (tab==='reclamations'?`<div class="op-two">${opBars('Réclamations par canal · semaine',complaintChannels)}${opBars('Nature de tous les retours · semaine',m.bySentiment)}</div>`:'')+
- `<section class="panel">${opFilterBar('feedback',M.FEEDBACK_STATUS)}${opList(opFiltered(opDateOrder(subset),'feedback'),'feedback',{title:x=>x.theme+' · '+x.sentiment,meta:x=>fmt(x.date)+' · '+x.channel+' · '+x.service,note:x=>(x.employeeId&&emp(x.employeeId)?fullName(emp(x.employeeId))+' · ':'')+x.summary.slice(0,130)})}</section>`;
+ `<section class="panel">${opFilterBar('feedback',M.FEEDBACK_STATUS)}${opList(opFiltered(opDateOrder(subset),'feedback'),'feedback',{title:x=>x.theme+' · '+x.sentiment,meta:x=>fmt(x.date)+' · '+x.channel+' · '+x.service,note:x=>[opFeedbackPersonLabel(x),x.summary.slice(0,130)].filter(Boolean).join(' · ')})}</section>`;
 }
 function formationsOpsView(id){
  if(!opCan())return '';
@@ -560,7 +586,7 @@ document.addEventListener('click',async ev=>{
  else if(op==='export-report')opReportExport();
  else if(op==='export-register')opExportRegister(k);
  else if(op==='print-report')opPrintReport(id);
- else if(op==='export-feedback')opExport(opItems('feedback').map(x=>({...Object.fromEntries(OP_FEEDBACK_COLS.map((k,i)=>[OP_FEEDBACK_LABELS[i],x[k]])),'Salarié concerné':x.employeeId?opEmployeeLabel(emp(x.employeeId)):''})),'Retours_patient_CDL_'+today(),'Retours');
+ else if(op==='export-feedback')opExport(opItems('feedback').map(x=>({...Object.fromEntries(OP_FEEDBACK_COLS.map((k,i)=>[OP_FEEDBACK_LABELS[i],x[k]])),'Salarié concerné':x.employeeId?opEmployeeLabel(emp(x.employeeId)):'','Intervenant saisi manuellement':x.manualPersonName||'','Fonction / métier':x.manualPersonRole||'','Société / organisme':x.manualPersonOrganization||''})),'Retours_patient_CDL_'+today(),'Retours');
  else if(op==='feedback-template')opFeedbackTemplate();
  else if(op==='import-feedback')opFeedbackImport();
  else if(op==='confirm-feedback'&&opImportDraft){b.disabled=true;if(await save(()=>{},'Import retours patient',{academyCommand:{action:'ops-import-feedback',rows:opImportDraft}})){opImportDraft=null;close();go('experience');render();toast('Retours fiables enregistrés sans doublons.');}else if(b.isConnected)b.disabled=false;}

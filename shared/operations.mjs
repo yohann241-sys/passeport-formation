@@ -185,6 +185,18 @@ export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.chann
 export function normalizeFeedback(v,today){
  return {date:day(v.date,'date du retour',{max:today}),channel:choice(feedbackChannel(v.channel),CHANNELS,'canal'),service:service(v.service),theme:choice(v.theme,THEMES,'thème'),sentiment:choice(v.sentiment,SENTIMENTS,'nature'),summary:text(v.summary,'synthèse anonymisée',2000),reference:text(v.reference,'référence non nominative',300,false),severity:choice(v.severity||'Modérée',SEVERITIES,'priorité'),status:choice(v.status||'À examiner',FEEDBACK_STATUS,'statut')};
 }
+// Une identité saisie librement reste dans le retour privé ; elle ne crée aucun salarié.
+function feedbackPerson(doc,v,prior){
+ const employeeId=ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné');
+ const manualPersonName=str(v.manualPersonName===undefined?prior?.manualPersonName:v.manualPersonName,'nom et prénom de l’intervenant',150,false);
+ const manualPersonRole=str(v.manualPersonRole===undefined?prior?.manualPersonRole:v.manualPersonRole,'fonction / métier',150,false);
+ const manualPersonOrganization=str(v.manualPersonOrganization===undefined?prior?.manualPersonOrganization:v.manualPersonOrganization,'société / organisme',150,false);
+ const manual=!!(manualPersonName||manualPersonRole||manualPersonOrganization);
+ const mode=v.personMode===undefined?(manual?'manual':'employee'):choice(v.personMode,['employee','manual'],'mode d’identification');
+ if((mode==='manual'&&employeeId)||(mode==='employee'&&manual))fail('Choisissez une seule identité : salarié enregistré ou intervenant saisi manuellement.');
+ if(mode==='manual'&&!manualPersonName)fail('Champ invalide : nom et prénom de l’intervenant.');
+ return {employeeId,manualPersonName,manualPersonRole,manualPersonOrganization};
+}
 // Prévisualisation et contrôle répétés sur le serveur. Pas de stockage du fichier brut.
 export function analyzeFeedback(rows,existing,today){
  if(!Array.isArray(rows)||rows.length>500)fail('Maximum 500 retours par fichier.');
@@ -225,7 +237,7 @@ function normalizeRound(doc,v,today,prior){
 }
 function clean(doc,k,v,today,prior){
  const ops=opsData(doc);
- if(k==='feedback')return {...normalizeFeedback(v,today),...interviewLink(doc,v,prior),employeeId:ref(doc.employees||[],v.employeeId===undefined?prior?.employeeId:v.employeeId,'salarié concerné')};
+ if(k==='feedback')return {...normalizeFeedback(v,today),...interviewLink(doc,v,prior),...feedbackPerson(doc,v,prior)};
  if(k==='interviews'){
   const unit=service(v.service);
   if(['tous services','non affecte','service a renseigner'].includes(serviceLabelKey(unit)))fail('Choisissez un service ou une unité précise.');

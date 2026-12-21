@@ -239,6 +239,18 @@ test('Pilotage V4.26 · onglet nominatif privé et bascule mot de passe saisi',a
  assert.match(run("field('Mot de passe','password','','password')"),/data-password-toggle/);
  assert.doesNotMatch(run("field('Nom','nom','','text')"),/data-password-toggle/);
 });
+test('Expérience patient : saisie libre, réouverture, recherche et affichage des prestataires',async()=>{
+ const ctx=await interfaceContext(),run=source=>vm.runInContext(source,ctx);
+ run(`authUser={id:'a',role:'admin',academy:true};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Agent',matricule:'01',service:'Accueil',skills:[]}];state.academyData={operations:{feedback:[{id:'f1',date:'2025-12-15',channel:'WhatsApp',service:'Accueil',theme:'Autre',sentiment:'Réclamation',status:'À examiner',severity:'Modérée',summary:'Retour anonyme',manualPersonName:'Exemple <Prestataire>',manualPersonRole:'Technicien',manualPersonOrganization:'Société ABC',updatedAt:'2025-12-15T09:00:00Z'}]}};`);
+ const blank=run("opFeedbackPersonField({})");
+ assert.match(blank,/Saisie manuelle – prestataire \/ autre/);assert.match(blank,/data-feedback-manual hidden/);assert.match(blank,/name="manualPersonName"[^>]*disabled/);
+ const saved=run("opFeedbackPersonField(opItems('feedback')[0])");
+ assert.match(saved,/data-feedback-employee hidden/);assert.match(saved,/name="manualPersonName"[^>]*value="Exemple &lt;Prestataire&gt;"[^>]*required/);assert.match(saved,/Société ABC/);
+ assert.match(run("opDetails('feedback','f1')"),/Exemple &lt;Prestataire&gt;/);assert.match(run("opDetails('feedback','f1')"),/Société ABC/);
+ run("opFilters.feedback={q:'societe abc'}");assert.match(run("experienceView()"),/Exemple &lt;Prestataire&gt;/);
+ run("opFilters.feedback={q:'introuvable'}");assert.doesNotMatch(run("experienceView()"),/Exemple &lt;Prestataire&gt;/);
+ run("authUser={role:'manager'}");assert.equal(run("experienceView()"),'');
+});
 
 test('Interface invitations · bouton visible uniquement à l’Académie, sélection du salarié et profils',async()=>{
  const ctx=await interfaceContext();const run=source=>vm.runInContext(source,ctx);

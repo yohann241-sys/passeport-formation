@@ -39,6 +39,24 @@ test('Expérience patient : validation, doublons, import atomique et rapports de
  const m=operationalSummary(d,day,day);assert.equal(m.feedback,2);assert.equal(m.complaints,2);assert.equal(m.byChannel.length,2);
  assert.throws(()=>applyOperationalCommand(d,input,{...academy,academy:false},day,{id:'bad',at:day},official),{status:403});
 });
+test('Retour patient : saisie manuelle, identité unique, modifications, aucune création de salarié',()=>{
+ const d=emptyDocument();d.employees=[{id:'e1',nom:'TEST',prenom:'Agent',matricule:'01',service:'Accueil',skills:[]}];
+ const external={...feedback,personMode:'manual',manualPersonName:'  Exemple Intervenant  ',manualPersonRole:'Technicien',manualPersonOrganization:'Prestataire ABC'};
+ assert.throws(()=>model(d,'feedback',{...external,manualPersonName:'   '}),/nom et prénom/);
+ assert.throws(()=>model(d,'feedback',{...external,employeeId:'e1'}),/une seule identité/);
+ assert.throws(()=>model(d,'feedback',{...external,manualPersonName:'X'.repeat(151)}),/nom et prénom/);
+ model(d,'feedback',external);
+ const row=opsData(d).feedback[0];
+ assert.equal(row.manualPersonName,'Exemple Intervenant');assert.equal(row.manualPersonRole,'Technicien');assert.equal(row.manualPersonOrganization,'Prestataire ABC');assert.equal(row.employeeId,'');assert.equal(d.employees.length,1);
+ assert.equal(employeeOperationalHistory(d,'e1').length,0);
+ assert(!JSON.stringify(operationalSummary(d,day,day)).includes('Exemple Intervenant'));
+ model(d,'feedback',{...feedback,status:'Traité'},row.id);
+ assert.equal(row.manualPersonName,'Exemple Intervenant');
+ model(d,'feedback',{...feedback,personMode:'employee',employeeId:'e1',manualPersonName:'',manualPersonRole:'',manualPersonOrganization:''},row.id);
+ assert.equal(row.manualPersonName,'');assert.equal(row.employeeId,'e1');assert.equal(employeeOperationalHistory(d,'e1').length,1);
+ model(d,'feedback',{...external,employeeId:''},row.id);
+ assert.equal(row.employeeId,'');assert.equal(row.manualPersonName,'Exemple Intervenant');assert.equal(d.employees.length,1);
+});
 test('Mini-plan, rattachement réel et J+7 distinct de J0/J+30',()=>{
  const d=emptyDocument();training(d);
  model(d,'plans',{date:day,service:'Accueil',title:'Rappel',type:'Microformation',minutes:15,objective:'Mise en situation',status:'Planifiée',courseId:'F01',sessionId:'s'});
@@ -64,11 +82,13 @@ test('API : pilotage persistant, notifications privées, contrôles côté serve
   assert(s.notifications.some(n=>n.view==='ops'&&n.targetId===a.id&&n.category==='Dysfonctionnements'));
   s=await write('actions',{anomalyId:a.id,title:'Contrôle',owner:'Chef',type:'Audit / contrôle',due:'2025-12-16',status:'À faire'});
   const action=s.academyData.operations.actions[0];assert(s.notifications.some(n=>n.targetId===action.id&&n.id.startsWith('ops-reminder:')));
+  s=await write('feedback',{...feedback,personMode:'manual',manualPersonName:'Intervenant externe fictif',manualPersonRole:'Prestataire',manualPersonOrganization:'Société test'});
+  assert.equal(s.academyData.operations.feedback[0].manualPersonName,'Intervenant externe fictif');assert.equal(s.employees.length,0);
   s=await api({academyCommand:{action:'ops-report',day,notes:'Synthèse non nominative'}});assert.equal(s.academyData.operations.reports.length,1);
   user={id:'m',roles:['manager'],email:'manager@example.test',name:'Manager'};s=await api();assert.equal(s.academyData,undefined);assert(!s.notifications.some(n=>n.view==='ops'));await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
-  user={id:'d',roles:['direction'],email:'direction@example.test',name:'Direction'};s=await api();assert.equal(s.academyData,undefined);assert.equal(s.messages.length,1);assert.match(s.messages[0].subject,/Pilotage opérationnel/);assert(!s.messages[0].body.includes(obs.notes));assert(s.notifications.some(n=>n.view==='messages'));await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
+  user={id:'d',roles:['direction'],email:'direction@example.test',name:'Direction'};s=await api();assert.equal(s.academyData,undefined);assert.equal(s.messages.length,1);assert.match(s.messages[0].subject,/Pilotage opérationnel/);assert(!s.messages[0].body.includes(obs.notes));assert(!JSON.stringify(s).includes('Intervenant externe fictif'));assert(s.notifications.some(n=>n.view==='messages'));await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
   user={id:'rh',roles:['dch'],email:'rh@example.test',name:'DCH'};s=await api();assert.equal(s.academyData,undefined);assert.equal(s.messages.length,0);await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
-  user={id:'a',roles:['academie'],email:'a@example.test',name:'Académie'};s=await api();assert.equal(s.academyData.operations.observations[0].id,observation.id);assert.equal(s.academyData.operations.reports.length,1);
+  user={id:'a',roles:['academie'],email:'a@example.test',name:'Académie'};s=await api();assert.equal(s.academyData.operations.observations[0].id,observation.id);assert.equal(s.academyData.operations.reports.length,1);assert.equal(s.academyData.operations.feedback[0].manualPersonOrganization,'Société test');
  }finally{await pg.close();}
 });
 
