@@ -162,3 +162,36 @@
 .session-employee-list{max-height:275px;overflow:auto;overscroll-behavior:contain;}
 .session-employee-list [hidden]{display:none!important;}
 .session-manual-row{border:1px solid var(--border,#e7e1da);border-radius:10px;padding:12px;margin-bottom:10px;}
+
+/* Les dates occupées du calendrier ouvrent le programme de la journée. */
+.calendar-grid .day{cursor:pointer;transition:background .15s;}
+.calendar-grid .day.has-events{background:#fff9f5;}
+.calendar-grid .day:hover,.calendar-grid .day:focus-within{background:#f8eeee;}
+.calendar-grid .day.has-events .day-num{font-weight:750;color:var(--red);background:#f3dce0;}
+.calendar-grid .day.today .day-num{color:#fff;background:var(--red);}
+.calendar-grid .day-num:focus-visible,.event-date:focus-visible{outline:2px solid var(--red);outline-offset:2px;}
+button.event-date{cursor:pointer;font-family:inherit;border:1px solid var(--line);border-radius:7px;}
+.day-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px;}
+.day-summary>div{border:1px solid var(--line);border-radius:10px;padding:12px;}
+.day-summary strong{display:block;font-size:25px;color:var(--red);}
+.day-summary span{font-size:12px;color:var(--muted);}
+.day-slot{min-width:52px;text-align:center;color:var(--red);}
+.day-slot strong,.day-slot small{display:block;}
+.daily-people{display:grid;gap:8px;max-height:300px;overflow:auto;padding:2px;}
+.daily-people .check-option{align-items:start;}
+.daily-cert-table{width:100%;border-collapse:collapse;margin:12px 0 18px;text-align:left;font-size:12px;table-layout:fixed;}
+.daily-cert-table td,.daily-cert-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 7px;}
+.daily-cert-table th:last-child,.daily-cert-table td:last-child{width:95px;text-align:right;}
+.daily-cert-table small{display:block;color:var(--muted);margin-top:3px;}
+.daily-cert-table tfoot{background:#f8edef;color:var(--red);}
+.daily-cert .cert-name{margin:12px 0;}
+@media print{
+ #print-area .daily-cert{min-height:0;padding:12mm;break-inside:auto;}
+ #print-area .daily-cert h2{margin-top:14px;font-size:27px;}
+ #print-area .daily-cert .cert-name{font-size:24px;margin:12px 0;}
+ #print-area .daily-cert p{font-size:11px;margin:8px 0;}
+ #print-area .daily-cert-table{font-size:10px;}
+ #print-area .daily-cert-table td,#print-area .daily-cert-table th{padding:6px;white-space:normal;}
+ #print-area .daily-cert-table tr,#print-area .daily-cert .cert-sign{break-inside:avoid;}
+ #print-area .daily-cert .cert-sign{margin-top:25px;}
+}

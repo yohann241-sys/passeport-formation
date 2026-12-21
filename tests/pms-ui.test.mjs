@@ -296,3 +296,22 @@ test('Formateurs : référentiels de spécialités et services, sélection exist
  const units=vm.runInContext("opTrainerField('organization','Service / organisme','Organisme externe XYZ')",ctx);
  assert.match(units,/<select name="organizationChoice"/);assert.match(units,/Radiologie spécialisée/);assert.match(units,/Organisme externe XYZ" selected/);assert.match(units,/data-trainer-manual="organization" hidden/);
 });
+
+test('Calendrier : les dates ouvrent le programme et une attestation quotidienne contient plusieurs modules',async()=>{
+ const ctx=await interfaceContext(),run=s=>vm.runInContext(s,ctx);
+ run(`authUser={role:'admin',academy:true};state=blankState();
+ state.employees=[{id:'e',prenom:'Exemple',nom:'TEST',service:'Accueil',matricule:'001',skills:[]}];
+ calendarMonth='2026-01';calendarMode='month';for(const [i,courseId] of ['F01','F02'].entries()){
+ const id='s'+i,o='o'+i;state.sessions.push({id,courseId,trainer:'Formateur',location:'Salle',status:'Réalisée',mode:'Présentiel',occurrences:[{id:o,date:'2026-01-05',start:i?'10:00':'08:00',end:i?'11:00':'10:00'}]});
+ state.records.push({id:'r'+i,employeeId:'e',courseId,sessionId:id,decision:'Validée',attendance:{[o]:'Présent'},evaluations:{}});
+ }`);
+ const calendar=run('planningView()');
+ assert.match(calendar,/data-action="calendar-day" data-date="2026-01-05"/);
+ assert.match(calendar,/Ouvrir le programme du/);
+ run("openPlanningDay('2026-01-05')");
+ const html=run("document.querySelector('#modal-body').innerHTML");
+ assert.match(html,/F01/);assert.match(html,/F02/);assert.match(html,/Ajouter une formation ce jour/);assert.match(html,/Attestations de la journée/);
+ const cert=run("dailyCertificateHTML(dayCertificates('2026-01-05')[0])");
+ assert.match(cert,/Exemple TEST/);assert.match(cert,/F01/);assert.match(cert,/F02/);assert.match(cert,/3 h 00/);assert.match(cert,/Durée totale attestée/);
+ assert.equal((cert.match(/class="cert-preview daily-cert"/g)||[]).length,1);
+});
