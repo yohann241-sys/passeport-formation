@@ -315,3 +315,13 @@ test('Calendrier : les dates ouvrent le programme et une attestation quotidienne
  assert.match(cert,/Exemple TEST/);assert.match(cert,/F01/);assert.match(cert,/F02/);assert.match(cert,/3 h 00/);assert.match(cert,/Durée totale attestée/);
  assert.equal((cert.match(/class="cert-preview daily-cert"/g)||[]).length,1);
 });
+
+test('Émargement : corrections dans la feuille, retrait réversible et impression sans commandes',async()=>{
+ const ctx=await interfaceContext();
+ vm.runInContext(`authUser={role:'academie'};state=blankState();sheet={theme:'Qualité',date:'2026-01-01',start:'08:00',end:'10:00',minutes:120,status:'Réalisée',trainer:'Académie',provider:'',services:['Laboratoire'],signed:0,present:1,rows:[{name:'Test Exemple',service:'Laboratoire',attendance:'Présent'}],removedRows:[]};`,ctx);
+ let html=vm.runInContext('acSheet(sheet,0)',ctx);
+ assert.match(html,/Modifier<\/button>/);assert.match(html,/Retirer<\/button>/);assert.match(html,/Réinitialiser la feuille/);assert.match(html,/Retirer la feuille/);
+ vm.runInContext("sheet.removedRows=sheet.rows;sheet.rows=[];sheet.present=0;",ctx);
+ html=vm.runInContext('acSheet(sheet,0)',ctx);assert.match(html,/Participants retirés/);assert.match(html,/Réintégrer/);
+ html=vm.runInContext('acSheet(sheet,0,true)',ctx);assert.doesNotMatch(html,/Réintégrer|Retirer la feuille|Réinitialiser la feuille/);
+});

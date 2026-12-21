@@ -114,8 +114,8 @@ function meetingSheet(m,print=false){
   const key=m.id+':'+p.id;
   const ink=p.signature?`<img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(p.signature.id)}" alt="Signature manuscrite"><small>${acTime(p.signature.at)}</small>`:'';
   const actions=print||!now?(p.absent?'Absence':'En attente'):p.absent?'Absence '+meetingButton('Annuler l’absence','undo',key):`<div class="actions">${meetingButton('Signer','sign',key,'primary small')}${meetingButton('Absent','absent',key)}</div>`;
-  return `<tr><td><strong>${esc(p.name)}</strong><small>${p.lead?'Responsable':'Participant'} ${esc(p.matricule)}</small></td><td>${esc(p.service||'—')}</td><td>${ink||actions}</td></tr>`;
- }).join('')}</tbody></table></div>${print?'':`<div class="form-actions">${meetingButton(s.signed?'Ajouter des participants':'Modifier','edit',m.id)}${meetingButton('Imprimer / PDF','print',m.id,'soft')}${meetingButton('Terminer','done',m.id,'primary')}</div>`}</article>`;
+  return `<tr><td><strong>${esc(p.name)}</strong><small>${p.lead?'Responsable':'Participant'} ${esc(p.matricule)}</small></td><td>${esc(p.service||'—')}</td><td>${ink||actions}${!print?`<div class="actions">${meetingButton('Modifier','correct',key)}${meetingButton('Retirer','withdraw',key)}</div>`:''}</td></tr>`;
+ }).join('')}</tbody></table></div>${print?'':`<div class="form-actions">${meetingButton(s.signed?'Ajouter des participants':'Modifier','edit',m.id)}${meetingButton('Imprimer / PDF','print',m.id,'soft')}${meetingButton('Réinitialiser la feuille','reset-sheet',m.id)}${meetingButton('Retirer la feuille','remove-sheet',m.id,'danger')}${meetingButton('Terminer','done',m.id,'primary')}</div>`}</article>`;
 }
 function openMeeting(id){
  const m=findMeeting(id);if(m&&authUser?.academy)modal('Émargement de la réunion',meetingSheet(m),'REGISTRE DES RÉUNIONS');
@@ -155,6 +155,10 @@ document.addEventListener('click',async ev=>{
  if(action==='sign'&&p&&!p.signature&&!p.absent)signMeeting(m,p);
  if(['absent','undo'].includes(action)&&p){
   if(await acSave({action:'meeting-absence',meetingId:id,personId:pid,absent:action==='absent'},'Présence mise à jour.'))openMeeting(id);
+ }
+ if(['correct','withdraw','reset-sheet','remove-sheet'].includes(action)){
+  const row=['correct','withdraw'].includes(action);if(row&&!p)return;
+  acCorrectionForm({kind:'meeting',id,operation:row?'row':action==='reset-sheet'?'reset':'remove-sheet',...(row?{personId:p.id}:{})},(row?p.name+' · ':'')+m.theme+' · '+fmt(m.date),()=>{if(findMeeting(id))openMeeting(id);else{close();render();}},action==='withdraw'?'Retiré':'À renseigner');
  }
  if(action==='print'){
   const area=$('#print-area');area.innerHTML=meetingSheet(m,true);

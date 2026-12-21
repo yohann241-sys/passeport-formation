@@ -32,9 +32,11 @@ export function sheets(doc,courses){
    rows.push({employeeId:'',manualParticipantId:p.id,recordId,name:[p.nom,p.prenom].join(' '),service:p.service,matricule:p.matricule||'',attendance,signature});
   }
   rows.sort((a,b)=>a.name.localeCompare(b.name,'fr'));
-  const present=rows.filter(r=>r.attendance==='Présent');
-  return {...meta,status:s.status,minutes:minutes(o.end)-minutes(o.start),rows,services:distinct(rows.map(r=>r.service)),present:present.length,signed:present.filter(r=>r.signature).length,
-   complete:!!present.length&&rows.every(r=>r.attendance!=='À renseigner'&&(r.attendance!=='Présent'||r.signature))};
+  const removedRows=rows.filter(r=>r.attendance==='Retiré');
+  const activeRows=rows.filter(r=>r.attendance!=='Retiré');
+  const present=activeRows.filter(r=>r.attendance==='Présent');
+  return {...meta,status:s.status,minutes:minutes(o.end)-minutes(o.start),rows:activeRows,removedRows,services:distinct(activeRows.map(r=>r.service)),present:present.length,signed:present.filter(r=>r.signature).length,
+   complete:!!present.length&&activeRows.every(r=>r.attendance!=='À renseigner'&&(r.attendance!=='Présent'||r.signature))};
  })).sort((a,b)=>(b.date+b.start).localeCompare(a.date+a.start));
 }
 export function weekly(all,day){

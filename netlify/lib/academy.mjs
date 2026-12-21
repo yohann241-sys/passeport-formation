@@ -1,3 +1,4 @@
+import {attendanceCorrection} from './attendance-corrections.mjs';
 import {applyOperationalCommand} from '../../shared/operations.mjs';
 import {updateMeeting} from './meetings.mjs';
 import {randomUUID} from 'node:crypto';
@@ -21,7 +22,7 @@ function checkInk(ink){
  if(points<4||length<25)invalid();
 }
 export async function signatureResponse(client,doc,actor,id){
- if(!actor.academy||!(doc.academyData?.signatures?.some(s=>s.id===id)||doc.academyData?.meetings?.some(m=>m.participants.some(p=>p.signature?.id===id))||doc.academyData?.operations?.plans?.some(p=>p.attendanceParticipants?.some(r=>r.signature?.id===id))))fail('Signature inaccessible.',403);
+ if(!actor.academy||!(doc.academyData?.signatures?.some(s=>s.id===id)||doc.academyData?.attendanceCorrections?.some(c=>c.signatureIds.includes(id))||doc.academyData?.meetings?.some(m=>m.participants.some(p=>p.signature?.id===id))||doc.academyData?.operations?.plans?.some(p=>p.attendanceParticipants?.some(r=>r.signature?.id===id))))fail('Signature inaccessible.',403);
  const {rows:[row]}=await client.query('SELECT strokes FROM walyah_attendance_ink WHERE id=$1',[id]);
  if(!row)fail('Signature introuvable.',404);
  checkInk(row.strokes);
@@ -88,6 +89,7 @@ export async function academyCommand(client,current,input,actor){
   next.audit=[...next.audit,{id:stamp.id,at,actorId:actor.id,text:'Émargement activité · '+input.action}].slice(-500);
   return validateDocument(next);
  }
+ if(input?.action==='attendance-correct'){attendanceCorrection(next,input,stamp,actor,all,today);archiveChangedSignatures(next);return validateDocument(next);}
  switch(input?.action){
   case 'meeting-save':
   case 'meeting-absence':
@@ -120,7 +122,7 @@ export async function academyCommand(client,current,input,actor){
     const r=next.records.find(r=>r.id===row.recordId);
     r.attendance[sheet.occurrenceId]='Présent';
    }
-   const {rows,status,services,complete,present,signed,...meta}=sheet;
+   const {rows,removedRows,status,services,complete,present,signed,...meta}=sheet;
    const {signature,attendance,...person}=row;
    (data.signatures??=[]).push({...stamp,...meta,...person});
    await storeInk(input.ink);

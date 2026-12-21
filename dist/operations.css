@@ -195,3 +195,8 @@ button.event-date{cursor:pointer;font-family:inherit;border:1px solid var(--line
  #print-area .daily-cert-table tr,#print-area .daily-cert .cert-sign{break-inside:avoid;}
  #print-area .daily-cert .cert-sign{margin-top:25px;}
 }
+
+/* Correction administrative des feuilles d’émargement */
+.btn.danger{color:#a32532;border-color:#e8bfc3;background:#fff8f7;}
+.btn.danger:hover{background:#f7e1e1;}
+#ac-correction-form .note p{margin:8px 0 0;}

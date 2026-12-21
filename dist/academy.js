@@ -39,7 +39,33 @@ function acRegister(){
  const all=acSheets(),person=acPerson&&emp(acPerson);
  const items=all.map((s,i)=>({s,i})).filter(({s})=>(!person||s.rows.some(r=>r.employeeId===person.id))&&(!acFilter||!s.complete&&s.status==='Réalisée'));
  return `<section class="panel ac-card"><div class="panel-head"><div><h2>${person?esc(fullName(person)):'Feuilles d’émargement'} · ${items.length}</h2><p>Une feuille par séance. La signature confirme la présence dans le passeport.</p></div><div class="actions">${person?acButton('Tous les salariés','all'):''}${acButton(acFilter?'Toutes les séances':'Réalisées à compléter','filter')}${items.length?acButton('Exporter le registre Excel','excel'):''}</div></div>
- ${items.length?`<div class="table-wrap"><table><thead><tr><th>Date et durée</th><th>Thématique et formateur</th><th>Services</th><th>Émargement</th><th></th></tr></thead><tbody>${items.map(({s,i})=>`<tr><td>${fmt(s.date)}<small>${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</small></td><td><strong>${esc(s.theme)}</strong><small>${esc(s.trainer)} · ${s.external?'Externe':'Interne'}</small></td><td>${esc(s.services.join(', ')||'À renseigner')}</td><td>${pill(s.status!=='Réalisée'?s.status:s.complete?'Complète':'À compléter',s.complete?'green':'amber')}<small>${s.signed} signature(s) · ${s.rows.length} inscrit(s)</small></td><td>${acButton('Ouvrir','sheet',i,'small soft')}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucune séance à afficher','Les séances apparaissent automatiquement depuis le planning.')}</section>`+opPlanAttendanceRegister(person?.id||'',!!acFilter);
+ ${items.length?`<div class="table-wrap"><table><thead><tr><th>Date et durée</th><th>Thématique et formateur</th><th>Services</th><th>Émargement</th><th></th></tr></thead><tbody>${items.map(({s,i})=>`<tr><td>${fmt(s.date)}<small>${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</small></td><td><strong>${esc(s.theme)}</strong><small>${esc(s.trainer)} · ${s.external?'Externe':'Interne'}</small></td><td>${esc(s.services.join(', ')||'À renseigner')}</td><td>${pill(s.status!=='Réalisée'?s.status:s.complete?'Complète':'À compléter',s.complete?'green':'amber')}<small>${s.signed} signature(s) · ${s.rows.length} inscrit(s)</small></td><td>${acButton('Ouvrir','sheet',i,'small soft')} ${acButton('Retirer','remove-sheet',i,'small')}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucune séance à afficher','Les séances apparaissent automatiquement depuis le planning.')}</section>`+opPlanAttendanceRegister(person?.id||'',!!acFilter);
+}
+function acCorrectionForm(command,description,returnTo,initial='À renseigner'){
+ if(!authUser?.academy)return;
+ const row=command.operation==='row',session=command.kind==='session',remove=command.operation==='remove-sheet';
+ const statuses=session?[['À renseigner','En attente / signature à refaire'],['Présent','Présent (signature à refaire si déjà signée)'],['Absent','Absent'],['Excusé','Excusé'],['Retiré','Retirer de cette feuille']]:[['À renseigner','En attente / signature à refaire'],['Absent','Absent'],['Retiré','Retirer de la feuille']];
+ const title=row?'Modifier l’émargement':remove?'Retirer la feuille':'Réinitialiser la feuille';
+ const explanation=row?'La correction est enregistrée dans les archives. Toute signature existante est invalidée ; le participant devra signer de nouveau si nécessaire.':remove?(session?'Cette action annule la session si elle ne comporte qu’une séance, ou retire uniquement ce créneau de la planification. Les informations et signatures d’origine sont conservées dans les archives.':command.kind==='meeting'?'La réunion est retirée du registre actif. La feuille et ses signatures sont conservées dans les archives.':'La liste d’émargement directe est vidée. L’activité et ses sessions liées restent enregistrées.'):'Toutes les présences actives de cette feuille reviennent en attente et les signatures existantes sont invalidées. Les archives conservent les informations d’origine.';
+ modal(title,`<form id="ac-correction-form"><div class="note ${remove?'warn':'neutral'}"><strong>${esc(description)}</strong><p>${esc(explanation)}</p></div>${row?selectField('Nouveau statut','status',statuses,initial,true):''}<label class="field"><span>Motif de la correction *</span><textarea name="reason" maxlength="1000" required rows="3" placeholder="Ex. : erreur de saisie, doublon, signature à refaire…"></textarea></label><div class="form-actions"><button type="button" class="btn" data-ac-correction-back>Annuler</button><button type="submit" class="btn primary">${row?'Enregistrer la correction':remove?'Confirmer le retrait':'Confirmer la réinitialisation'}</button></div></form>`,'CORRECTION · ACADÉMIE CDL');
+ const f=$('#ac-correction-form');$('[data-ac-correction-back]',f).onclick=returnTo;
+ f.onsubmit=async ev=>{ev.preventDefault();const v=Object.fromEntries(new FormData(f));if(!v.reason.trim())return errorIn(f,'Renseignez le motif.','reason');const submit=$('[type=submit]',f);submit.disabled=true;if(await acSave({...command,action:'attendance-correct',...v},'Correction enregistrée.'))returnTo();else if(f.isConnected)submit.disabled=false;};
+}
+function acSessionCorrection(index,j,operation='row',initial='À renseigner',removed=false){
+ const s=acSheets()[index];if(!s)return;
+ const r=operation==='row'?(removed?s.removedRows:s.rows)[j]:null;
+ if(operation==='row'&&!r)return;
+ const reopen=()=>{const i=acSheets().findIndex(x=>x.sessionId===s.sessionId&&x.occurrenceId===s.occurrenceId);if(i>=0)acOpen(i);else{close();render();}};
+ acCorrectionForm({kind:'session',operation,id:s.sessionId,occurrenceId:s.occurrenceId,...(r?{recordId:r.recordId}:{})},(r?r.name+' · ':'')+s.theme+' · '+fmt(s.date),reopen,initial);
+}
+function acCorrectionHistory(){
+ const items=(acData().attendanceCorrections||[]).slice().reverse();
+ if(!items.length)return '';
+ const types={session:'Session de formation',plan:'Activité',meeting:'Réunion'},ops={row:'Participant corrigé',reset:'Feuille réinitialisée','remove-sheet':'Feuille retirée'};
+ return `<section class="panel ac-card"><div class="panel-head"><h2>Historique des corrections d’émargement · ${items.length}</h2></div>${items.map(c=>{
+  const prior=c.operation==='row'?[c.before]:c.kind==='session'?c.before.rows||[]:c.before.participants||c.before.attendanceParticipants||[];
+  return `<details><summary>${esc(ops[c.operation]+' · '+types[c.kind]+' · '+c.context.theme)} · ${fmt(c.context.date)}</summary><p><strong>${esc(c.reason)}</strong><br>${esc(c.actorName)} · ${acTime(c.at)}${c.status?' · Nouveau statut : '+esc(c.status):''}</p>${prior.map(p=>`<div class="op-row"><div><strong>${esc(p.name||'')}</strong><small>${esc(p.attendance||(p.signature?'Signé':p.absent?'Absent':'En attente'))}</small></div></div>`).join('')}${(c.signatureIds||[]).map(id=>`<img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(id)}" alt="Signature invalidée et archivée">`).join('')}</details>`;
+ }).join('')}</section>`;
 }
 function acSheet(s,index,print=false){
  const signing=['Confirmée','Réalisée'].includes(s.status)&&s.date<=today();
@@ -47,8 +73,9 @@ function acSheet(s,index,print=false){
  <p><strong>${fmt(s.date)} · ${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</strong><br>${s.external?'Formateur externe':'Formateur interne'} · ${esc(s.trainer)} ${esc(s.provider)}<br>Services et unités · ${esc(s.services.join(', ')||'À compléter')}</p>
  <p>${esc(s.status)} · ${s.signed} signature(s) · ${s.present} présent(s) · ${s.rows.length} inscrit(s)</p>
  ${!print&&!signing?'<p class="note warn">La signature est ouverte à partir du jour prévu, pour une session confirmée ou réalisée.</p>':''}
- <div class="table-wrap"><table><thead><tr><th>Nom et prénom</th><th>Service</th><th>Présence</th><th>Signature</th></tr></thead><tbody>${s.rows.map((r,j)=>`<tr><td>${esc(r.name)}<small>${esc(r.matricule|| (r.manualParticipantId?'Hors passeport':''))}</small></td><td>${esc(r.service||'À compléter')}</td><td>${esc(r.attendance)}</td><td>${r.signature?`<img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(r.signature.id)}" alt="Signature"><small>${acTime(r.signature.at)}</small>`:!print&&signing&&!['Absent','Excusé'].includes(r.attendance)?acButton('Signer','sign',index+','+j,'primary small'):'—'}</td></tr>`).join('')}</tbody></table></div>
- ${print?'':`<div class="form-actions">${acButton('Session et absences','session',index)}${acButton('Imprimer / PDF','print',index,'soft')}</div>`}</div>`;
+ <div class="table-wrap"><table><thead><tr><th>Nom et prénom</th><th>Service</th><th>Présence</th><th>Signature</th>${print?'':'<th>Actions</th>'}</tr></thead><tbody>${s.rows.map((r,j)=>`<tr><td>${esc(r.name)}<small>${esc(r.matricule|| (r.manualParticipantId?'Hors passeport':''))}</small></td><td>${esc(r.service||'À compléter')}</td><td>${esc(r.attendance)}</td><td>${r.signature?`<img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(r.signature.id)}" alt="Signature"><small>${acTime(r.signature.at)}</small>`:!print&&signing&&!['Absent','Excusé'].includes(r.attendance)?acButton('Signer','sign',index+','+j,'primary small'):'—'}</td>${print?'':`<td><div class="actions">${acButton('Modifier','correct-row',index+','+j,'small')}${acButton('Retirer','remove-row',index+','+j,'small')}</div></td>`}</tr>`).join('')}</tbody></table></div>
+ ${!print&&s.removedRows?.length?`<details class="note neutral"><summary>Participants retirés · ${s.removedRows.length}</summary>${s.removedRows.map((r,j)=>`<div class="op-row"><div>${esc(r.name)}<small>${esc(r.service)}</small></div>${acButton('Réintégrer','restore-row',index+','+j,'small')}</div>`).join('')}</details>`:''}
+ ${print?'':`<div class="form-actions">${acButton('Modifier la session','edit-session',index)}${acButton('Session et absences','session',index)}${acButton('Imprimer / PDF','print',index,'soft')}${acButton('Réinitialiser la feuille','reset-sheet',index)}${acButton('Retirer la feuille','remove-sheet',index,'danger')}${btn('Fermer','close')}</div>`}</div>`;
 }
 function acOpen(i){modal('Émargement',acSheet(acSheets()[i],i),'SUIVI ADMINISTRATIF');}
 async function acSave(command,label){
@@ -111,7 +138,7 @@ function acReport(){
 function acArchive(){
  const older=(acData().signatures||[]).filter(s=>s.archivedAt);
  const history=older.length?`<section class="panel ac-card"><h2>Émargements antérieurs à une correction</h2><p>Ces signatures restent attachées aux informations d’origine et sont exclues de la feuille en cours.</p>${older.slice().reverse().map(s=>`<details><summary>${fmt(s.date)} · ${esc(s.theme)} · ${esc(s.name)}</summary><p>${esc(s.service)} · ${esc(s.trainer)} · ${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</p><img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(s.id)}" alt="Signature archivée"><small>Signé le ${acTime(s.at)} · archivé le ${acTime(s.archivedAt)}</small></details>`).join('')}</section>`:'';
- return `<section class="panel ac-card"><h2>Historique des transmissions à la Direction</h2>${(acData().sent||[]).map((v,i)=>`<details><summary>Semaine du ${fmt(v.start)} · transmis le ${acTime(v.at)}</summary><div class="ac-summary">${esc(v.body)}</div>${acButton('Imprimer / PDF','archive',i)}</details>`).reverse().join('')||'<p>Aucun rapport transmis.</p>'}</section>`+history;
+ return `<section class="panel ac-card"><h2>Historique des transmissions à la Direction</h2>${(acData().sent||[]).map((v,i)=>`<details><summary>Semaine du ${fmt(v.start)} · transmis le ${acTime(v.at)}</summary><div class="ac-summary">${esc(v.body)}</div>${acButton('Imprimer / PDF','archive',i)}</details>`).reverse().join('')||'<p>Aucun rapport transmis.</p>'}</section>`+history+acCorrectionHistory();
 }
 function acRead(){
  const form=$('#ac-notes'),day=form.dataset.start,notes=Object.fromEntries(new FormData(form));
@@ -162,6 +189,9 @@ document.addEventListener('click',async ev=>{
   case 'excel':acExcel();break;
   case 'sheet':acOpen(+key);break;
   case 'session':openSession(acSheets()[key].sessionId);break;
+  case 'edit-session':sessionForm(acSheets()[key].sessionId);break;
+  case 'correct-row':case 'remove-row':case 'restore-row':{const [i,j]=key.split(',').map(Number);acSessionCorrection(i,j,'row',ac==='remove-row'?'Retiré':'À renseigner',ac==='restore-row');break;}
+  case 'reset-sheet':case 'remove-sheet':acSessionCorrection(+key,null,ac==='reset-sheet'?'reset':'remove-sheet');break;
   case 'sign':acSign(...key.split(',').map(Number));break;
   case 'print':{
    const s=acSheets()[key];
