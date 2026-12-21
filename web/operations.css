@@ -200,3 +200,7 @@ button.event-date{cursor:pointer;font-family:inherit;border:1px solid var(--line
 .btn.danger{color:#a32532;border-color:#e8bfc3;background:#fff8f7;}
 .btn.danger:hover{background:#f7e1e1;}
 #ac-correction-form .note p{margin:8px 0 0;}
+
+#session-form [hidden]{display:none!important;}
+#session-form [data-session-conflicts]{margin:12px 0;}
+#session-form [data-session-conflict-details] ul{max-height:200px;overflow:auto;padding-left:20px;}

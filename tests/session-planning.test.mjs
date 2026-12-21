@@ -62,3 +62,27 @@ test('émargement de participants manuels via API, protection, distincts par mod
   user=identity('manager');const view=await api();assert(!JSON.stringify(view).includes('INVITE'));await api(null,'?signature='+saved.academyData.signatures.at(-1).id,403);
  }finally{await pg.close();}
 });
+
+test('inscriptions le même jour : dérogation limitée au salarié et aux créneaux signalés',async()=>{
+ const {planningCollisions}=await import('../shared/planning-overrides.mjs');
+ const {dailyCertificates}=await import('../shared/daily-certificates.mjs');
+ const doc=modules();for(const s of doc.sessions)delete s.batchId;
+ const original=structuredClone(doc);original.sessions.pop();original.records.pop();
+ // Deux sessions distinctes le même jour sans chevauchement.
+ assert.equal(applyOperations(original,diffDocuments(original,doc),acad,'Deux séances distinctes').records.length,2);
+ // Le chevauchement est bloqué sans accord, puis autorisé précisément.
+ const next=structuredClone(doc);next.sessions[1].occurrences[0].start='09:00';
+ assert.throws(()=>applyOperations(original,diffDocuments(original,next),acad,'Sans accord'),/Conflit de planning/);
+ next.records[1].planningOverrides=planningCollisions(next.sessions[1],next.sessions[0]).map(c=>c.key);
+ const saved=applyOperations(original,diffDocuments(original,next),acad,'Dérogation confirmée');
+ assert.equal(saved.records.length,2);assert.equal(saved.records[0].sessionId,'s0');assert.equal(saved.records[1].sessionId,'s1');
+ assert(dailyCertificates(saved,'2025-01-03',official).find(p=>p.employeeId==='emp-1').overlap);
+ // La confirmation n'atteste pas automatiquement la présence. L'attestation
+ // de la journée reste fiable si le participant était absent à la deuxième.
+ saved.records[1].attendance.o1='Absent';
+ assert.equal(dailyCertificates(saved,'2025-01-03',official).find(p=>p.employeeId==='emp-1').minutes,120);
+ const edited=structuredClone(saved);edited.sessions[1].occurrences[0].start='09:15';
+ assert.throws(()=>validateDocument(edited),/Conflit de planning/);
+ const third=structuredClone(saved);third.sessions.push({...third.sessions[1],id:'s2',courseId:'F03'});third.records.push({...third.records[1],id:'r2',sessionId:'s2',courseId:'F03',planningOverrides:[]});
+ assert.throws(()=>validateDocument(third),/Conflit de planning/);
+});

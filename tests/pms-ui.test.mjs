@@ -325,3 +325,36 @@ test('Émargement : corrections dans la feuille, retrait réversible et impressi
  html=vm.runInContext('acSheet(sheet,0)',ctx);assert.match(html,/Participants retirés/);assert.match(html,/Réintégrer/);
  html=vm.runInContext('acSheet(sheet,0,true)',ctx);assert.doesNotMatch(html,/Réintégrer|Retirer la feuille|Réinitialiser la feuille/);
 });
+
+test('Planification : autres inscriptions signalées sans bloquer le même jour, dérogation explicite pour le chevauchement',async()=>{
+ const ctx=await interfaceContext(),run=s=>vm.runInContext(s,ctx);
+ run(`authUser={role:'admin',academy:true};state=blankState();
+ state.employees=[{id:'e',prenom:'Exemple',nom:'TEST',service:'Accueil',matricule:'001',skills:[]}];
+ state.sessions=[{id:'s',courseId:'F01',status:'Confirmée',occurrences:[{id:'o',date:'2026-01-05',start:'08:00',end:'10:00'}]}];
+ state.records=[{id:'r',employeeId:'e',courseId:'F01',sessionId:'s',decision:'Validée',attendance:{o:'À renseigner'},evaluations:{}}];
+ mods=[{courseId:'F02',occ:[{id:'new',date:'2026-01-05',start:'10:00',end:'11:00'}]}];`);
+ let issues=run("sessionRegistrationIssues(mods,['e'],'','Planifiée')");
+ assert.equal(issues.length,1);assert.equal(issues[0].collisions.length,0);assert.equal(issues[0].repeated,false);
+ assert.match(run("sessionRegistrationNotice(sessionRegistrationIssues(mods,['e'],'','Planifiée'))"),/Plusieurs formations le même jour sont autorisées/);
+ run("mods[0].occ[0].start='09:00'");
+ issues=run("sessionRegistrationIssues(mods,['e'],'','Planifiée')");assert.equal(issues[0].collisions.length,1);
+ assert.match(run("sessionRegistrationNotice(sessionRegistrationIssues(mods,['e'],'','Planifiée'))"),/chevauchement/);
+ run("mods[0].occ[0].start='10:00';mods[0].courseId='F01'");
+ assert.equal(run("sessionRegistrationIssues(mods,['e'],'','Planifiée')[0].repeated"),true);
+});
+test('Attestations : participants manuels sans matricule, PDF individuel et groupé, présence complète requise',async()=>{
+ const ctx=await interfaceContext(),run=s=>vm.runInContext(s,ctx);
+ run(`authUser={role:'admin',academy:true};state=blankState();state.sessions=[{id:'s1',courseId:'F01',trainer:'Formateur',location:'Salle',mode:'Présentiel',status:'Réalisée',occurrences:[{id:'o1',date:'2026-01-05',start:'08:00',end:'10:00'}],manualParticipants:[
+ {id:'guest1',prenom:'Tom',nom:'INVITE',service:'Prestataire',matricule:'',attendance:{o1:'Présent'}},
+ {id:'guest2',prenom:'Ana',nom:'ABSENTE',service:'Externe',matricule:'',attendance:{o1:'Absent'}},
+ {id:'guest3',prenom:'Sam',nom:'RETIRÉ',service:'Externe',matricule:'',attendance:{o1:'Retiré'}}]}];`);
+ assert.equal(run('state.employees.length'),0);assert.equal(run('groupCertificateEntries(state.sessions[0]).length'),1);
+ const html=run('certificatesView()');assert.match(html,/Tom INVITE/);assert.match(html,/Hors passeport/);assert.match(html,/data-action="manual-certificate-open"/);assert.doesNotMatch(html,/Ana ABSENTE|Sam RETIRÉ/);
+ const cert=run('certificateEntryHTML(groupCertificateEntries(state.sessions[0])[0])');assert.match(cert,/Tom INVITE/);assert.match(cert,/Prestataire/);assert.match(cert,/WA-M-/);assert.doesNotMatch(cert,/Matricule <strong>|figure dans le passeport individuel/);
+ assert.doesNotMatch(run("groupSessionActions(state.sessions[0],[])"),/data-action="group-internal-pdf"[^>]*disabled/);
+ run("filters.certificate='Invité'");assert.match(run('certificatesView()'),/Tom INVITE/);
+ run("state.sessions[0].externalTraining=true;state.sessions[0].provider='Organisme'");assert.match(run("groupSessionActions(state.sessions[0],[])"),/Attestations des participants hors passeport/);
+ assert.equal(run("sessionGuestChoices(['2026-01-05'],'')[0].id"),'guest2');
+ assert.match(run("sessionManualRow(sessionGuestChoices(['2026-01-05'],'').find(p=>p.id==='guest1'),true)"),/data-person-id="guest1"/);
+ run("state.sessions[0].status='Confirmée'");assert.equal(run('groupCertificateEntries(state.sessions[0]).length'),0);
+});
