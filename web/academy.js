@@ -49,7 +49,7 @@ function acCorrectionForm(command,description,returnTo,initial='À renseigner'){
  const explanation=row?'La correction est enregistrée dans les archives. Toute signature existante est invalidée ; le participant devra signer de nouveau si nécessaire.':remove?(session?'Cette action annule la session si elle ne comporte qu’une séance, ou retire uniquement ce créneau de la planification. Les informations et signatures d’origine sont conservées dans les archives.':command.kind==='meeting'?'La réunion est retirée du registre actif. La feuille et ses signatures sont conservées dans les archives.':'La liste d’émargement directe est vidée. L’activité et ses sessions liées restent enregistrées.'):'Toutes les présences actives de cette feuille reviennent en attente et les signatures existantes sont invalidées. Les archives conservent les informations d’origine.';
  modal(title,`<form id="ac-correction-form"><div class="note ${remove?'warn':'neutral'}"><strong>${esc(description)}</strong><p>${esc(explanation)}</p></div>${row?selectField('Nouveau statut','status',statuses,initial,true):''}<label class="field"><span>Motif de la correction *</span><textarea name="reason" maxlength="1000" required rows="3" placeholder="Ex. : erreur de saisie, doublon, signature à refaire…"></textarea></label><div class="form-actions"><button type="button" class="btn" data-ac-correction-back>Annuler</button><button type="submit" class="btn primary">${row?'Enregistrer la correction':remove?'Confirmer le retrait':'Confirmer la réinitialisation'}</button></div></form>`,'CORRECTION · ACADÉMIE CDL');
  const f=$('#ac-correction-form');$('[data-ac-correction-back]',f).onclick=returnTo;
- f.onsubmit=async ev=>{ev.preventDefault();const v=Object.fromEntries(new FormData(f));if(!v.reason.trim())return errorIn(f,'Renseignez le motif.','reason');const submit=$('[type=submit]',f);submit.disabled=true;if(await acSave({...command,action:'attendance-correct',...v},'Correction enregistrée.'))returnTo();else if(f.isConnected)submit.disabled=false;};
+ f.onsubmit=async ev=>{ev.preventDefault();const v=Object.fromEntries(new FormData(f));if(!v.reason.trim())return errorIn(f,'Renseignez le motif.','reason');const submit=$('[type=submit]',f);submit.disabled=true;if(!await acSave({...command,action:'attendance-correct',...v},'Correction enregistrée.')&&f.isConnected)submit.disabled=false;};
 }
 function acSessionCorrection(index,j,operation='row',initial='À renseigner',removed=false){
  const s=acSheets()[index];if(!s)return;
@@ -78,6 +78,22 @@ function acSheet(s,index,print=false){
  ${print?'':`<div class="form-actions">${acButton('Modifier la session','edit-session',index)}${acButton('Session et absences','session',index)}${acButton('Imprimer / PDF','print',index,'soft')}${acButton('Réinitialiser la feuille','reset-sheet',index)}${acButton('Retirer la feuille','remove-sheet',index,'danger')}${btn('Fermer','close')}</div>`}</div>`;
 }
 function acOpen(i){modal('Émargement',acSheet(acSheets()[i],i),'SUIVI ADMINISTRATIF');}
+function acSavedLocation(command){
+ const action=command.action;
+ if(action==='attendance-correct'){
+  if(command.operation==='remove-sheet')return ['Administration → Archives → Corrections d’émargement','#academy/archive'];
+  if(command.kind==='meeting')return ['Administration → Réunions et émargement',()=>openMeeting(command.id)];
+  if(command.kind==='plan')return ['Formations → Mini-plan → Émargement',()=>opOpenPlanAttendance(command.id)];
+  return ['Administration → Registre des formations',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.id&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
+ }
+ if(action==='sign')return ['Administration → Registre des formations → Émargement',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.sessionId&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
+ if(action.startsWith('meeting-'))return ['Administration → Réunions et émargement',()=>openMeeting(command.meetingId||meetings().at(-1)?.id)];
+ if(action.startsWith('plan-attendance-'))return ['Formations → Mini-plan → Émargement',()=>opOpenPlanAttendance(command.planId)];
+ if(action==='grant')return ['Administration → Accès managers','#academy/access'];
+ if(action==='draft')return ['Administration → Rapport hebdomadaire','#academy/week'];
+ if(action==='send')return ['Administration → Archives → Rapports transmis à la Direction','#academy/archive'];
+ return ['Administration → Registres','#academy/register'];
+}
 async function acSave(command,label){
  const editing=command.action==='sign'&&$('#ac-notes')?.dataset.dirty?acRead():null;
  const ok=await save(()=>{},label,{academyCommand:command});
@@ -88,7 +104,7 @@ async function acSave(command,label){
    for(const [key,value] of Object.entries(editing.notes))form.elements[key].value=value;
    form.dataset.dirty='true';
   }
-  toast(label);
+  const [where,target]=acSavedLocation(command);savedNotice(label,where,target);
  }
  return ok;
 }
@@ -99,7 +115,7 @@ function acSign(i,j){
  <div class="form-actions">${acButton('Retour','sheet',i)}<button class="btn" id="ac-erase">Effacer le tracé</button><button class="btn primary" id="ac-confirm" disabled>Valider ma signature</button></div></div>`,'ACADÉMIE CDL · ÉMARGEMENT');
  attachSignaturePad(async ink=>{
   if(!await acSave({action:'sign',recordId:r.recordId,occurrenceId:s.occurrenceId,sessionId:s.sessionId,ink},'Signature enregistrée'))return false;
-  acOpen(i);return true;
+  return true;
  });
 }
 function attachSignaturePad(submit){

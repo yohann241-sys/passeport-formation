@@ -22,13 +22,13 @@ function employeePhotoForm(id){
   $('#employee-photo-preview').innerHTML=`<span class="avatar employee-avatar employee-avatar-preview"><img src="${esc(result.url)}" alt="Aperçu de la photo de ${esc(fullName(employee))}"></span>`;message.textContent='Vérifiez que cette photo correspond au salarié.';submit.disabled=false;
  }catch(error){if(turn===selection){message.textContent=error.message;$('#employee-photo-preview').innerHTML=employeeAvatar(employee,'preview');}}};
  form.onsubmit=async event=>{event.preventDefault();if(!selected)return;submit.disabled=true;input.disabled=true;try{
-  if(await save(()=>{},'Photo du salarié enregistrée',{employeePhoto:selected})){selected=null;close();render();toast('Photo enregistrée sur le passeport.');}
+  if(await save(()=>{},'Photo du salarié enregistrée',{employeePhoto:selected})){selected=null;close();render();savedNotice('Photo enregistrée sur le passeport.','Passeports individuels → Fiche du collaborateur','#employees/'+id);}
  }finally{submit.disabled=false;input.disabled=false;}};
 }
 function employeePhotoRemoval(id){
  const employee=emp(id);if(!employee?.photo||!canManageEmployeePhotos())return;
  modal('Retirer la photo du salarié',`<div class="employee-photo-editor">${employeeAvatar(employee,'preview')}<div><h3>${esc(fullName(employee))}</h3><p>La photo sera retirée de son passeport. Les initiales seront affichées à sa place.</p></div></div><form id="employee-photo-remove-form">${actionsForm('Retirer la photo')}</form>`,'PHOTO DU SALARIÉ');
- $('#employee-photo-remove-form').onsubmit=async event=>{event.preventDefault();const button=$('button[type=submit]',event.currentTarget);button.disabled=true;try{if(await save(()=>{},'Photo du salarié retirée',{employeePhoto:{action:'remove',employeeId:id}})){close();render();toast('Photo retirée du passeport.');}}finally{button.disabled=false;}};
+ $('#employee-photo-remove-form').onsubmit=async event=>{event.preventDefault();const button=$('button[type=submit]',event.currentTarget);button.disabled=true;try{if(await save(()=>{},'Photo du salarié retirée',{employeePhoto:{action:'remove',employeeId:id}})){close();render();savedNotice('Photo retirée du passeport.','Passeports individuels → Fiche du collaborateur','#employees/'+id);}}finally{button.disabled=false;}};
 }
 document.addEventListener('error',event=>{const image=event.target;if(image?.matches?.('img[data-employee-photo]'))image.hidden=true;},true);
 document.addEventListener('click',event=>{const target=event.target.closest('[data-action]');if(!target)return;if(target.dataset.action==='employee-photo-open')employeePhotoForm(target.dataset.id);if(target.dataset.action==='employee-photo-remove')employeePhotoRemoval(target.dataset.id);});

@@ -86,7 +86,7 @@ function inviteRights(){
   const command={action:'invite',employeeId:f.employeeId.value||null,name:f.fullName.value.trim(),email:f.email.value.trim().toLowerCase(),profile:p,services,canDelete:f.remove.checked,confirmSuper:f.superAccess.checked};
   const submit=$('[type=submit]',form);submit.disabled=true;submit.textContent='Envoi de l’invitation…';
   const ok=await save(()=>{},'Invitation d’un nouvel utilisateur',{accessCommand:command});
-  if(ok){close();render();toast('Invitation envoyée. Les droits sont enregistrés.');}
+  if(ok){close();render();savedNotice('Invitation envoyée. Les droits sont enregistrés.','Administration → Utilisateurs et droits','#academy/users');}
   else if(form.isConnected){submit.disabled=false;submit.textContent='Envoyer l’invitation';errorIn(form,$('#toast').textContent||'Invitation non confirmée. Actualisez les comptes avant de réessayer.');}
  };
 }
@@ -129,7 +129,7 @@ async function postRights(a,changes,form){
  const command={id:a.id,email:a.email,previous:a.profile,wasSuspended:a.suspended,...changes};
  const submit=$('[type=submit]',form);submit.disabled=true;
  const ok=await save(()=>{},'Administration des droits',{accessCommand:command});
- if(ok){close();render();toast(changes.action==='suspend'?'Accès suspendu.':'Droits enregistrés.');}
+ if(ok){close();render();savedNotice(changes.action==='suspend'?'Accès suspendu.':'Droits enregistrés.','Administration → Utilisateurs et droits','#academy/users');}
  else if(form.isConnected){submit.disabled=false;errorIn(form,$('#toast').textContent||'Impossible d’enregistrer les droits.');}
 }
 document.addEventListener('click',ev=>{

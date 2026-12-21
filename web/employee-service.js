@@ -25,7 +25,7 @@ function employeeServiceForm(employeeIds=[],create=false){
   try{result=WalyahExperience.assignEmployeesToService({employees:state.employees.map(e=>({id:e.id,service:e.service}))},input,{role:realRole()});}catch(error){return errorIn(form,error.message);}
   submit.disabled=true;
   const ok=await save(st=>{result=WalyahExperience.assignEmployeesToService(st,input,{role:realRole()});},'Affectation au service '+result.service+' : '+result.employeeIds.length+' salarié(s) sélectionné(s), '+result.changedIds.length+' modification(s)');
-  if(ok){selectedEmployeeIds.clear();filters.unassignedService=false;filters.service=result.service;filters.employees='';close();go('employees');render();toast(result.changedIds.length?result.changedIds.length+' salarié(s) rattaché(s) à '+result.service+'.':result.employeeIds.length+' salarié(s) déjà rattaché(s) à '+result.service+'.');}else if(submit.isConnected)renderRoster();
+  if(ok){selectedEmployeeIds.clear();filters.unassignedService=false;filters.service=result.service;filters.employees='';close();go('employees');render();savedNotice(result.changedIds.length?result.changedIds.length+' salarié(s) rattaché(s) à '+result.service+'.':result.employeeIds.length+' salarié(s) déjà rattaché(s) à '+result.service+'.','Passeports individuels → Service '+result.service,employeeServiceHref(result.service,false));}else if(submit.isConnected)renderRoster();
  };
  renderRoster();
 }

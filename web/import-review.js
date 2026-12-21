@@ -8,7 +8,7 @@ async function retainImportReview(source,name){
  if(existing){pendingImportReview=null;close();go('imports',existing.id);render();toast('Ce fichier est déjà conservé dans À examiner.');return true;}
  const previous=new Set((state.importReviews||[]).map(item=>item.id));
  if(await save(()=>{},'Fichier conservé pour examen manuel',{importReview:{action:'save',source,name}})){
-  const batch=state.importReviews.find(item=>!previous.has(item.id));pendingImportReview=null;close();importReviewTab='À examiner';importReviewPage=0;go('imports',batch?.id);render();toast('Le fichier est conservé dans À examiner. Aucune formation de ce lot n’a été ajoutée.');return true;
+  const batch=state.importReviews.find(item=>!previous.has(item.id));pendingImportReview=null;close();importReviewTab='À examiner';importReviewPage=0;go('imports',batch?.id);render();savedNotice('Le fichier est conservé dans À examiner. Aucune formation de ce lot n’a été ajoutée.','Administration → Imports à examiner','#imports'+(batch?.id?'/'+batch.id:''));return true;
  }
  return false;
 }
@@ -37,12 +37,12 @@ function editImportReview(id,sheet,line){
   let values=Object.fromEntries(columns.filter((column,index)=>Object.hasOwn(row.values,column)||data.get('cell_'+index)).map(column=>{const index=columns.indexOf(column),value=String(data.get('cell_'+index)??'');return [column,Object.hasOwn(row.values,column)&&value===String(row.values[column])?row.values[column]:value];}));
   const employee=state.employees.find(employee=>employee.id===data.get('employeeId'));
   if(employee&&batch.source.format==='employees'){Object.assign(values,batch.source.identityMode==='matricule-rh'?{matricule:employee.matricule}:{matricule:employee.matricule,nom:employee.nom,prenom:employee.prenom,email:employee.email||''});}else if(employee){values=Object.fromEntries(Object.entries(values).filter(([column])=>!['matricule','nom','prenom','email','service'].includes(WalyahExperience.mixedImportField(column))));values.matricule=employee.matricule;if(batch.source.format==='mixed')for(const field of ['nom','prenom','email','service'])values[field]=employee[field]||'';}
-  if(await reviewCommand({action:'edit',id,sheet,line,values,excluded:data.get('excluded')==='on',reason:String(data.get('reason')||'')},'Ligne d’import examinée')){close();render();toast('Correction conservée. Les anomalies ont été recalculées.');}
+  if(await reviewCommand({action:'edit',id,sheet,line,values,excluded:data.get('excluded')==='on',reason:String(data.get('reason')||'')},'Ligne d’import examinée')){close();render();savedNotice('Correction conservée. Les anomalies ont été recalculées.','Imports à examiner → Dossier corrigé','#imports/'+id);}
  }finally{button.disabled=false;}};
 }
 function reviewStatusForm(id,action){
  modal(action==='close'?'Classer ce dossier sans suite':'Rouvrir ce dossier',`<p>Aucune ligne n’est supprimée. Le motif et l’auteur sont conservés dans l’historique.</p><form id="review-status-form">${textfield('Motif','reason','',true)}${actionsForm(action==='close'?'Classer sans suite':'Rouvrir l’examen')}</form>`,'EXAMEN MANUEL');
- $('#review-status-form').onsubmit=async event=>{event.preventDefault();const button=$('button[type=submit]',event.currentTarget);button.disabled=true;try{if(await reviewCommand({action,id,reason:String(new FormData(event.currentTarget).get('reason')||'')},'Classement / réouverture d’import')){close();render();}}finally{button.disabled=false;}};
+ $('#review-status-form').onsubmit=async event=>{event.preventDefault();const button=$('button[type=submit]',event.currentTarget);button.disabled=true;try{if(await reviewCommand({action,id,reason:String(new FormData(event.currentTarget).get('reason')||'')},'Classement / réouverture d’import')){close();render();savedNotice(action==='close'?'Dossier classé sans suite.':'Dossier rouvert.','Imports à examiner → Historique du dossier','#imports/'+id);}}finally{button.disabled=false;}};
 }
 function exportImportReview(id){
  const batch=state.importReviews.find(item=>item.id===id);if(!batch||!historyCanWrite())return;const wb=XLSX.utils.book_new(),report=batch.status==='À examiner'?reviewAnalysis(batch.source):{errors:[]};
@@ -59,7 +59,7 @@ document.addEventListener('click',async event=>{const target=event.target.closes
  case 'review-close':reviewStatusForm(target.dataset.id,'close');break;
  case 'review-reopen':reviewStatusForm(target.dataset.id,'reopen');break;
  case 'review-export':exportImportReview(target.dataset.id);break;
- case 'review-import':{target.disabled=true;try{if(await reviewCommand({action:'import',id:target.dataset.id},'Import validé après examen manuel')){render();toast('Le lot corrigé a été importé dans les passeports.');}}finally{target.disabled=false;}break;}
+ case 'review-import':{target.disabled=true;try{if(await reviewCommand({action:'import',id:target.dataset.id},'Import validé après examen manuel')){render();savedNotice('Le lot corrigé a été importé dans les passeports.','Passeports individuels et Planning & calendrier','#imports/'+target.dataset.id);}}finally{target.disabled=false;}break;}
  case 'review-retain':if(target.disabled)break;target.disabled=true;try{if(pendingImportReview)await retainImportReview(pendingImportReview.source,pendingImportReview.name);}finally{target.disabled=false;}break;
  case 'review-retain-draft':if(pendingImportReview)await retainImportReview(pendingImportReview.source,pendingImportReview.name);break;
  }}catch(error){toast(error.message);}});

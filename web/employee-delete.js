@@ -32,7 +32,7 @@ function confirmEmployeeDeletion(ids){
  const form=$('#employee-delete-form');
  form.onsubmit=async ev=>{ev.preventDefault();const submit=$('button[type=submit]',form);submit.disabled=true;try{
   if(await save(st=>WalyahExperience.removeEmployeeBatch(st,selected),'Suppression de '+count+' employé'+(count>1?'s':''),{deleteEmployeeIds:selected})){
-   selectedEmployeeIds.clear();close();go('employees');render();toast(count+' employé'+(count>1?'s supprimés':' supprimé')+' avec les dossiers associés.');
+   selectedEmployeeIds.clear();close();go('employees');render();savedNotice(count+' employé'+(count>1?'s supprimés':' supprimé')+' avec les dossiers associés.','Passeports individuels → Liste actualisée','#employees');
   }
  }finally{submit.disabled=false;}};
 }

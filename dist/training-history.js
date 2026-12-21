@@ -19,7 +19,7 @@ function proposalForm(employeeId='',courseId='',parentRecordId='',recordId=''){
   if(await save(st=>{
    if(existing){const target=st.records.find(x=>x.id===existing.id);Object.assign(target,{createdDate:v.createdDate,targetDate:v.targetDate,priority:v.priority,skillLabel:v.skillLabel,reason:v.reason,dateChangeReason:v.dateChangeReason||''});}
    else{const target=newRecord(v.employeeId,v.courseId,{...v,parentRecordId});if(v.decision==='Validée'){target.validatedBy=currentActor();target.validatedDate=today();}st.records.push(target);}
-  },existing?'Demande de formation modifiée':'Demande de formation ajoutée')){close();go('employees',v.employeeId);render();toast(existing?'Demande mise à jour.':'Demande ajoutée au passeport.');}
+  },existing?'Demande de formation modifiée':'Demande de formation ajoutée')){close();go('employees',v.employeeId);render();savedNotice(existing?'Demande mise à jour.':'Demande ajoutée au passeport.','Passeports individuels → Plan de formation','#employees/'+v.employeeId);}
  };
 }
 
@@ -31,7 +31,7 @@ function historicalTrainingForm(employeeId=''){
  form.onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(form),v=Object.fromEntries(fd);const input={courseId:v.courseId,title:v.title,objective:v.objective,trainer:v.trainer,location:v.location,mode:v.mode,requestDate:v.requestDate,evidence:v.evidence,notes:v.notes,attendanceConfirmed:fd.has('attendanceConfirmed'),externalTraining:fd.has('externalTraining'),provider:v.provider,employeeIds:fd.getAll('participants'),occurrences:$$('.session-occ',form).map(row=>({date:$('[name=occDate]',row).value,start:$('[name=occStart]',row).value,end:$('[name=occEnd]',row).value}))};
   try{
    const preview=structuredClone(state);WalyahExperience.addHistoricalTraining(preview,input,historyActor(),today());validateState(preview);
-   if(await save(st=>WalyahExperience.addHistoricalTraining(st,input,historyActor(),today()),'Reprise d’une formation réalisée',{historicalTraining:input})){close();go('employees',input.employeeIds[0]);render();toast('Formation passée ajoutée avec ses dates réelles.');}
+   if(await save(st=>WalyahExperience.addHistoricalTraining(st,input,historyActor(),today()),'Reprise d’une formation réalisée',{historicalTraining:input})){close();go('employees',input.employeeIds[0]);render();savedNotice('Formation passée ajoutée avec ses dates réelles.','Passeports individuels → Plan de formation','#employees/'+input.employeeIds[0]);}
   }catch(error){errorIn(form,error.message);}
  };
 }
@@ -43,7 +43,7 @@ function sessionDateCorrectionForm(id){
  modal('Corriger les dates réelles',`<p class="help-content">${esc(course(s.courseId)?.title)} · ${count} participant${count>1?'s':''}. Cette correction concerne toute la session et conserve les horaires, les présences et les appréciations enregistrées. La cohérence des évaluations et du planning sera vérifiée.</p><form id="session-date-correction-form"><div id="date-correction-rows">${s.occurrences.map(o=>`<div class="training-date-row" data-id="${esc(o.id)}">${field('Date de la séance','date',o.date,'date',true)}<span class="tiny muted">${esc(o.start)} → ${esc(o.end)}</span></div>`).join('')}</div>${textfield('Motif de correction des dates','reason','',true)}${actionsForm('Enregistrer les dates corrigées')}</form>`,'CORRECTION TRACÉE');
  const form=$('#session-date-correction-form');form.onsubmit=async ev=>{ev.preventDefault();const input={sessionId:id,reason:new FormData(form).get('reason').trim(),dates:$$('.training-date-row',form).map(row=>({id:row.dataset.id,date:$('[name=date]',row).value}))};try{
   const preview=structuredClone(state);WalyahExperience.changeSessionDates(preview,input,historyActor());validateState(preview);
-  if(await save(st=>WalyahExperience.changeSessionDates(st,input,historyActor()),'Correction des dates d’une session',{sessionDateCorrection:input})){close();render();toast('Dates corrigées et historique conservé.');}
+  if(await save(st=>WalyahExperience.changeSessionDates(st,input,historyActor()),'Correction des dates d’une session',{sessionDateCorrection:input})){close();render();savedNotice('Dates corrigées et historique conservé.','Planning & calendrier → Session',()=>openSession(id));}
  }catch(error){errorIn(form,error.message);}};
 }
 

@@ -41,7 +41,7 @@ function pmsForm(id='',employeeId=''){
   const values=Object.fromEntries(new FormData(form));
   const metrics=$$('.pms-indicator',form).map(row=>{const get=name=>$('[name='+name+']',row).value;return{id:row.dataset.metricId,category:get('category'),label:get('label').trim(),baseline:pmsNumber(get('baseline')),target:pmsNumber(get('target')),actual:pmsNumber(get('actual')),weight:Number(get('weight')),evidence:get('evidence').trim(),action:get('action').trim(),dueDate:get('dueDate'),recordId:get('recordId')};});
   const next={...(r||{}),id:r?.id||uid('pms'),employeeId:r?.employeeId||values.employeeId,periodStart:values.periodStart,periodEnd:values.periodEnd,trainingWeight:pmsNumber(values.trainingWeight),metrics,comments:values.comments.trim(),reviewNote:r?.reviewNote||'',status:'Brouillon'};
-  if(await pmsSave(next,r?'Bilan PMS actualisé':'Bilan PMS créé')){close();location.hash='pms/'+next.id;render();toast('Brouillon PMS enregistré.');}
+  if(await pmsSave(next,r?'Bilan PMS actualisé':'Bilan PMS créé')){close();location.hash='pms/'+next.id;render();savedNotice('Brouillon PMS enregistré.','PMS · Performance → Bilan individuel','#pms/'+next.id);}
  }catch(e){errorIn(form,e.message);}};
 }
 async function pmsSave(next,description){
@@ -50,7 +50,7 @@ async function pmsSave(next,description){
 function pmsApprove(id){
  if(!pmsCanValidate())return;const r=pmsReview(id);if(!r||r.status!=='À valider')return;
  modal('Valider le bilan PMS',`<p class="help-content">La validation fige les résultats de ce bilan et le rend consultable par le collaborateur. Les indicateurs agrégés de la direction seront actualisés.</p><form id="pms-approve-form">${textfield('Appréciation DCH et suites à donner','reviewNote',r.reviewNote,true)}${actionsForm('Valider le bilan')}</form>`,'PMS · VALIDATION DCH');
- $('#pms-approve-form').onsubmit=async ev=>{ev.preventDefault();const reviewNote=new FormData(ev.currentTarget).get('reviewNote').trim();if(await pmsSave({...r,status:'Validé',reviewNote},'Bilan PMS validé par la DCH')){close();render();toast('Bilan PMS validé.');}};
+ $('#pms-approve-form').onsubmit=async ev=>{ev.preventDefault();const reviewNote=new FormData(ev.currentTarget).get('reviewNote').trim();if(await pmsSave({...r,status:'Validé',reviewNote},'Bilan PMS validé par la DCH')){close();render();savedNotice('Bilan PMS validé.','PMS · Performance → Bilan individuel','#pms/'+id);}};
 }
 function pmsExport(employeeId=''){
  const wb=XLSX.utils.book_new();
@@ -72,9 +72,9 @@ document.addEventListener('click',async ev=>{
   case 'pms-edit':pmsForm(id);break;
   case 'pms-metric-add':if($$('.pms-indicator').length<30)$('#pms-metrics').insertAdjacentHTML('beforeend',pmsMetricForm({},$('#pms-form [name=employeeId]').value));else toast('30 indicateurs maximum.');break;
   case 'pms-metric-remove':if($$('.pms-indicator').length>1)t.closest('fieldset').remove();else toast('Conservez au moins un indicateur.');break;
-  case 'pms-submit':if(r&&pmsCanWrite()&&r.status==='Brouillon'&&await pmsSave({...r,status:'À valider'},'Bilan PMS soumis à la DCH')){render();toast('Bilan soumis à la DCH.');}break;
+  case 'pms-submit':if(r&&pmsCanWrite()&&r.status==='Brouillon'&&await pmsSave({...r,status:'À valider'},'Bilan PMS soumis à la DCH')){render();savedNotice('Bilan soumis à la DCH.','PMS · Performance → Bilan à valider','#pms/'+r.id);}break;
   case 'pms-approve':pmsApprove(id);break;
-  case 'pms-reopen':if(r&&pmsCanValidate()){const next={...r,status:'Brouillon'};delete next.validatedBy;delete next.validatedAt;delete next.snapshot;if(await pmsSave(next,'Bilan PMS rouvert par la DCH')){render();toast('Bilan rouvert ; la version précédente est conservée.');}}break;
+  case 'pms-reopen':if(r&&pmsCanValidate()){const next={...r,status:'Brouillon'};delete next.validatedBy;delete next.validatedAt;delete next.snapshot;if(await pmsSave(next,'Bilan PMS rouvert par la DCH')){render();savedNotice('Bilan rouvert ; la version précédente est conservée.','PMS · Performance → Bilan individuel','#pms/'+r.id);}}break;
   case 'pms-export':pmsExport(t.dataset.employee);break;
  }
 });

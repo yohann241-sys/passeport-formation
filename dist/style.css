@@ -10,3 +10,13 @@
 .form-field-error{display:block;color:#a51d2b;font-size:.8rem;font-weight:600;margin-top:4px;line-height:1.35;grid-column:1/-1}
 input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:#b42332!important;outline:2px solid #f3c4c8;outline-offset:1px}
 input[type="checkbox"][aria-invalid="true"]{outline:2px solid #b42332;outline-offset:2px}
+
+/* Confirmation d’enregistrement : le bouton ouvre le dossier enregistré. */
+#toast.saved{display:flex;flex-direction:column;align-items:flex-start;gap:7px;max-width:min(560px,calc(100vw - 32px));min-width:min(320px,calc(100vw - 32px));padding:16px 20px;border-left:4px solid #83e2ad;font-size:13px;line-height:1.45;box-shadow:0 9px 32px #15243945}
+#toast.saved.visible{pointer-events:auto}
+#toast.saved strong{font-size:14px;color:#fff}
+#toast .toast-location{color:#e6edf5;font-size:12px;overflow-wrap:anywhere}
+#toast .toast-action{background:#fff;color:#243449;font:inherit;font-weight:700;border:0;text-decoration:none;padding:7px 13px;border-radius:6px;cursor:pointer;display:inline-block}
+#toast .toast-action:focus-visible{outline:2px solid #9cddf9;outline-offset:3px}
+.saved-inline p{margin:6px 0}
+@media(max-width:650px){#toast.saved{left:50%;bottom:18px;max-width:calc(100vw - 24px);min-width:min(320px,calc(100vw - 24px));}}

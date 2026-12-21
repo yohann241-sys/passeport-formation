@@ -25,6 +25,6 @@ function employeeAssignmentForm(id){
   if(service.length>160||poste.length>200)return errorIn(f,'Le service est limité à 160 caractères et le métier à 200 caractères.');
   const submit=$('button[type=submit]',f);submit.disabled=true;
   const ok=await save(st=>{const employee=st.employees.find(employee=>employee.id===id);if(!employee)throw Error('Salarié introuvable. Rechargez les dossiers.');employee.service=service;employee.poste=poste;},'Service et métier modifiés : '+e.matricule+' · '+(e.service||'Non renseigné')+' / '+(e.poste||'Non renseigné')+' → '+service+' / '+poste);
-  if(ok){close();go('employees',id);render();toast('Service et métier mis à jour.');}else if(submit.isConnected)submit.disabled=false;
+  if(ok){close();go('employees',id);render();savedNotice('Service et métier mis à jour.','Passeports individuels → Fiche du collaborateur','#employees/'+id);}else if(submit.isConnected)submit.disabled=false;
  };
 }

@@ -99,8 +99,7 @@ function meetingForm(source,copy=false){
   const command={action:'meeting-save',meetingId:editing?source.id:null,theme:f.theme.value,date:f.date.value,start:f.start.value,end:f.end.value,
    people:people.slice(original).map(({employeeId,name,service,lead})=>({employeeId,name,service,lead}))};
   const submit=$('[type=submit]',form);submit.disabled=true;
-  if(await acSave(command,'Réunion enregistrée.'))openMeeting(editing?source.id:meetings().at(-1).id);
-  else if(form.isConnected){submit.disabled=false;errorIn(form,$('#toast').textContent||'La réunion n’a pas été enregistrée.');}
+  if(!await acSave(command,'Réunion enregistrée.')&&form.isConnected){submit.disabled=false;errorIn(form,$('#toast').textContent||'La réunion n’a pas été enregistrée.');}
  };
  refresh();duration();
 }
@@ -126,7 +125,7 @@ function signMeeting(m,p){
  <div class="form-actions">${meetingButton('Retour','open',m.id)}<button class="btn" id="ac-erase">Effacer le tracé</button><button class="btn primary" id="ac-confirm" disabled>Valider ma signature</button></div></div>`,'RÉUNION · ÉMARGEMENT');
  attachSignaturePad(async ink=>{
   if(!await acSave({action:'meeting-sign',meetingId:m.id,personId:p.id,ink},'Signature enregistrée.'))return false;
-  openMeeting(m.id);return true;
+  return true;
  });
 }
 function exportMeetings(){
@@ -154,7 +153,7 @@ document.addEventListener('click',async ev=>{
  if(action==='edit'||action==='copy')meetingForm(m,action==='copy');
  if(action==='sign'&&p&&!p.signature&&!p.absent)signMeeting(m,p);
  if(['absent','undo'].includes(action)&&p){
-  if(await acSave({action:'meeting-absence',meetingId:id,personId:pid,absent:action==='absent'},'Présence mise à jour.'))openMeeting(id);
+  await acSave({action:'meeting-absence',meetingId:id,personId:pid,absent:action==='absent'},'Présence mise à jour.');
  }
  if(['correct','withdraw','reset-sheet','remove-sheet'].includes(action)){
   const row=['correct','withdraw'].includes(action);if(row&&!p)return;

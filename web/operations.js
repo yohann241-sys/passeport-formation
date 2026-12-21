@@ -4,6 +4,7 @@ const opData=()=>opModel().opsData(state);
 const opItems=k=>opData()[k]||[];
 const opCan=()=>!!authUser?.academy&&authUser.role==='admin';
 const opNames={interviews:'Entretien avec un responsable d’unité',observations:'Observation terrain',grids:'Grille métier',anomalies:'Anomalie',actions:'Action corrective',feedback:'Retour patient',plans:'Activité de formation',trainers:'Formateur',followups:'Suivi J+7',reports:'Rapport'};
+const opSavedLocations={interviews:'Observations terrain → Entretiens responsables d’unité',observations:'Observations terrain → Observations et rondes',grids:'Observations terrain → Grilles métier',anomalies:'Dysfonctionnements → Registre des anomalies',actions:'Dysfonctionnements → Actions correctives',feedback:'Expérience patient → Registre des retours',plans:'Formations → Mini-plan de formation',trainers:'Formations → Formateurs',followups:'Évaluations & impact → Suivis J+7'};
 const opLinks={interviews:['observations','entretien:'],observations:['observations',''],grids:['observations','grid:'],anomalies:['anomalies',''],actions:['anomalies','action:'],feedback:['experience',''],plans:['formations','plan:'],trainers:['formations','trainer:'],followups:['evaluations','j7:'],reports:['reporting','report:']};
 let opWeek='',opLastService='',opFilters={},opImportDraft=null;
 const opDecode=v=>{try{return decodeURIComponent(v);}catch{return '';}};
@@ -272,8 +273,8 @@ function opRoundForm(id='',preset={}){
   const value={date:fd.get('date'),type:'Ronde quotidienne',title:fd.get('title'),start:fd.get('start'),end:fd.get('end'),notes:fd.get('notes'),roundStatus,points},before=new Set(opItems('observations').map(o=>o.id)),buttons=[...form.querySelectorAll('[data-round-state]')];buttons.forEach(b=>b.disabled=true);
   if(await save(()=>{},'Ronde · '+(roundStatus==='Clôturée'?'rapport clôturé':'enregistrée en cours'),{academyCommand:{action:'ops-save',collection:'observations',id:savedId||undefined,value}})){
    savedId=savedId||opItems('observations').find(o=>!before.has(o.id))?.id;
-   if(roundStatus==='Clôturée'){close();opNavigate('observations',savedId);toast('Rapport unique de ronde enregistré.');}
-   else{form.querySelector('[data-round-saved]').textContent='Enregistré. Vous pouvez continuer ou fermer puis reprendre cette même ronde.';render();toast('Ronde en cours sauvegardée.');}
+   if(roundStatus==='Clôturée'){close();opNavigate('observations',savedId);savedNotice('Rapport unique de ronde enregistré.','Observations terrain → Rondes quotidiennes',opHref('observations',savedId));}
+   else{form.querySelector('[data-round-saved]').textContent='Enregistré. Vous pouvez continuer ou fermer puis reprendre cette même ronde.';render();savedInline('Ronde en cours sauvegardée. Vous pouvez continuer.','Observations terrain → Rondes quotidiennes',opHref('observations',savedId));}
   }
   buttons.forEach(b=>b.disabled=false);
  };
@@ -400,12 +401,12 @@ function opPlanAttendanceAdd(p){
   if(b.hasAttribute('data-pa-guest')){const name=f.elements.guest.value.trim(),service=f.elements.organization.value.trim();if(!name)return errorIn(f,'Renseignez le nom et prénom.','guest');if([...already,...people].some(r=>!r.employeeId&&norm(r.name)===norm(name)&&norm(r.service||'')===norm(service)))return errorIn(f,'Cette personne figure déjà sur la feuille.','guest');people.push({name,service});f.elements.guest.value=f.elements.organization.value='';refresh();}
   if(b.hasAttribute('data-pa-remove')){people.splice(Number(b.dataset.paRemove),1);refresh();}
  };
- f.onsubmit=async ev=>{ev.preventDefault();if(f.elements.guest.value.trim()||f.elements.organization.value.trim())return errorIn(f,'Cliquez sur Ajouter la personne ou videz ces champs.','guest');if(!people.length)return errorIn(f,'Ajoutez au moins un participant.',search);const submit=$('button[type=submit]',f);submit.disabled=true;if(await acSave({action:'plan-attendance-add',planId:p.id,people},'Participants enregistrés.'))opOpenPlanAttendance(p.id);else if(submit.isConnected)submit.disabled=false;};
+ f.onsubmit=async ev=>{ev.preventDefault();if(f.elements.guest.value.trim()||f.elements.organization.value.trim())return errorIn(f,'Cliquez sur Ajouter la personne ou videz ces champs.','guest');if(!people.length)return errorIn(f,'Ajoutez au moins un participant.',search);const submit=$('button[type=submit]',f);submit.disabled=true;if(!await acSave({action:'plan-attendance-add',planId:p.id,people},'Participants enregistrés.')&&submit.isConnected)submit.disabled=false;};
  refresh();
 }
 function opPlanAttendanceSign(p,r){
  modal('Signature du participant',`<div class="ac-card"><h2>${esc(r.name)}</h2><p>${esc(r.service)} · ${esc(r.matricule)}</p><p>Je confirme ma présence à l’activité « ${esc(p.title)} » du ${fmt(p.date)}, d’une durée de ${p.minutes} minutes, animée par ${esc(p.trainer||'le formateur')}.</p><canvas id="ac-pad" width="600" height="210" aria-label="Tracer sa signature"></canvas><small>Signez avec le doigt, un stylet ou la souris.</small><div class="form-actions">${opAttendanceButton('Retour','plan-attendance',p.id)}<button class="btn" id="ac-erase">Effacer le tracé</button><button class="btn primary" id="ac-confirm" disabled>Valider ma signature</button></div></div>`,'FORMATION · ÉMARGEMENT');
- attachSignaturePad(async ink=>{if(!await acSave({action:'plan-attendance-sign',planId:p.id,personId:r.id,ink},'Signature enregistrée.'))return false;opOpenPlanAttendance(p.id);return true;});
+ attachSignaturePad(async ink=>{if(!await acSave({action:'plan-attendance-sign',planId:p.id,personId:r.id,ink},'Signature enregistrée.'))return false;return true;});
 }
 function opForm(k,id='',preset={},draft=null){
  if(!opCan())return;
@@ -468,7 +469,7 @@ function opForm(k,id='',preset={},draft=null){
   const before=new Set(opItems(k).map(x=>x.id)),submit=$('button[type=submit]',form);submit.disabled=true;
   if(await save(()=>{},'Pilotage · '+opNames[k],{academyCommand:{action:'ops-save',collection:k,id:id||undefined,value}})){
    if(value.service)opLastService=value.service;if(k==='interviews')opWeek=value.date;const created=opItems(k).find(x=>!before.has(x.id));close();
-   opNavigate(k,k==='followups'?value.recordId:id||created?.id);toast('Enregistrement effectué.');
+   const targetId=k==='followups'?value.recordId:id||created?.id;opNavigate(k,targetId);savedNotice('Enregistrement effectué : '+opNames[k]+'.',opSavedLocations[k]||'Pilotage opérationnel',opHref(k,targetId));
   }else if(submit.isConnected)submit.disabled=false;
  };
 }
@@ -588,7 +589,7 @@ function opReportingView(id){
 function opReportForm(){
  const m=opModel().operationalSummary(state,today(),opWeek||today());
  modal('Transmettre le reporting',`<form id="op-report-form"><div class="op-report-text note neutral">${esc(opModel().reportBody(m,''))}</div>${textfield('Priorités, décisions attendues et besoins (sans données identifiantes)','notes','',true)}${actionsForm('Transmettre à la Direction')}</form>`,'REPORTING HEBDOMADAIRE');
- const form=$('#op-report-form');form.onsubmit=async ev=>{ev.preventDefault();const notes=new FormData(form).get('notes');if(await save(()=>{},'Transmission du rapport opérationnel',{academyCommand:{action:'ops-report',day:opWeek||today(),notes}})){close();render();toast('Rapport transmis dans la messagerie Direction.');}};
+ const form=$('#op-report-form');form.onsubmit=async ev=>{ev.preventDefault();const notes=new FormData(form).get('notes');if(await save(()=>{},'Transmission du rapport opérationnel',{academyCommand:{action:'ops-report',day:opWeek||today(),notes}})){close();render();savedNotice('Rapport transmis dans la messagerie Direction.','Reporting Direction → Rapports transmis','#reporting');}};
 }
 const opExport=(rows,name,sheet='Registre')=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Information:'Aucun élément'}]),sheet);XLSX.writeFile(wb,name+'.xlsx');};
 function opExportRegister(k){
@@ -654,7 +655,7 @@ document.addEventListener('click',async ev=>{
  else if(op.startsWith('plan-attendance-')){const p=opItems('plans').find(p=>p.id===id),r=p?.attendanceParticipants?.find(r=>r.id===b.dataset.person);if(!p)return;if(['plan-attendance-correct','plan-attendance-withdraw','plan-attendance-reset','plan-attendance-clear'].includes(op)){
  const row=['plan-attendance-correct','plan-attendance-withdraw'].includes(op);if(row&&!r)return;
  acCorrectionForm({kind:'plan',id,operation:row?'row':op==='plan-attendance-reset'?'reset':'remove-sheet',...(row?{personId:r.id}:{})},(r?r.name+' · ':'')+p.title+' · '+fmt(p.date),()=>opOpenPlanAttendance(id),op==='plan-attendance-withdraw'?'Retiré':'À renseigner');
- }else if(op==='plan-attendance-add')opPlanAttendanceAdd(p);else if(op==='plan-attendance-sign'&&r&&!r.signature&&!r.absent)opPlanAttendanceSign(p,r);else if(op==='plan-attendance-finish')opForm('plans',id,{}, {status:'Réalisée'});else if(op==='plan-attendance-print'){const area=$('#print-area');area.innerHTML=opPlanAttendanceSheet(p,true);try{await Promise.all($$('img',area).map(img=>img.decode()));}catch{toast('Une signature ne se charge pas.');return;}close();window.print();area.innerHTML='';opOpenPlanAttendance(id);}else if(r&&['plan-attendance-absent','plan-attendance-undo','plan-attendance-remove'].includes(op)){const action=op==='plan-attendance-remove'?op:'plan-attendance-absence';if(await acSave({action,planId:id,personId:r.id,absent:op==='plan-attendance-absent'},'Émargement mis à jour.'))opOpenPlanAttendance(id);}}
+ }else if(op==='plan-attendance-add')opPlanAttendanceAdd(p);else if(op==='plan-attendance-sign'&&r&&!r.signature&&!r.absent)opPlanAttendanceSign(p,r);else if(op==='plan-attendance-finish')opForm('plans',id,{}, {status:'Réalisée'});else if(op==='plan-attendance-print'){const area=$('#print-area');area.innerHTML=opPlanAttendanceSheet(p,true);try{await Promise.all($$('img',area).map(img=>img.decode()));}catch{toast('Une signature ne se charge pas.');return;}close();window.print();area.innerHTML='';opOpenPlanAttendance(id);}else if(r&&['plan-attendance-absent','plan-attendance-undo','plan-attendance-remove'].includes(op)){const action=op==='plan-attendance-remove'?op:'plan-attendance-absence';await acSave({action,planId:id,personId:r.id,absent:op==='plan-attendance-absent'},'Émargement mis à jour.');}}
  else if(op==='new-round')opRoundForm();
  else if(op==='new-observation')opForm('observations','',{type});
  else if(op==='use-grid'){const g=opModel().gridList(state).find(g=>g.id===id);if(g)opForm('observations','',{type:'Grille métier',gridId:g.id,job:g.job,title:g.name});}
@@ -679,7 +680,7 @@ document.addEventListener('click',async ev=>{
  else if(op==='new-plan'){const x=opItems('anomalies').find(x=>x.id===id);if(x)opForm('plans','',{anomalyId:id,service:x.service,title:x.title});}
  else if(op==='plan-session'){const x=opItems('plans').find(x=>x.id===id),courseId=b.dataset.course||'';if(x){const modules=opPlanModules(x),duration=modules.length>1?(course(courseId)?.hours?Math.round(course(courseId).hours*60):Math.max(5,Math.round(x.minutes/modules.length))):x.minutes;sessionForm('','',x.date,{courseId,planCourseId:courseId,trainer:x.trainer,minutes:duration,notes:x.objective,planId:id});}}
  else if(op==='plan-manual-session'){const x=opItems('plans').find(x=>x.id===id),index=Number(b.dataset.index),m=x&&opPlanModules(x)[index];if(m?.manualTitle){const count=opPlanModules(x).length;sessionForm('','',x.date,{manualTitle:m.manualTitle,trainer:x.trainer,minutes:Math.max(5,Math.round(x.minutes/Math.max(1,count))),notes:x.objective,planId:id,audience:x.audience||x.service,objective:x.objective,specificObjectives:x.specificObjectives,behavioralObjectives:x.behavioralObjectives});}}
- else if(op==='plan-catalogue'){const x=opItems('plans').find(x=>x.id===id),index=Number(b.dataset.index),m=x&&opPlanModules(x)[index];if(m?.manualTitle)customCourseForm({title:m.manualTitle,audience:x.audience||x.service,onCancel:()=>{close();opNavigate('plans',id);},onCreated:async courseId=>{const p=opItems('plans').find(p=>p.id===id);if(!p){close();return;}const modules=opPlanModules(p);if(!modules[index]?.manualTitle){close();toast('Module ajouté au catalogue. Rechargez la fiche pour le rattacher.');return;}modules[index]={courseId,sessionId:'',manualTitle:''};if(await save(()=>{},'Référencer le module dans l’activité',{academyCommand:{action:'ops-save',collection:'plans',id,value:{...p,modules}}})){close();opNavigate('plans',id);toast('Module ajouté au catalogue et rattaché à l’activité.');}else{close();opNavigate('plans',id);toast('Module créé dans le catalogue. Rattachez-le en modifiant l’activité.');}}});}
+ else if(op==='plan-catalogue'){const x=opItems('plans').find(x=>x.id===id),index=Number(b.dataset.index),m=x&&opPlanModules(x)[index];if(m?.manualTitle)customCourseForm({title:m.manualTitle,audience:x.audience||x.service,onCancel:()=>{close();opNavigate('plans',id);},onCreated:async courseId=>{const p=opItems('plans').find(p=>p.id===id);if(!p){close();return;}const modules=opPlanModules(p);if(!modules[index]?.manualTitle){close();savedNotice('Module ajouté au catalogue. Rechargez la fiche pour le rattacher.','Catalogue de formations',()=>openCourse(courseId));return;}modules[index]={courseId,sessionId:'',manualTitle:''};if(await save(()=>{},'Référencer le module dans l’activité',{academyCommand:{action:'ops-save',collection:'plans',id,value:{...p,modules}}})){close();opNavigate('plans',id);savedNotice('Module ajouté au catalogue et rattaché à l’activité.','Formations → Mini-plan de formation',opHref('plans',id));}else{close();opNavigate('plans',id);savedNotice('Module créé dans le catalogue. Rattachez-le en modifiant l’activité.','Catalogue de formations',()=>openCourse(courseId));}}});}
  else if(op==='trainer-from')opForm('trainers','',{name});
  else if(op==='j7'){const saved=opItems('followups').find(f=>f.recordId===id);opForm('followups',saved?.id||'',{recordId:id});}
  else if(op==='reset'){delete opFilters[key];render();}
@@ -692,5 +693,5 @@ document.addEventListener('click',async ev=>{
  else if(op==='export-feedback')opExport(opItems('feedback').map(x=>({...Object.fromEntries(OP_FEEDBACK_COLS.map((k,i)=>[OP_FEEDBACK_LABELS[i],x[k]])),'Salarié concerné':x.employeeId?opEmployeeLabel(emp(x.employeeId)):'','Intervenant saisi manuellement':x.manualPersonName||'','Fonction / métier':x.manualPersonRole||'','Société / organisme':x.manualPersonOrganization||''})),'Retours_patient_CDL_'+today(),'Retours');
  else if(op==='feedback-template')opFeedbackTemplate();
  else if(op==='import-feedback')opFeedbackImport();
- else if(op==='confirm-feedback'&&opImportDraft){b.disabled=true;if(await save(()=>{},'Import retours patient',{academyCommand:{action:'ops-import-feedback',rows:opImportDraft}})){opImportDraft=null;close();go('experience');render();toast('Retours fiables enregistrés sans doublons.');}else if(b.isConnected)b.disabled=false;}
+ else if(op==='confirm-feedback'&&opImportDraft){b.disabled=true;if(await save(()=>{},'Import retours patient',{academyCommand:{action:'ops-import-feedback',rows:opImportDraft}})){opImportDraft=null;close();go('experience');render();savedNotice('Retours fiables enregistrés sans doublons.','Expérience patient → Registre des retours','#experience');}else if(b.isConnected)b.disabled=false;}
 });
