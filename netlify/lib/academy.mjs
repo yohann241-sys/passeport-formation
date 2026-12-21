@@ -1,3 +1,4 @@
+import {cancelTrainingRecord} from './record-cancellation.mjs';
 import {attendanceCorrection} from './attendance-corrections.mjs';
 import {applyOperationalCommand} from '../../shared/operations.mjs';
 import {updateMeeting} from './meetings.mjs';
@@ -89,6 +90,7 @@ export async function academyCommand(client,current,input,actor){
   next.audit=[...next.audit,{id:stamp.id,at,actorId:actor.id,text:'Émargement activité · '+input.action}].slice(-500);
   return validateDocument(next);
  }
+ if(input?.action==='record-cancel'){cancelTrainingRecord(next,input,stamp,actor);return validateDocument(next);}
  if(input?.action==='attendance-correct'){attendanceCorrection(next,input,stamp,actor,all,today);archiveChangedSignatures(next);return validateDocument(next);}
  switch(input?.action){
   case 'meeting-save':

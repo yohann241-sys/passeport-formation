@@ -377,3 +377,17 @@ test('Planification : option de module hors catalogue sur chaque ligne, titre ob
  const value=run("opPlanSessionValue(plan,freeCourse.id,'sfree','Confirmée','Formateur','2026-01-05')");
  assert.equal(value.modules.length,2);assert.equal(value.modules[1].courseId,'HC-1234567890ABCDEF');assert.equal(value.modules[1].sessionId,'sfree');assert.equal(value.modules[1].manualTitle,'');
 });
+
+test('module individuel : annulation réservée à l’Académie, motif et archive dans le passeport',async()=>{
+ const ctx=await interfaceContext();
+ vm.runInContext(`authUser={role:'admin',academy:true};state=blankState();
+ state.employees=[{id:'e',nom:'TEST',prenom:'Agent',matricule:'M1',service:'Accueil',skills:[]}];
+ state.records=[{id:'r',employeeId:'e',courseId:'F01',decision:'Proposée',attendance:{},evaluations:{},createdDate:'2025-01-02'}];
+ `,ctx);
+ assert.match(vm.runInContext('recordCard(state.records[0])',ctx),/Annuler le module/);
+ vm.runInContext("openRecordCancellation('r')",ctx);
+ const modal=vm.runInContext("document.querySelector('#modal-body').innerHTML",ctx);assert.match(modal,/Motif de l’annulation/);assert.match(modal,/required/);assert.match(modal,/Confirmer l’annulation/);
+ vm.runInContext(`state.academyData={cancelledTrainings:[{employeeId:'e',courseTitle:'Module test',reason:'<erreur>',at:'2026-12-21T10:00:00Z',actorName:'Académie',record:state.records[0]}]};employeeTab='history';`,ctx);
+ assert.match(vm.runInContext("employeeView('e')",ctx),/Modules annulés · 1/);assert.match(vm.runInContext("employeeView('e')",ctx),/&lt;erreur&gt;/);
+ vm.runInContext("authUser={role:'manager',academy:false}",ctx);assert.doesNotMatch(vm.runInContext('recordCard(state.records[0])',ctx),/Annuler le module/);assert.equal(vm.runInContext("cancelledTrainingHistory('e')",ctx),'');
+});

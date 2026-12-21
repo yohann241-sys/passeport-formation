@@ -24,7 +24,8 @@ export async function attachExternalCertificate(client,current,input,actor){
 }
 
 export async function externalCertificateResponse(client,doc,actor,id){
- const r=doc.records.find(r=>r.externalCertificate?.id===id||r.certificateHistory?.some(c=>c.id===id)),employee=doc.employees.find(e=>e.id===r?.employeeId);
+ const matches=r=>r.externalCertificate?.id===id||r.certificateHistory?.some(c=>c.id===id);
+ const r=doc.records.find(matches)||(actor.academy?doc.academyData?.cancelledTrainings?.map(x=>x.record).find(matches):null),employee=doc.employees.find(e=>e.id===r?.employeeId);
  const allowed=r&&employee&&(['admin','dch','academie'].includes(actor.role)||inScope(doc,actor,employee));
  if(!allowed)fail('Certificat introuvable ou inaccessible.',404);
  const {rows:[file]}=await client.query('SELECT record_id,file_name,mime_type,file_bytes FROM walyah_passport_v3_certificates WHERE id=$1',[id]);

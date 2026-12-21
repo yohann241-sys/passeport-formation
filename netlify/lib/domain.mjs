@@ -205,7 +205,7 @@ function authorize(op,current,next,actor){
  if(collection==='records'){
  const employee=next.employees.find(e=>e.id===(a||b)?.employeeId)||current.employees.find(e=>e.id===(a||b)?.employeeId);
  if(!privileged)fail('Ce salarié ne relève pas de votre périmètre.',403);
- if(!a){if(actor.role!=='admin')fail('La suppression d’un parcours est réservée à l’administrateur.',403);return}
+ if(!a)fail('Utilisez l’annulation du module dans le passeport individuel (Académie).',403);
  if(!equal(a.externalCertificate,b?.externalCertificate)||!equal(a.certificateHistory,b?.certificateHistory))fail('Utilisez l’ajout sécurisé pour modifier les certificats joints.',403);
  stampRequestDates(a,b,actor,today());
  if(!b){if(Object.values(a.attendance||{}).includes('Retiré'))fail('Utilisez la correction dédiée pour retirer un participant.');if(Object.keys(a.evaluations||{}).length)fail('Les évaluations doivent être saisies séparément après création du parcours.');a.evaluationHistory=[];a.proposer=actor.name;a.proposerRole=actor.role==='dch'?'DCH':actor.role==='academie'?'Académie':actor.role==='manager'?'Manager':'Administration';return}
