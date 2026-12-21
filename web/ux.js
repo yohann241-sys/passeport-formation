@@ -87,6 +87,7 @@ function messageForm(recipient='',subject=''){
 }
 async function openMessage(id){const m=state.messages.find(x=>x.id===id);if(!m)return;const me=authUser?.id||'demo';if(!m.readBy.includes(me)){await readChannelReceipt('messages',[id]);render();}modal(m.subject,`<div class="message-meta"><strong>${esc(m.senderName)}</strong><span>${esc(ROLE_LABELS[m.senderRole]||m.senderRole)} · ${esc(new Date(m.createdAt).toLocaleString('fr-FR'))}</span><span>À : ${esc(messageAudience(m))}</span></div><div class="message-body">${esc(m.body)}</div><div class="form-actions">${btn('Fermer','close')}${m.senderId!==me?btn('Répondre','message-reply','primary',`data-id="${m.id}"`):''}</div>`,'MESSAGERIE INTERNE');}
 let noticeFilter='all',noticeTheme='all';
+const selectedNotificationIds=new Set();
 function notificationTheme(n){
  if(n.category)return n.category;
  if(n.view==='messages')return 'Messages';
@@ -103,10 +104,33 @@ function notificationsView(){
  const themes=[...new Set(all.map(notificationTheme))];
  if(noticeTheme!=='all'&&!themes.includes(noticeTheme))noticeTheme='all';
  const filtered=all.filter(n=>(noticeFilter==='all'||(noticeFilter==='unread'?unread(n):!unread(n)))&&(noticeTheme==='all'||notificationTheme(n)===noticeTheme));
- const groups=[...new Set(filtered.map(notificationTheme))];
- return heading('Notifications','Retrouvez les alertes de votre périmètre, classées par sujet.',unreadNotifications()?btn('Tout marquer comme lu','notification-read-all'):'','CENTRE DE NOTIFICATIONS')+
+ const shown=new Set(filtered.map(n=>n.id));for(const id of selectedNotificationIds)if(!shown.has(id))selectedNotificationIds.delete(id);
+ const groups=[...new Set(filtered.map(notificationTheme))],count=selectedNotificationIds.size;
+ return heading('Notifications','Retrouvez les alertes de votre périmètre, classées par sujet.',(unreadNotifications()?btn('Tout marquer comme lu','notification-read-all'):'')+(all.length?btn('Tout effacer','notification-delete-all','danger'):'') ,'CENTRE DE NOTIFICATIONS')+
  `<div class="notice-toolbar"><div class="tabs">${[['all','Toutes',all.length],['unread','Non lues',all.filter(unread).length],['read','Lues',all.filter(n=>!unread(n)).length]].map(([k,l,c])=>`<button data-action="notice-filter" data-filter="${k}" class="${noticeFilter===k?'active':''}" aria-pressed="${noticeFilter===k}">${l} (${c})</button>`).join('')}</div><label>Thématique <select class="control" id="notice-theme"><option value="all">Toutes les thématiques</option>${themes.map(t=>`<option value="${esc(t)}" ${noticeTheme===t?'selected':''}>${esc(t)} (${all.filter(n=>notificationTheme(n)===t&&unread(n)).length} non lue(s))</option>`).join('')}</select></label></div>`+
- (groups.map(theme=>`<section class="panel notice-group"><div class="panel-head"><h2>${esc(theme)}</h2>${pill(filtered.filter(n=>notificationTheme(n)===theme&&unread(n)).length+' non lue(s)',filtered.some(n=>notificationTheme(n)===theme&&unread(n))?'red':'green')}</div>${filtered.filter(n=>notificationTheme(n)===theme).map(n=>`<button class="message-row ${unread(n)?'unread':''}" data-action="notification-open" data-id="${esc(n.id)}"><span class="message-avatar">${icon(n.view==='messages'?'message':'bell')}</span><span><strong>${esc(n.title)}</strong><span class="message-excerpt">${esc(n.text)}</span></span><time>${esc(new Date(n.createdAt).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Libreville'}))}</time>${icon('chevron')}</button>`).join('')}</section>`).join('')||`<section class="panel">${empty('Aucune notification à afficher.','Les nouvelles alertes apparaissent automatiquement dans ce centre.')}</section>`);
+ (filtered.length?`<div class="notice-selection"><label><input type="checkbox" id="notice-select-all" ${count===filtered.length?'checked':''}> Tout sélectionner (affichées)</label><span id="notice-selected-count" role="status">${count} sélectionnée(s)</span><button type="button" class="btn small danger" data-action="notification-delete-selected" ${count?'':'disabled'}>Effacer la sélection</button><small>Effacement personnel : les messages et dossiers d’origine restent disponibles.</small></div>`:'')+
+ (groups.map(theme=>`<section class="panel notice-group"><div class="panel-head"><h2>${esc(theme)}</h2>${pill(filtered.filter(n=>notificationTheme(n)===theme&&unread(n)).length+' non lue(s)',filtered.some(n=>notificationTheme(n)===theme&&unread(n))?'red':'green')}</div>${filtered.filter(n=>notificationTheme(n)===theme).map(n=>`<div class="notice-row"><input type="checkbox" class="notice-check" data-notice-select="${esc(n.id)}" aria-label="${esc('Sélectionner : '+n.title+' · '+n.text)}" ${selectedNotificationIds.has(n.id)?'checked':''}><button type="button" class="message-row ${unread(n)?'unread':''}" data-action="notification-open" data-id="${esc(n.id)}"><span class="message-avatar">${icon(n.view==='messages'?'message':'bell')}</span><span><strong>${esc(n.title)}</strong><span class="message-excerpt">${esc(n.text)}</span></span><time>${esc(new Date(n.createdAt).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Libreville'}))}</time>${icon('chevron')}</button><button type="button" class="btn small notice-delete" data-action="notification-delete" data-id="${esc(n.id)}" aria-label="${esc('Effacer : '+n.title+' · '+n.text)}">Effacer</button></div>`).join('')}</section>`).join('')||`<section class="panel">${empty('Aucune notification à afficher.','Les nouvelles alertes apparaissent automatiquement dans ce centre.')}</section>`);
+}
+function updateNoticeSelection(){
+ const boxes=$$('[data-notice-select]'),count=selectedNotificationIds.size,all=$('#notice-select-all'),number=$('#notice-selected-count'),button=$('[data-action=notification-delete-selected]');
+ if(all){all.checked=!!boxes.length&&count===boxes.length;all.indeterminate=count>0&&count<boxes.length;}
+ if(number)number.textContent=count+' sélectionnée(s)';
+ if(button)button.disabled=!count;
+}
+async function dismissNotifications(ids,{bulk=false}={}){
+ const visible=new Set((state.notifications||[]).map(n=>n.id)),selected=[...new Set(ids)].filter(id=>visible.has(id));
+ if(!selected.length)return false;
+ if(bulk&&!confirm('Effacer '+selected.length+' notification(s) de votre espace personnel ? Les messages et dossiers sources, ainsi que les notifications des autres utilisateurs, sont conservés.'))return false;
+ if(saving){toast('Un enregistrement est en cours. Réessayez dans un instant.');return false;}
+ if(demoMode){
+  if(!saveLocal(st=>{st.notifications=st.notifications.filter(n=>!selected.includes(n.id));},'Notifications effacées'))return false;
+ }else{
+  saving=true;
+  try{const result=await api({method:'POST',body:JSON.stringify({revision:cloudRevision,notificationReceipt:{kind:'notifications',action:'dismiss',ids:selected},description:'Effacement personnel des notifications'})});validateState(result.state);state=result.state;cloudRevision=result.revision;authUser=result.user;}
+  catch(e){if(e.status===401)clearWorkspace(e.message);else toast('Effacement non enregistré : '+e.message);return false;}finally{saving=false;}
+ }
+ for(const id of selected)selectedNotificationIds.delete(id);
+ refreshAlerts();render();toast(selected.length+' notification(s) effacée(s).');return true;
 }
 async function readChannelReceipt(kind,ids){
  const me=authUser?.id||'demo',unread=(state[kind]||[]).filter(n=>ids.includes(n.id)&&!n.readBy.includes(me)).map(n=>n.id);
@@ -135,8 +159,8 @@ async function openNotificationTarget(n){
  if(n.view==='academy'&&authUser?.academy&&findMeeting(id)){openMeeting(id);return;}
  toast('Ce sujet n’est plus disponible dans votre périmètre.');
 }
-document.addEventListener('change',ev=>{if(ev.target.id==='dashboard-role'){dashboardRole=ev.target.value;render();}if(ev.target.id==='notice-theme'){noticeTheme=ev.target.value;render();}});
-document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-action]');if(!t)return;switch(t.dataset.action){case 'message-new':messageForm();break;case 'message-open':await openMessage(t.dataset.id);break;case 'message-reply':{const m=state.messages.find(x=>x.id===t.dataset.id);const central=['dch','academie','direction'].includes(m.senderRole);messageForm(central?'role:'+m.senderRole:'email:'+m.senderEmail,'Re : '+m.subject);break;}case 'inbox-tab':inboxTab=t.dataset.tab;render();break;case 'notice-filter':noticeFilter=t.dataset.filter;render();break;case 'notification-read-all':if(await markNotifications(state.notifications.map(n=>n.id)))render();break;case 'notification-open':{const n=state.notifications.find(x=>x.id===t.dataset.id);if(!n)return;if(await markNotifications([n.id])){render();await openNotificationTarget(n);}break;}}});
+document.addEventListener('change',ev=>{if(ev.target.id==='dashboard-role'){dashboardRole=ev.target.value;render();}if(ev.target.id==='notice-theme'){noticeTheme=ev.target.value;selectedNotificationIds.clear();render();}if(ev.target.matches?.('[data-notice-select]')){const id=ev.target.dataset.noticeSelect;if(ev.target.checked)selectedNotificationIds.add(id);else selectedNotificationIds.delete(id);updateNoticeSelection();}if(ev.target.id==='notice-select-all'){selectedNotificationIds.clear();for(const box of $$('[data-notice-select]')){box.checked=ev.target.checked;if(box.checked)selectedNotificationIds.add(box.dataset.noticeSelect);}updateNoticeSelection();}});
+document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-action]');if(!t)return;switch(t.dataset.action){case 'message-new':messageForm();break;case 'message-open':await openMessage(t.dataset.id);break;case 'message-reply':{const m=state.messages.find(x=>x.id===t.dataset.id);const central=['dch','academie','direction'].includes(m.senderRole);messageForm(central?'role:'+m.senderRole:'email:'+m.senderEmail,'Re : '+m.subject);break;}case 'inbox-tab':inboxTab=t.dataset.tab;render();break;case 'notice-filter':noticeFilter=t.dataset.filter;selectedNotificationIds.clear();render();break;case 'notification-delete':await dismissNotifications([t.dataset.id]);break;case 'notification-delete-selected':await dismissNotifications([...selectedNotificationIds],{bulk:true});break;case 'notification-delete-all':await dismissNotifications(state.notifications.map(n=>n.id),{bulk:true});break;case 'notification-read-all':if(await markNotifications(state.notifications.map(n=>n.id)))render();break;case 'notification-open':{const n=state.notifications.find(x=>x.id===t.dataset.id);if(!n)return;if(await markNotifications([n.id])){render();await openNotificationTarget(n);}break;}}});
 
 function requestsDashboard(){
  if(['direction','collaborateur'].includes(realRole()))return '';

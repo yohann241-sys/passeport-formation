@@ -47,6 +47,12 @@ test('Rappels à échéance : stables, ciblés, reçus persistants, pas de rappe
  const id=visible.notifications[0].id,read=readChannel(d,visible,manager,{kind:'notifications',ids:[id]});
  const again=appendReminders({...read,notifications:[]},read,manager,'2026-11-02');assert.equal(again.notifications[0].id,id);assert.deepEqual(again.notifications[0].readBy,[manager.id]);
  assert.throws(()=>readChannel(d,{notifications:[]},other,{kind:'notifications',ids:[id]}),{status:403});
+ const dismissed=readChannel(read,again,manager,{kind:'notifications',ids:[id],action:'dismiss'});
+ assert.equal(appendReminders({...dismissed,notifications:[]},dismissed,manager,'2026-11-03').notifications.length,0);
+ assert.equal(appendReminders({...dismissed,notifications:[]},dismissed,admin,'2026-11-03').notifications.length,1);
+ assert.throws(()=>readChannel(d,{notifications:[]},other,{kind:'notifications',ids:[id],action:'dismiss'}),{status:403});
+ assert.deepEqual(readChannel(dismissed,{notifications:[]},manager,{kind:'notifications',ids:[id],action:'dismiss'}).notificationDismissals,dismissed.notificationDismissals);
+
  d.records[0].evaluations.dch={status:'Suivi clôturé'};
  assert.equal(appendReminders({...d,notifications:[]},d,admin,'2026-11-02').notifications.length,0);
 });

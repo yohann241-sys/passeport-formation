@@ -342,3 +342,12 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
 .rh-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;margin:18px 0 0}.rh-details>div{padding:12px 0;border-bottom:1px solid #ece5df;min-width:0}.rh-details dt{font-size:.78rem;color:#64748b;margin-bottom:5px}.rh-details dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 
 .rights-status{display:block;margin-top:4px;color:#5f5b56}.rights-tools+.rights-table{margin-top:4px}#rights-form input[readonly]{background:#f4f2ef;color:#555}
+
+/* Effacement personnel des notifications : ouvrir ou sélectionner sont deux gestes distincts. */
+.notice-selection{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px;margin-bottom:12px;border:1px solid var(--line);border-radius:10px;background:white}
+.notice-selection label{display:flex;align-items:center;gap:7px;font-size:13px}.notice-selection input,.notice-check{accent-color:var(--red);width:17px;height:17px;flex-shrink:0;cursor:pointer}
+.notice-selection small{color:var(--muted);font-size:11px;flex:1;min-width:180px}
+.notice-row{display:flex;align-items:center;gap:8px;padding:0 14px;background:white;border-bottom:1px solid #eee9e3}
+.notice-row .message-row{flex:1;min-width:0;width:auto;border:0;padding:13px 10px}.notice-row .message-row>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.notice-delete{flex-shrink:0;color:#a32634}.notice-delete:hover{background:#fff2f3}
+@media(max-width:620px){.notice-row{padding:0 8px;gap:6px}.notice-row .message-row{flex-wrap:wrap;gap:7px;padding:10px 6px}.notice-row .message-row time{margin-left:0;white-space:normal}.notice-row .message-avatar{width:30px;height:30px}.notice-selection small{flex-basis:100%}}

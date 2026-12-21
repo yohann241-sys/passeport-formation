@@ -50,6 +50,20 @@ test('API : demande administrateur, notification DCH, échange interne et synth�
   assert.equal((await receipt('notifications',[trainingNotice.id])).status,200);
   snapshot=await load();assert(snapshot.state.notifications.find(n=>n.id===trainingNotice.id).readBy.includes('m'));assert.equal(snapshot.state.employees[0].nom,'CONFIDENTIEL');
   assert.equal((await receipt('notifications',[notice.id])).status,403);
+  // Effacer une alerte ne donne aucun droit de suppression sur le dossier ou les autres comptes.
+  const dismiss=async(ids,kind='notifications',extra={})=>handler(request({revision:0,notificationReceipt:{kind,action:'dismiss',ids},...extra}));
+  assert.equal((await dismiss([trainingNotice.id,notice.id])).status,403);
+  assert.equal((await dismiss([trainingNotice.id], 'messages')).status,422);
+  assert.equal((await dismiss([trainingNotice.id], 'notifications',{operations:[{collection:'employees',id:'e1',after:null}]})).status,422);
+  assert.equal((await dismiss([trainingNotice.id])).status,200);
+  assert.equal((await dismiss([trainingNotice.id])).status,200); // réessai idempotent
+  snapshot=await load();assert(!snapshot.state.notifications.some(n=>n.id===trainingNotice.id));assert(!('notificationDismissals' in snapshot.state));assert.equal(snapshot.state.employees.length,1);
+  identity={id:'d',email:'dch@example.test',name:'DCH',roles:['dch']};snapshot=await load();
+  assert(snapshot.state.notifications.some(n=>n.id===trainingNotice.id));assert(!('notificationDismissals' in snapshot.state));
+  identity={id:'dg',email:'direction@example.test',name:'Direction',roles:['direction']};snapshot=await load();
+  assert.equal((await dismiss([notice.id])).status,200);snapshot=await load();assert.equal(snapshot.state.notifications.length,0);assert.equal(snapshot.state.messages.length,1);
+  assert(!('notificationDismissals' in snapshot.state));
+  identity={id:'m',email:'manager@example.test',name:'Manager',roles:['manager']};snapshot=await load();
   assert.equal((await handler(request({revision:snapshot.revision,operations:[]}))).status,403);
  }finally{await pg.close();}
 });

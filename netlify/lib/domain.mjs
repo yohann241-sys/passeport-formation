@@ -1,4 +1,4 @@
-import {createNotifications,appendReminders} from './notifications.mjs';
+import {createNotifications,appendReminders,dismissedNotifications} from './notifications.mjs';
 import {validateProtocol} from '../../shared/training-protocol.mjs';
 import {createHash} from 'node:crypto';
 import {inScope,managersFor} from './scope.mjs';
@@ -41,14 +41,15 @@ export function actorFor(user){
  return {id:user.id,email:lower(user.email),name:user.name||user.user_metadata?.full_name||user.userMetadata?.full_name||user.email,role,academy:isAcademy(user),readOnly:['manager','direction'].includes(role)};
 }
 export function visibleDocument(doc,actor){
- const channel=channelsFor(doc,actor);
+ const channel=channelsFor(doc,actor),dismissed=dismissedNotifications(doc,actor);
+ channel.notifications=channel.notifications.filter(n=>!dismissed.has(n.id));
  if(!actor.academy&&actor.role!=='direction'){
   const reports=new Set([...(doc.academyData?.sent||[]),...(doc.academyData?.operations?.reports||[])].map(r=>r.id));
   channel.messages=channel.messages.filter(m=>!reports.has(m.id));
   channel.notifications=channel.notifications.filter(n=>!reports.has(n.targetId));
  }
  if(actor.role==='direction'){channel.notifications=channel.notifications.filter(n=>n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));return {...emptyDocument(),...channel,analytics:summarizeDocument(doc,today())};}
- const {academyData,notificationReads,...common}=doc;
+ const {academyData,notificationReads,notificationDismissals,...common}=doc;
  if(['admin','dch','academie'].includes(actor.role))return appendReminders({...structuredClone(common),...(actor.academy?{academyData:structuredClone(academyData||{})}:{}),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel},doc,actor,today());
  const employees=doc.employees.filter(e=>inScope(doc,actor,e));
  const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));

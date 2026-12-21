@@ -7,6 +7,16 @@ const roles=['admin','dch','academie'];
 const email=v=>String(v||'').trim().toLowerCase();
 const staff=(doc,e,personal=true)=>({roles,emails:[...new Set([...managersFor(doc,e),...(personal?[e?.email]:[])].filter(Boolean).map(email))]});
 const label=e=>[e?.prenom,e?.nom].filter(Boolean).join(' ');
+// Effacement personnel : les notifications sources restent intactes pour les autres destinataires.
+export function dismissedNotifications(doc,actor){
+ return new Set((doc.notificationDismissals||[]).find(x=>x.userId===actor.id)?.ids||[]);
+}
+function pruneDismissals(doc){
+ if(!doc.notificationDismissals)return;
+ const retained=new Set((doc.notifications||[]).map(n=>n.id));
+ // Les rappels sont synthétiques et doivent rester effacés à échéance inchangée.
+ doc.notificationDismissals=doc.notificationDismissals.map(x=>({...x,ids:x.ids.filter(id=>retained.has(id)||id.startsWith('reminder:')||id.startsWith('ops-reminder:'))})).filter(x=>x.ids.length);
+}
 export function createNotifications(current,next,operations,actor){
  next.notifications??=[];
  const oldIds=new Set((current.notifications||[]).map(n=>n.id));
@@ -50,6 +60,7 @@ export function createNotifications(current,next,operations,actor){
  }
  // Les alertes anciennes sont conservées jusqu'à la limite du registre.
  if(next.notifications.length>15000)next.notifications=next.notifications.slice(-15000);
+ pruneDismissals(next);
 }
 export function extraNotificationOps(before,after){
  const out=[];
@@ -60,12 +71,15 @@ export function extraNotificationOps(before,after){
  return out;
 }
 export function appendReminders(visible,doc,actor,today){
+ const dismissed=dismissedNotifications(doc,actor);
+ visible.notifications=visible.notifications.filter(n=>!dismissed.has(n.id));
  if(!['admin','dch','academie','manager'].includes(actor.role))return visible;
  const reads=new Map((doc.notificationReads||[]).map(x=>[x.id,x.readBy]));
  const sessions=new Map(visible.sessions.map(s=>[s.id,s])),employees=new Map(visible.employees.map(e=>[e.id,e]));
  const push=(r,date,kind,title)=>{
   if(!date||date>today)return;
   const id='reminder:'+kind+':'+r.id+':'+date;
+  if(dismissed.has(id))return;
   visible.notifications.push({id,title,text:r.courseId+' · '+label(employees.get(r.employeeId))+' · '+date,category:'Évaluations et J+30',view:'evaluations',targetId:r.id,stage:'manager',createdAt:date+'T00:00:00Z',readBy:reads.get(id)||[]});
  };
  for(const r of visible.records){
@@ -76,7 +90,7 @@ export function appendReminders(visible,doc,actor,today){
  }
  if(actor.academy){
   const op=opsData(doc);
-  const alert=(id,date,collection,title,text,category,targetId)=>{const key='ops-reminder:'+id+':'+date;visible.notifications.push({id:key,title,text,category,view:'ops',targetId,opsCollection:collection,createdAt:date+'T00:00:00Z',readBy:reads.get(key)||[]});};
+  const alert=(id,date,collection,title,text,category,targetId)=>{const key='ops-reminder:'+id+':'+date;if(dismissed.has(key))return;visible.notifications.push({id:key,title,text,category,view:'ops',targetId,opsCollection:collection,createdAt:date+'T00:00:00Z',readBy:reads.get(key)||[]});};
   for(const o of op.observations||[])if(isMultiRound(o)&&o.roundStatus==='En cours')alert('ronde-'+o.id,o.date,'observations','Ronde en cours à terminer',o.title+' · '+o.points.length+' point(s)','Rondes quotidiennes',o.id);
   const coverage=interviewCoverage(doc,today);if(coverage.pending)alert('interviews-week',coverage.start,'interviews','Entretiens hebdomadaires à compléter',coverage.pending+' service(s) observé(s) à rencontrer ou compléter','Entretiens responsables d’unité','week:'+coverage.start);
   for(const a of op.actions||[])if(!finalAction(a)&&a.due<=today)alert(a.id,a.due,'actions','Action corrective à contrôler',a.title+' · '+a.service,'Actions correctives',a.id);
@@ -86,10 +100,21 @@ export function appendReminders(visible,doc,actor,today){
 }
 export function readChannel(current,visible,actor,input){
  const fail=(msg,status=422)=>{throw Object.assign(Error(msg),{status})};
- if(!input||!['notifications','messages'].includes(input.kind)||!Array.isArray(input.ids)||input.ids.length>15000||input.ids.some(id=>typeof id!=='string'||!id||id.length>400)||Object.keys(input).some(k=>!['kind','ids'].includes(k)))fail('Accusé de lecture invalide.');
+ if(!input||!['notifications','messages'].includes(input.kind)||!Array.isArray(input.ids)||input.ids.length>15000||input.ids.some(id=>typeof id!=='string'||!id||id.length>400)||Object.keys(input).some(k=>!['kind','ids','action'].includes(k))||input.action!==undefined&&!['read','dismiss'].includes(input.action)||input.action==='dismiss'&&input.kind!=='notifications')fail('Action de notification invalide.');
  const allowed=new Set(visible[input.kind].map(n=>n.id));
- if(input.ids.some(id=>!allowed.has(id)))fail('Ce contenu ne vous est pas accessible.',403);
- const next=structuredClone(current);next.notificationReads??=[];
+ const dismiss=input.action==='dismiss',already=dismiss?dismissedNotifications(current,actor):new Set();
+ if(input.ids.some(id=>!allowed.has(id)&&!already.has(id)))fail('Ce contenu ne vous est pas accessible.',403);
+ const next=structuredClone(current);
+ if(dismiss){
+  if(!input.ids.length)return next;
+  next.notificationDismissals??=[];
+  let entry=next.notificationDismissals.find(x=>x.userId===actor.id);
+  if(!entry){entry={userId:actor.id,ids:[]};next.notificationDismissals.push(entry);}
+  entry.ids=[...new Set([...entry.ids,...input.ids])];
+  pruneDismissals(next);
+  return next;
+ }
+ next.notificationReads??=[];
  const stored=new Map((next[input.kind]||[]).map(x=>[x.id,x]));
  const receipts=new Map(next.notificationReads.map(x=>[x.id,x]));
  for(const id of new Set(input.ids)){
