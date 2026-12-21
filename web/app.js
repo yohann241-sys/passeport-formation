@@ -20,8 +20,14 @@ const empty=(title,text,action='',label='')=>`<div class="empty"><div class="emp
 const options=(values,selected='',blank='')=>(blank?`<option value="">${esc(blank)}</option>`:'')+values.map(v=>{const [id,label]=Array.isArray(v)?v:[v,v];return `<option value="${esc(id)}" ${String(selected)===String(id)?'selected':''}>${esc(label)}</option>`}).join('');
 const field=(label,name,value='',type='text',required=false,extra='')=>{const input=`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${extra}>`;return `<label class="field"><span>${esc(label)}${required?' *':''}</span>${type==='password'?`<span class="password-control">${input}<button type="button" class="password-toggle" data-password-toggle aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></span>`:input}</label>`;};
 const textfield=(label,name,value='',required=false)=>`<label class="field full"><span>${esc(label)}${required?' *':''}</span><textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea></label>`;
+const IMAGING_AUDIENCE='Technicien d’imagerie';
+function audienceSuggestion(raw){
+ const label=String(raw||'').trim();
+ // Regrouper uniquement les libellés équivalents dans la liste, sans écraser les fiches.
+ return /^techniciens?\s+(?:d\s*['’ʼ]\s*|en\s+|de\s+l\s*['’ʼ]\s*)?imagerie$/i.test(label)?IMAGING_AUDIENCE:label;
+}
 function trainingAudienceField(name,value='',required=false,listId='training-audiences',disabled=false){
- const suggestions=[...new Set([...state.employees.map(e=>e.poste),...state.employees.map(e=>e.service),...courses().map(c=>c.audience)].map(x=>String(x||'').trim()).filter(x=>x&&x!=='Public cible à renseigner.'))].sort((a,b)=>a.localeCompare(b,'fr',{sensitivity:'base'}));
+ const suggestions=[...new Set([IMAGING_AUDIENCE,...state.employees.map(e=>e.poste),...state.employees.map(e=>e.service),...courses().map(c=>c.audience)].map(audienceSuggestion).filter(x=>x&&x!=='Public cible à renseigner.'))].sort((a,b)=>a.localeCompare(b,'fr',{sensitivity:'base'}));
  return field('Public cible',name,value,'text',required,`maxlength="500" list="${esc(listId)}" placeholder="Métiers, équipes ou catégories de participants" ${disabled?'disabled':''}`)+`<datalist id="${esc(listId)}">${suggestions.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>`;
 }
 function trainingObjectiveFields(v={},requireAudience=true){

@@ -6,9 +6,9 @@ import vm from 'node:vm';
 const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const prefix=source.slice(0,source.indexOf('const groups='));
 const modules=source.slice(source.indexOf('function occurrenceRow('),source.indexOf('function sessionManualRow('));
-function fixture(){
+function fixture(extraEmployees=[]){
  let seq=0;
- const ctx=vm.createContext({crypto:{randomUUID:()=>String(++seq).padStart(16,'0')},state:{employees:[{poste:'Technicien de laboratoire',service:'Laboratoire'},{poste:'Infirmier',service:'Laboratoire'},{poste:'',service:'Accueil'}]},courses:()=>[{id:'F01',title:'Test',audience:'Tous les salariés'},{id:'HC-X',title:'Libre',audience:'Public cible à renseigner.'}]});
+ const ctx=vm.createContext({crypto:{randomUUID:()=>String(++seq).padStart(16,'0')},state:{employees:[...extraEmployees,{poste:'Technicien de laboratoire',service:'Laboratoire'},{poste:'Infirmier',service:'Laboratoire'},{poste:'',service:'Accueil'}]},courses:()=>[{id:'F01',title:'Test',audience:'Tous les salariés'},{id:'HC-X',title:'Libre',audience:'Public cible à renseigner.'}]});
  vm.runInContext(prefix+modules+'\nthis.fields={trainingObjectiveFields,sessionModuleRow,sessionReadModule,sessionToggleManualModule,SESSION_MANUAL_COURSE};',ctx);
  return ctx.fields;
 }
@@ -25,7 +25,7 @@ test('le public cible hors catalogue est visible et propose les mêmes métiers,
  assert(!input.includes('disabled'));
  assert(!input.includes('required'));
  const other=trainingObjectiveFields();
- for(const value of ['Technicien de laboratoire','Infirmier','Laboratoire','Accueil','Tous les salariés']){
+ for(const value of ['Technicien d’imagerie','Technicien de laboratoire','Infirmier','Laboratoire','Accueil','Tous les salariés']){
   assert(html.includes('<option value="'+value+'">'));
   assert(other.includes('<option value="'+value+'">'));
  }
@@ -53,4 +53,16 @@ test('le passage hors catalogue active le champ et conserve la valeur sélection
  assert.equal(sessionReadModule(row).manualInput.audience,'Équipe extérieure');
  choice.value='F01';sessionToggleManualModule(row);
  assert.equal(panel.hidden,true);assert.equal(audience.disabled,true);
+});
+
+test('imagerie : suggestion unique, publics composés et saisie existante préservés',()=>{
+ const postes=["Technicien d'imagerie",' TECHNICIEN D’IMAGERIE ','Techniciens en imagerie','Technicien imagerie','Technicien d’imagerie et infirmiers'];
+ const {trainingObjectiveFields,sessionModuleRow,SESSION_MANUAL_COURSE}=fixture(postes.map(poste=>({poste})));
+ for(const html of [trainingObjectiveFields({audience:postes[0]}),sessionModuleRow(SESSION_MANUAL_COURSE,occurrences,false,[],{audience:postes[0]})]){
+  const values=Array.from(html.matchAll(/<option value="([^"]*)"><\/option>/g),m=>m[1]);
+  assert.equal(values.filter(v=>v==='Technicien d’imagerie').length,1);
+  assert(!postes.slice(0,4).some(poste=>values.includes(poste.trim().replace("'","&#39;"))));
+  assert(values.includes(postes[4]));
+  assert(html.includes('value="Technicien d&#39;imagerie"'));
+ }
 });
