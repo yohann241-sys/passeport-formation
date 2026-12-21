@@ -579,11 +579,11 @@ function opReportingView(id){
  if(!opCan())return '';
  if(id?.startsWith('report:')){
   const r=opItems('reports').find(r=>r.id===id.slice(7));if(!r)return opNotFound();
-  return heading('Rapport transmis',fmt(r.start)+' – '+fmt(r.end),opLink('Retour','#reporting')+`<button class="btn" data-op="print-report" data-id="${esc(r.id)}">Imprimer / PDF</button>`,'REPORTING DIRECTION')+`<section class="panel"><div class="op-report-text">${esc(r.body)}</div></section>`;
+  return heading('Rapport transmis',fmt(r.start)+' – '+fmt(r.end),opLink('Retour','#reporting')+`<button class="btn" data-op="print-report" data-id="${esc(r.id)}">Imprimer / PDF</button>`,'REPORTING DIRECTION')+`<section class="panel">${r.requiresRevision?'<p class="note warn">Archive de la transmission initiale : une session a été supprimée. Une nouvelle synthèse actualisée est disponible dans Reporting.</p>':''}<div class="op-report-text">${esc(r.body)}</div></section>`;
  }
  const M=opModel(),m=M.operationalSummary(state,today(),opWeek||today()),actions='<button class="btn primary" data-op="send-report">Préparer et transmettre</button><button class="btn" data-op="export-report">Export Excel</button><button class="btn" data-op="print-report">Imprimer / PDF</button>';
  return heading('Reporting Direction','Synthèse hebdomadaire du pilotage. Les indicateurs proviennent des registres enregistrés.',actions,'PILOTAGE OPÉRATIONNEL')+opWeekControl(m)+opTabs('reporting',[['','Synthèse opérationnelle'],['formation','Rapport formation','#academy/week'],['archives','Archives formation','#academy/archive']], '')+
- `<section class="panel op-report-text">${esc(M.reportBody(m,'À compléter lors de la transmission.'))}</section><div class="op-two">${opBars('Anomalies par thématique',m.byTheme)}${opBars('Retours par canal',m.byChannel)}</div><section class="panel"><h2>Rapports transmis à la Direction</h2>${opList([...opItems('reports')].reverse(),'reports',{title:r=>'Semaine du '+fmt(r.start),meta:r=>fmt(r.start)+' – '+fmt(r.end)+' · Transmis le '+new Date(r.createdAt).toLocaleDateString('fr-FR')})}</section>`;
+ `<section class="panel op-report-text">${esc(M.reportBody(m,'À compléter lors de la transmission.'))}</section><div class="op-two">${opBars('Anomalies par thématique',m.byTheme)}${opBars('Retours par canal',m.byChannel)}</div><section class="panel"><h2>Rapports transmis à la Direction</h2>${opList([...opItems('reports')].reverse(),'reports',{title:r=>'Semaine du '+fmt(r.start),meta:r=>fmt(r.start)+' – '+fmt(r.end)+' · Transmis le '+new Date(r.createdAt).toLocaleDateString('fr-FR')+(r.requiresRevision?' · À actualiser':'')})}</section>`;
 }
 function opReportForm(){
  const m=opModel().operationalSummary(state,today(),opWeek||today());

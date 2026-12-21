@@ -234,6 +234,7 @@ function authorize(op,current,next,actor){
  if(collection==='employees'&&!a)fail('Utilisez la suppression groupée des dossiers employés.',403);
  if(!privileged)fail('Cette opération nécessite un rôle DCH ou Académie.',403);
  if(collection==='legacyArchive'&&actor.role!=='admin'&&actor.role!=='dch')fail('La reprise d’archives est réservée à la DCH.',403);
+ if(collection==='sessions'&&b&&!a)fail('Utilisez la suppression sécurisée de session réservée à l’Académie.',403);
  if(collection==='sessions'&&b){
   if(a&&b.batchId&&b.batchId!==a.batchId)fail('Le rattachement de la planification est verrouillé.');
   // Un participant manuel ayant signé ne peut pas être effacé, déplacé ni déclaré absent par une édition de session.
