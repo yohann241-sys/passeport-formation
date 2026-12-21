@@ -84,6 +84,8 @@ test('Activité multi-modules : catalogue, saisie libre, sessions distinctes et 
  assert.throws(()=>model(d,'plans',{...plan,modules,status:'Réalisée',notes:'Fait'}),/session associée doit être réalisée/);
  d.sessions[1].status='Réalisée';
  assert.throws(()=>model(d,'plans',{...plan,modules,status:'Réalisée'}),/résultat/);
+ assert.throws(()=>model(d,'plans',{...plan,modules,status:'Réalisée',notes:'Procédure locale traitée'},row.id),/émargement/);
+ row.attendanceParticipants=[{id:'p',name:'Participant fictif',signature:{id:'mock-signature',at:day}}];
  model(d,'plans',{...plan,modules,status:'Réalisée',notes:'Procédure locale traitée'},row.id);
  assert.equal(row.status,'Réalisée');assert.equal(row.modules.length,3);
  model(d,'plans',{...plan,courseId:'F01',sessionId:'s'},row.id);assert.equal(row.modules.length,3);
@@ -91,10 +93,18 @@ test('Activité multi-modules : catalogue, saisie libre, sessions distinctes et 
  assert.deepEqual(planModules({courseId:'F01',sessionId:'s'}),[{courseId:'F01',sessionId:'s',manualTitle:''}]);
  model(d,'plans',{...plan,courseId:'F01',sessionId:'s'});assert.equal(opsData(d).plans[1].modules.length,1);
 });
+test('Objectifs de formation : public, objectifs distincts et conservation des anciennes valeurs',()=>{
+ const d=emptyDocument(),plan={date:day,service:'Laboratoire',title:'Rigueur',type:'Formation',minutes:90,objective:'Renforcer la qualité',status:'Planifiée',audience:'Techniciens de laboratoire',specificObjectives:'Appliquer la procédure\nTracer la non-conformité',behavioralObjectives:'Signaler sans dissimulation'};
+ model(d,'plans',plan);const row=opsData(d).plans[0];
+ assert.equal(row.audience,plan.audience);assert.equal(row.specificObjectives,plan.specificObjectives);assert.equal(row.behavioralObjectives,plan.behavioralObjectives);
+ const {audience,specificObjectives,behavioralObjectives,...legacy}=plan;model(d,'plans',{...legacy,objective:'Améliorer la qualité'},row.id);
+ assert.equal(row.audience,audience);assert.equal(row.specificObjectives,specificObjectives);assert.equal(row.behavioralObjectives,behavioralObjectives);
+ assert.throws(()=>model(d,'plans',{...plan,specificObjectives:'x'.repeat(2501)}),/objectifs pédagogiques spécifiques/);
+});
 test('API : pilotage persistant, notifications privées, contrôles côté serveur, Direction destinataire du seul rapport',async()=>{
  const pg=new PGlite();
  try{
-  await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
+  for(const migration of ['20261028000100_passport_v3','20261217000100_attendance'])await pg.exec(await readFile(new URL('../netlify/database/migrations/'+migration+'.sql',import.meta.url),'utf8'));
   let user={id:'a',roles:['academie'],email:'a@example.test',name:'Académie'};
   const handler=createHandler({getUser:async()=>user,getDatabase:()=>({pool:{connect:async()=>({query:(...args)=>pg.query(...args),release(){}})}})});
   const origin='https://passeportcdl.netlify.app';let revision=0;
@@ -107,10 +117,25 @@ test('API : pilotage persistant, notifications privées, contrôles côté serve
   const action=s.academyData.operations.actions[0];assert(s.notifications.some(n=>n.targetId===action.id&&n.id.startsWith('ops-reminder:')));
   s=await write('feedback',{...feedback,personMode:'manual',manualPersonName:'Intervenant externe fictif',manualPersonRole:'Prestataire',manualPersonOrganization:'Société test'});
   assert.equal(s.academyData.operations.feedback[0].manualPersonName,'Intervenant externe fictif');assert.equal(s.employees.length,0);
-  s=await write('plans',{date:day,service:'Accueil',title:'Atelier combiné',type:'Formation',minutes:90,objective:'Appliquer les consignes',status:'Planifiée',modules:[{courseId:'F01'},{courseId:'F02'},{manualTitle:'Module spécifique'}]});
+  s=await write('plans',{date:day,service:'Accueil',title:'Atelier combiné',type:'Formation',minutes:90,trainer:'Formateur test',audience:'Agents accueil',objective:'Appliquer les consignes',specificObjectives:'Expliquer',behavioralObjectives:'Écouter',status:'Planifiée',modules:[{courseId:'F01'},{courseId:'F02'},{manualTitle:'Module spécifique'}]});
   assert.equal(s.academyData.operations.plans[0].modules.length,3);
+  const plan=s.academyData.operations.plans[0],planId=plan.id;
+  await api({academyCommand:{action:'ops-save',collection:'plans',id:planId,value:{...plan,status:'Réalisée',notes:'Terminé'}}},422);
+  s=await api({academyCommand:{action:'plan-attendance-add',planId,people:[{name:'Participant test',service:'Organisme test'},{name:'Absent test',service:'Organisme test'}]}});
+  const roster=s.academyData.operations.plans[0].attendanceParticipants,mark={action:'plan-attendance-sign',planId,personId:roster[0].id,ink:[[[10,10],[40,90],[60,80],[70,30]]]};
+  await api({academyCommand:{...mark,ink:[]}},422);
+  s=await api({academyCommand:mark});const sig=s.academyData.operations.plans[0].attendanceParticipants[0].signature;
+  assert(sig.id);assert(!JSON.stringify(s).includes('[[10,10]'));
+  await api({academyCommand:mark},422);
+  await api({academyCommand:{action:'ops-save',collection:'plans',id:planId,value:{...plan,date:'2025-12-14'}}},422);
+  await api({academyCommand:{action:'ops-save',collection:'plans',id:planId,value:{...plan,status:'Réalisée',notes:'Terminé'}}},422);
+  s=await api({academyCommand:{action:'plan-attendance-absence',planId,personId:roster[1].id,absent:true}});
+  s=await write('plans',{...s.academyData.operations.plans[0],status:'Réalisée',notes:'Terminé'},planId);
+  assert.equal(s.academyData.operations.plans[0].status,'Réalisée');assert.equal(s.academyData.operations.plans[0].specificObjectives,'Expliquer');
+  const sigRequest=()=>handler(new Request(origin+'/api/passport?signature='+sig.id));
+  assert.match(await (await sigRequest()).text(),/<path/);
   s=await api({academyCommand:{action:'ops-report',day,notes:'Synthèse non nominative'}});assert.equal(s.academyData.operations.reports.length,1);
-  user={id:'m',roles:['manager'],email:'manager@example.test',name:'Manager'};s=await api();assert.equal(s.academyData,undefined);assert(!s.notifications.some(n=>n.view==='ops'));await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
+  user={id:'m',roles:['manager'],email:'manager@example.test',name:'Manager'};s=await api();assert.equal(s.academyData,undefined);assert(!s.notifications.some(n=>n.view==='ops'));assert.equal((await sigRequest()).status,403);await api({academyCommand:mark},403);await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
   user={id:'d',roles:['direction'],email:'direction@example.test',name:'Direction'};s=await api();assert.equal(s.academyData,undefined);assert.equal(s.messages.length,1);assert.match(s.messages[0].subject,/Pilotage opérationnel/);assert(!s.messages[0].body.includes(obs.notes));assert(!JSON.stringify(s).includes('Intervenant externe fictif'));assert(s.notifications.some(n=>n.view==='messages'));await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
   user={id:'rh',roles:['dch'],email:'rh@example.test',name:'DCH'};s=await api();assert.equal(s.academyData,undefined);assert.equal(s.messages.length,0);await api({academyCommand:{action:'ops-save',collection:'observations',value:obs}},403);
   user={id:'a',roles:['academie'],email:'a@example.test',name:'Académie'};s=await api();assert.equal(s.academyData.operations.observations[0].id,observation.id);assert.equal(s.academyData.operations.reports.length,1);assert.equal(s.academyData.operations.feedback[0].manualPersonOrganization,'Société test');assert.equal(s.academyData.operations.plans[0].modules[2].manualTitle,'Module spécifique');

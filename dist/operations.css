@@ -148,3 +148,9 @@
 .op-plan-module>button{margin-top:20px}
 .op-plan-module [data-plan-manual]{align-items:end}
 @media(max-width:600px){.op-plan-module{flex-wrap:wrap}.op-plan-module>.form-grid{flex-basis:100%}.op-plan-module>button{margin-top:0}}
+
+/* Objectifs pédagogiques multilignes, y compris dans les programmes du catalogue. */
+.op-plan-module-panel>.form-grid{margin-top:10px}
+.op-plan-module-panel>.form-grid>label:first-child{grid-column:1/-1}
+.op-plan-module-panel textarea{min-height:76px;resize:vertical}
+.detail-block p{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -261,6 +261,16 @@ test('Activités de formation : affichage multi-modules et rattachement sans éc
  let v=run("opPlanSessionValue(opItems('plans')[0],'F02','s2','Planifiée','Test','2025-12-16')");
  assert.equal(v.modules.length,3);assert.equal(v.modules[0].sessionId,'s');assert.equal(v.modules[1].sessionId,'s2');assert.equal(v.modules[2].manualTitle,'Module local <test>');assert.equal(v.status,'Planifiée');assert.equal(v.date,'2025-12-15');
 });
+test('Activité : public et objectifs distincts, feuille d’émargement individuelle',async()=>{
+ const ctx=await interfaceContext(),run=source=>vm.runInContext(source,ctx);
+ run(`authUser={id:'a',role:'admin',academy:true};state=blankState();state.employees=[{id:'e',nom:'Test',prenom:'Exemple',poste:'Technicien laboratoire',service:'Laboratoire',matricule:'001'}];state.academyData={operations:{plans:[{id:'p',date:'2025-12-15',service:'Laboratoire',title:'Qualité',trainer:'Formateur test',type:'Formation',minutes:90,objective:'Rigueur',audience:'Techniciens laboratoire',specificObjectives:'Suivre la procédure',behavioralObjectives:'Signaler les erreurs',status:'Planifiée',modules:[],attendanceParticipants:[{id:'r',name:'Exemple Test',employeeId:'e',service:'Laboratoire'}],updatedAt:'2025-12-15T09:00:00Z'}]}};`);
+ const form=run("trainingObjectiveFields(opItems('plans')[0])");
+ assert.match(form,/Public cible/);assert.match(form,/Objectif général/);assert.match(form,/Objectifs pédagogiques spécifiques/);assert.match(form,/Objectifs comportementaux/);assert.match(form,/Suivre la procédure/);
+ const detail=run("opDetails('plans','p')");assert.match(detail,/Signaler les erreurs/);assert.match(detail,/Ouvrir la feuille d’émargement/);
+ let sheet=run("opPlanAttendanceSheet(opItems('plans')[0])");assert.match(sheet,/Exemple Test/);assert.match(sheet,/Signer/);assert.match(sheet,/Ajouter des participants/);assert.match(sheet,/1 en attente/);
+ run("opItems('plans')[0].attendanceParticipants[0].signature={id:'sig-test',at:'2025-12-15T09:00:00Z'}");
+ sheet=run("opPlanAttendanceSheet(opItems('plans')[0])");assert.match(sheet,/signature=sig-test/);assert.match(sheet,/Émargement complet/);assert.doesNotMatch(sheet,/>Signer<\/button>/);
+});
 
 test('Interface invitations · bouton visible uniquement à l’Académie, sélection du salarié et profils',async()=>{
  const ctx=await interfaceContext();const run=source=>vm.runInContext(source,ctx);

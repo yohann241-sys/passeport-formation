@@ -21,7 +21,7 @@ function checkInk(ink){
  if(points<4||length<25)invalid();
 }
 export async function signatureResponse(client,doc,actor,id){
- if(!actor.academy||!(doc.academyData?.signatures?.some(s=>s.id===id)||doc.academyData?.meetings?.some(m=>m.participants.some(p=>p.signature?.id===id))))fail('Signature inaccessible.',403);
+ if(!actor.academy||!(doc.academyData?.signatures?.some(s=>s.id===id)||doc.academyData?.meetings?.some(m=>m.participants.some(p=>p.signature?.id===id))||doc.academyData?.operations?.plans?.some(p=>p.attendanceParticipants?.some(r=>r.signature?.id===id))))fail('Signature inaccessible.',403);
  const {rows:[row]}=await client.query('SELECT strokes FROM walyah_attendance_ink WHERE id=$1',[id]);
  if(!row)fail('Signature introuvable.',404);
  checkInk(row.strokes);
@@ -50,6 +50,42 @@ export async function academyCommand(client,current,input,actor){
   const result=applyOperationalCommand(next,input,actor,today,stamp,official);
   next.audit=[...next.audit,{id:stamp.id,at,actorId:actor.id,text:'Pilotage opérationnel · '+input.action+(input.collection?' · '+input.collection:'')}].slice(-500);
   if(result.report)return applyOperations(next,[{collection:'messages',id:stamp.id,before:null,after:result.report}],actor,'Transmission du pilotage opérationnel à la Direction');
+  return validateDocument(next);
+ }
+ if(typeof input?.action==='string'&&input.action.startsWith('plan-attendance-')){
+  const plan=data.operations?.plans?.find(p=>p.id===input.planId);
+  if(!plan)fail('Activité de formation introuvable.',404);
+  if(plan.status==='Annulée')fail('Cette activité est annulée.');
+  const people=plan.attendanceParticipants??=[];
+  if(input.action==='plan-attendance-add'){
+   if(!Array.isArray(input.people)||!input.people.length||people.length+input.people.length>500)fail('Choisissez entre 1 et 500 participants.');
+   for(const raw of input.people){
+    if(!raw||typeof raw!=='object')fail('Participant invalide.');
+    const e=raw.employeeId&&next.employees.find(e=>e.id===raw.employeeId);
+    if(raw.employeeId&&!e)fail('Collaborateur introuvable.');
+    const name=e?[e.nom,e.prenom].filter(Boolean).join(' '):raw.name,service=e?e.service||'':raw.service||'';
+    if(typeof name!=='string'||!name.trim()||name.length>160||typeof service!=='string'||service.length>160)fail('Champ invalide : nom et prénom du participant ou service.');
+    if(people.some(p=>e?p.employeeId===e.id:!p.employeeId&&p.name.toLocaleLowerCase('fr')===name.trim().toLocaleLowerCase('fr')&&p.service.toLocaleLowerCase('fr')===service.trim().toLocaleLowerCase('fr')))fail('Ce participant figure déjà sur la feuille.');
+    people.push({id:randomUUID(),employeeId:e?.id||'',name:name.trim(),service:service.trim(),matricule:e?.matricule||''});
+   }
+  }else{
+   const p=people.find(p=>p.id===input.personId);
+   if(!p)fail('Participant introuvable.',404);
+   if(p.signature)fail('Ce participant a déjà signé. Sa signature est protégée.');
+   if(input.action==='plan-attendance-remove')people.splice(people.indexOf(p),1);
+   else{
+    if(plan.date>today)fail('L’émargement sera disponible à partir du jour de la formation.');
+    if(input.action==='plan-attendance-absence'){
+     if(typeof input.absent!=='boolean')fail('Présence invalide.');p.absent=input.absent;
+    }else if(input.action==='plan-attendance-sign'){
+     if(p.absent)fail('Annulez la mention d’absence avant de faire signer.');
+     if(!plan.trainer?.trim())fail('Renseignez le nom du formateur sur la fiche de l’activité avant la signature.');
+     await storeInk(input.ink);p.signature=stamp;
+    }else fail('Commande d’émargement inconnue.');
+   }
+  }
+  plan.updatedAt=stamp.at;plan.updatedBy=actor.id;plan.updatedByName=actor.name||'Académie';
+  next.audit=[...next.audit,{id:stamp.id,at,actorId:actor.id,text:'Émargement activité · '+input.action}].slice(-500);
   return validateDocument(next);
  }
  switch(input?.action){
