@@ -4,7 +4,7 @@ const opData=()=>opModel().opsData(state);
 const opItems=k=>opData()[k]||[];
 const opCan=()=>!!authUser?.academy&&authUser.role==='admin';
 const opNames={interviews:'Entretien avec un responsable d’unité',observations:'Observation terrain',grids:'Grille métier',anomalies:'Anomalie',actions:'Action corrective',feedback:'Retour patient',plans:'Activité de formation',trainers:'Formateur',followups:'Suivi J+7',reports:'Rapport'};
-const opSavedLocations={interviews:'Observations terrain → Entretiens responsables d’unité',observations:'Observations terrain → Observations et rondes',grids:'Observations terrain → Grilles métier',anomalies:'Dysfonctionnements → Registre des anomalies',actions:'Dysfonctionnements → Actions correctives',feedback:'Expérience patient → Registre des retours',plans:'Formations → Mini-plan de formation',trainers:'Formations → Formateurs',followups:'Évaluations & impact → Suivis J+7'};
+const opSavedLocations={interviews:'Terrain → Observations et rondes → Entretiens responsables d’unité',observations:'Terrain → Observations et rondes',grids:'Terrain → Observations et rondes → Grilles métier',anomalies:'Terrain → Anomalies et actions → Registre des anomalies',actions:'Terrain → Anomalies et actions → Actions correctives',feedback:'Expérience patient → Registre des retours',plans:'Formations → Mini-plan de formation',trainers:'Formations → Formateurs',followups:'Passeports → Évaluations et suivi → Suivi J+7'};
 const opLinks={interviews:['observations','entretien:'],observations:['observations',''],grids:['observations','grid:'],anomalies:['anomalies',''],actions:['anomalies','action:'],feedback:['experience',''],plans:['formations','plan:'],trainers:['formations','trainer:'],followups:['evaluations','j7:'],reports:['reporting','report:']};
 let opWeek='',opLastService='',opFilters={},opImportDraft=null;
 const opDecode=v=>{try{return decodeURIComponent(v);}catch{return '';}};
@@ -141,7 +141,7 @@ const opHidden=(name,value)=>`<input type="hidden" name="${esc(name)}" value="${
 const opDateOrder=rows=>[...rows].sort((a,b)=>String(b.date||b.updatedAt||'').localeCompare(String(a.date||a.updatedAt||''))||String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
 function opFilterBar(key,statuses=[]){
  const f=opFilters[key]||{};
- return `<form class="op-filter" data-op-filter="${esc(key)}"><label>Recherche<input class="control" name="q" type="search" value="${esc(f.q||'')}" placeholder="Thème, constat, responsable…"></label><label>Service<select class="control" name="service">${options(opServices(),f.service||'','Tous les services')}</select></label>${statuses.length?`<label>Statut<select class="control" name="status">${options(statuses,f.status||'','Tous les statuts')}</select></label>`:''}<button class="btn" type="submit">Filtrer</button><button class="btn" type="button" data-op="reset" data-key="${esc(key)}">Réinitialiser</button></form>`;
+ return `<form class="op-filter" data-op-filter="${esc(key)}"><label>Recherche<input class="control" name="q" type="search" value="${esc(f.q||'')}" placeholder="Thème, constat, responsable…"></label><label>Service<select class="control" name="service">${options(opServices(),f.service||'','Tous les services')}</select></label>${statuses.length?`<label>Statut<select class="control" name="status">${options(statuses,f.status||'','Tous les statuts')}</select></label>`:''}<button class="btn" type="submit">Rechercher</button><button class="btn" type="button" data-op="reset" data-key="${esc(key)}">Réinitialiser</button></form>`;
 }
 function opFiltered(rows,key){
  const f=opFilters[key]||{},q=norm(f.q||'');
@@ -164,7 +164,7 @@ function opKpi(label,value,desc,href,tone=''){
 }
 function opWeekControl(m){return `<div class="op-week"><button type="button" class="btn small" data-op="week" data-shift="-7" aria-label="Semaine précédente">←</button><label><span>${fmt(m.start)} – ${fmt(m.end)}</span><input type="date" aria-label="Choisir une semaine" id="op-week-date" value="${esc(opWeek||today())}"></label><button type="button" class="btn small" data-op="week" data-shift="7" aria-label="Semaine suivante">→</button><button type="button" class="btn small" data-op="week-today">Aujourd’hui</button></div>`;}
 function opQuick(){
- return `<div class="op-quick"><button class="op-quick-button" data-op="new-round">${icon('clipboard')}<span>Ronde rapide</span>${icon('plus')}</button><button class="op-quick-button" data-op="edit" data-k="anomalies">${icon('shield')}<span>Signaler une anomalie</span>${icon('plus')}</button><button class="op-quick-button" data-op="edit" data-k="feedback">${icon('message')}<span>Saisir un retour patient</span>${icon('plus')}</button><button class="op-quick-button" data-op="edit" data-k="plans">${icon('calendar')}<span>Prévoir une formation</span>${icon('plus')}</button></div>`;
+ return `<div class="op-quick"><button class="op-quick-button" data-op="new-round">${icon('clipboard')}<span>Ronde rapide</span>${icon('plus')}</button><button class="op-quick-button" data-op="edit" data-k="anomalies">${icon('shield')}<span>Signaler une anomalie</span>${icon('plus')}</button><button class="op-quick-button" data-op="edit" data-k="feedback">${icon('message')}<span>Saisir un retour patient</span>${icon('plus')}</button><button type="button" class="op-quick-button quick-session" data-action="session-new">${icon('calendar')}<span>Planifier une session</span>${icon('plus')}</button></div>`;
 }
 function operationalDashboard(){
  if(!opCan())return dashboardView();
@@ -273,8 +273,8 @@ function opRoundForm(id='',preset={}){
   const value={date:fd.get('date'),type:'Ronde quotidienne',title:fd.get('title'),start:fd.get('start'),end:fd.get('end'),notes:fd.get('notes'),roundStatus,points},before=new Set(opItems('observations').map(o=>o.id)),buttons=[...form.querySelectorAll('[data-round-state]')];buttons.forEach(b=>b.disabled=true);
   if(await save(()=>{},'Ronde · '+(roundStatus==='Clôturée'?'rapport clôturé':'enregistrée en cours'),{academyCommand:{action:'ops-save',collection:'observations',id:savedId||undefined,value}})){
    savedId=savedId||opItems('observations').find(o=>!before.has(o.id))?.id;
-   if(roundStatus==='Clôturée'){close();opNavigate('observations',savedId);savedNotice('Rapport unique de ronde enregistré.','Observations terrain → Rondes quotidiennes',opHref('observations',savedId));}
-   else{form.querySelector('[data-round-saved]').textContent='Enregistré. Vous pouvez continuer ou fermer puis reprendre cette même ronde.';render();savedInline('Ronde en cours sauvegardée. Vous pouvez continuer.','Observations terrain → Rondes quotidiennes',opHref('observations',savedId));}
+   if(roundStatus==='Clôturée'){close();opNavigate('observations',savedId);savedNotice('Rapport unique de ronde enregistré.','Terrain → Observations et rondes → Rondes quotidiennes',opHref('observations',savedId));}
+   else{form.querySelector('[data-round-saved]').textContent='Enregistré. Vous pouvez continuer ou fermer puis reprendre cette même ronde.';render();savedInline('Ronde en cours sauvegardée. Vous pouvez continuer.','Terrain → Observations et rondes → Rondes quotidiennes',opHref('observations',savedId));}
   }
   buttons.forEach(b=>b.disabled=false);
  };
@@ -531,7 +531,7 @@ function anomaliesView(id){
  if(id?.startsWith('action:'))return opDetails('actions',opDecode(id.slice(7)));
  if(id&&!tabs.some(t=>t[0]===id))return opDetails('anomalies',opDecode(id));
  const tab=id||'',isAction=tab==='actions',M=opModel(),rows=isAction?[...opItems('actions')].sort((a,b)=>a.due.localeCompare(b.due)):opDateOrder(opItems('anomalies'));
- return heading('Dysfonctionnements','Du constat à la vérification des actions correctives.',(isAction?opButton('Nouvelle action','actions','','primary'):opButton('Signaler une anomalie','anomalies','','primary'))+opExportButton(isAction?'actions':'anomalies'),'PILOTAGE OPÉRATIONNEL')+opTabs('anomalies',tabs,tab)+
+ return heading('Anomalies et actions','Du constat à la vérification des actions correctives.',(isAction?opButton('Nouvelle action','actions','','primary'):opButton('Signaler une anomalie','anomalies','','primary'))+opExportButton(isAction?'actions':'anomalies'),'PILOTAGE OPÉRATIONNEL')+opTabs('anomalies',tabs,tab)+
  `<div class="op-kpis small-kpis">${opKpi('Ouvertes',opItems('anomalies').filter(a=>a.status!=='Clôturée').length,'Registre','#anomalies')}${opKpi('Causes à analyser',opItems('anomalies').filter(a=>!a.cause&&a.status!=='Clôturée').length,'Constats ouverts','#anomalies/causes')}${opKpi('Actions en retard',opItems('actions').filter(a=>M.overdue(a,today())).length,'Non vérifiées','#anomalies/actions','danger')}</div><section class="panel">${opFilterBar(isAction?'actions':'anomalies',isAction?M.ACTION_STATUS:M.ANOMALY_STATUS)}${opList(opFiltered(rows,isAction?'actions':'anomalies'),isAction?'actions':'anomalies',isAction?{meta:a=>a.service+' · '+a.owner+' · '+fmt(a.due),status:a=>M.overdue(a,today())?'En retard':a.status}:tab==='causes'?{note:a=>a.cause?a.cause.slice(0,150):'Cause à analyser'}:{note:a=>[a.employeeId&&emp(a.employeeId)?fullName(emp(a.employeeId)):'',a.owner?'Responsable : '+a.owner:'Responsable à définir'].filter(Boolean).join(' · ')})}</section>`;
 }
 const opChannelTabs=[['','Tous les canaux'],['facebook','Facebook'],['instagram','Instagram'],['google','Google Business'],['whatsapp','WhatsApp'],['irl','IRL (en présentiel)'],['reclamations','Analyse des réclamations']];
@@ -547,13 +547,13 @@ function experienceView(id){
 }
 function formationsOpsView(id){
  if(!opCan())return '';
- const tabs=[['','Mini-plan hebdomadaire'],['micro','Microformations'],['trainers','Formateurs'],['catalogue','Catalogue','#catalogue'],['planning','Calendrier','#planning'],['register','Registre / émargement','#academy/register'],['certificates','Attestations','#certificates']];
+ const tabs=[['','Toutes les activités'],['micro','Microformations']];
  if(id?.startsWith('plan:'))return opDetails('plans',opDecode(id.slice(5)));
  if(id?.startsWith('trainer:'))return opDetails('trainers',opDecode(id.slice(8)));
- const tab=id||'',head=heading('Formations','Planifier des interventions courtes et rattacher les sessions aux passeports.',tab==='trainers'?opButton('Nouveau formateur','trainers','','primary'):`<button class="btn primary" data-op="new-training" data-type="Microformation">Prévoir une activité</button>`+opExportButton('plans'),'PILOTAGE OPÉRATIONNEL')+opTabs('formations',tabs,tab);
+ const tab=id||'',head=heading(tab==='trainers'?'Formateurs':'Mini-plan hebdomadaire',tab==='trainers'?'':'Préparez les activités de la semaine. Pour inscrire des participants, ouvrez le calendrier ou planifiez la session depuis une activité.',tab==='trainers'?opButton('Nouveau formateur','trainers','','primary'):`<button class="btn primary" data-op="new-training" data-type="Microformation">Prévoir une activité</button>`+opExportButton('plans'),'FORMATIONS')+(tab==='trainers'?'':opTabs('formations',tabs,tab));
  if(tab==='trainers'){
   const known=new Set(opItems('trainers').map(t=>norm(t.name))),derived=[...new Set(state.sessions.map(s=>s.trainer).filter(Boolean))].filter(n=>!known.has(norm(n)));
-  return head+`<section class="panel"><h2>Annuaire des formateurs</h2>${opList(opItems('trainers'),'trainers',{meta:t=>[t.type,t.specialty,t.organization].filter(Boolean).join(' · ')})}${derived.length?`<h3>Intervenants détectés dans les sessions</h3>${derived.map(n=>`<div class="op-row"><strong>${esc(n)}</strong><button class="btn small" data-op="trainer-from" data-name="${esc(n)}">Compléter la fiche</button></div>`).join('')}`:''}</section>`;
+  return head+`<section class="panel">${opList(opItems('trainers'),'trainers',{meta:t=>[t.type,t.specialty,t.organization].filter(Boolean).join(' · ')})}${derived.length?`<h3>Intervenants détectés dans les sessions</h3>${derived.map(n=>`<div class="op-row"><strong>${esc(n)}</strong><button class="btn small" data-op="trainer-from" data-name="${esc(n)}">Compléter la fiche</button></div>`).join('')}`:''}</section>`;
  }
  const M=opModel(),m=M.operationalSummary(state,today(),opWeek||today()),all=opItems('plans').filter(p=>p.date>=m.start&&p.date<=m.end&&(!tab||p.type==='Microformation')).sort((a,b)=>a.date.localeCompare(b.date));
  return head+opWeekControl(m)+`<div class="op-kpis small-kpis">${opKpi('Activités prévues',m.plans,'Semaine','#formations')}${opKpi('Microformations',m.micro,'Semaine','#formations/micro')}${opKpi('Déclarées réalisées',m.planDone,'Vérifier le registre','#academy/register')}</div><section class="panel">${opFilterBar('plans',M.PLAN_STATUS)}${opList(opFiltered(all,'plans'),'plans',{meta:x=>fmt(x.date)+' · '+x.service+' · '+x.minutes+' min · '+(x.trainer||'Formateur à définir'),note:x=>[x.audience?'Public : '+x.audience:'',...opPlanModules(x).map(opPlanModuleLabel),opPlanAttendanceData(x).complete?'Émargement complet':'Émargement à compléter'].filter(Boolean).join(' · ')})}</section>`;
@@ -589,7 +589,7 @@ function opReportingView(id){
 function opReportForm(){
  const m=opModel().operationalSummary(state,today(),opWeek||today());
  modal('Transmettre le reporting',`<form id="op-report-form"><div class="op-report-text note neutral">${esc(opModel().reportBody(m,''))}</div>${textfield('Priorités, décisions attendues et besoins (sans données identifiantes)','notes','',true)}${actionsForm('Transmettre à la Direction')}</form>`,'REPORTING HEBDOMADAIRE');
- const form=$('#op-report-form');form.onsubmit=async ev=>{ev.preventDefault();const notes=new FormData(form).get('notes');if(await save(()=>{},'Transmission du rapport opérationnel',{academyCommand:{action:'ops-report',day:opWeek||today(),notes}})){close();render();savedNotice('Rapport transmis dans la messagerie Direction.','Reporting Direction → Rapports transmis','#reporting');}};
+ const form=$('#op-report-form');form.onsubmit=async ev=>{ev.preventDefault();const notes=new FormData(form).get('notes');if(await save(()=>{},'Transmission du rapport opérationnel',{academyCommand:{action:'ops-report',day:opWeek||today(),notes}})){close();render();savedNotice('Rapport transmis dans la messagerie Direction.','Rapports → Rapport opérationnel → Rapports transmis','#reporting');}};
 }
 const opExport=(rows,name,sheet='Registre')=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Information:'Aucun élément'}]),sheet);XLSX.writeFile(wb,name+'.xlsx');};
 function opExportRegister(k){
@@ -694,4 +694,12 @@ document.addEventListener('click',async ev=>{
  else if(op==='feedback-template')opFeedbackTemplate();
  else if(op==='import-feedback')opFeedbackImport();
  else if(op==='confirm-feedback'&&opImportDraft){b.disabled=true;if(await save(()=>{},'Import retours patient',{academyCommand:{action:'ops-import-feedback',rows:opImportDraft}})){opImportDraft=null;close();go('experience');render();savedNotice('Retours fiables enregistrés sans doublons.','Expérience patient → Registre des retours','#experience');}else if(b.isConnected)b.disabled=false;}
+});
+
+document.addEventListener('change',ev=>{
+ const field=ev.target;
+ if(!field.matches('form[data-op-filter] select'))return;
+ const form=field.form,key=form.dataset.opFilter;
+ opFilters[key]=Object.fromEntries(new FormData(form));render();
+ document.querySelector('form[data-op-filter="'+key+'"] select[name="'+field.name+'"]')?.focus({preventScroll:true});
 });

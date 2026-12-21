@@ -16,9 +16,8 @@ function academyView(id){
  if(!authUser?.academy)return '';
  if(!id){acPerson='';acFilter='';}
  const tab=['week','access','archive','users','meetings'].includes(id)?id:'register';
- const tabs=[['register','Registre des formations'],['meetings','Réunions et émargement'],['week','Rapport hebdomadaire'],['archive','Archives'],['users','Utilisateurs et droits'],['access','Accès managers']];
- return heading('Administration et registres','Académie CDL · Accès réservé',tab==='meetings'?meetingButton(icon('plus')+' Nouvelle réunion','new','','primary'):btn(icon('plus')+' Planifier une session','session-new','primary'),'SUPER ADMINISTRATEUR')+
- `<nav class="ac-tabs">${tabs.map(([key,label])=>`<a href="#academy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}<a href="#evaluations">Protocole de suivi</a><a href="#imports">Imports à examiner</a><a href="#settings">Paramètres / sauvegarde</a><a href="#pms">PMS</a><a href="#reporting">Reporting opérationnel</a></nav>`+
+ const titles={register:'Registre des formations',meetings:'Réunions et émargement',week:'Rapport hebdomadaire de formation',archive:'Archives',users:'Utilisateurs et droits',access:'Accès managers'};
+ return heading(titles[tab],'',tab==='meetings'?meetingButton(icon('plus')+' Nouvelle réunion','new','','primary'):tab==='register'?btn(icon('plus')+' Planifier une session','session-new','primary'):'',tab==='register'?'FORMATIONS':tab==='week'?'RAPPORTS':'ADMINISTRATION')+
  (tab==='meetings'?meetingsView():tab==='users'?rightsView():tab==='access'?acGrants():tab==='week'?acReport():tab==='archive'?acArchive():acRegister());
 }
 function acGrants(){
@@ -84,15 +83,15 @@ function acSavedLocation(command){
   if(command.operation==='remove-sheet')return ['Administration → Archives → Corrections d’émargement','#academy/archive'];
   if(command.kind==='meeting')return ['Administration → Réunions et émargement',()=>openMeeting(command.id)];
   if(command.kind==='plan')return ['Formations → Mini-plan → Émargement',()=>opOpenPlanAttendance(command.id)];
-  return ['Administration → Registre des formations',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.id&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
+  return ['Formations → Émargements',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.id&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
  }
- if(action==='sign')return ['Administration → Registre des formations → Émargement',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.sessionId&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
+ if(action==='sign')return ['Formations → Émargements → Émargement',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.sessionId&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
  if(action.startsWith('meeting-'))return ['Administration → Réunions et émargement',()=>openMeeting(command.meetingId||meetings().at(-1)?.id)];
  if(action.startsWith('plan-attendance-'))return ['Formations → Mini-plan → Émargement',()=>opOpenPlanAttendance(command.planId)];
  if(action==='grant')return ['Administration → Accès managers','#academy/access'];
- if(action==='draft')return ['Administration → Rapport hebdomadaire','#academy/week'];
+ if(action==='draft')return ['Rapports → Rapport formation','#academy/week'];
  if(action==='send')return ['Administration → Archives → Rapports transmis à la Direction','#academy/archive'];
- return ['Administration → Registres','#academy/register'];
+ return ['Formations → Émargements','#academy/register'];
 }
 async function acSave(command,label){
  const editing=command.action==='sign'&&$('#ac-notes')?.dataset.dirty?acRead():null;

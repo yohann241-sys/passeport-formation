@@ -7,7 +7,7 @@ import {reviewTrainingImport} from '../netlify/lib/domain.mjs';
 
 // Vérification du rendu JavaScript avec un DOM minimal, sans connexion ni données réelles.
 async function interfaceContext(){
- const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
+ const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){},contains(){return false;}},append(){},replaceChildren(){this.textContent="";this.innerHTML="";},style:{},dataset:{},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},focus(){},remove(){},prepend(){},scrollIntoView(){}});return nodes.get(key);};
  const context={console,Intl,Date,URLSearchParams,structuredClone,crypto:webcrypto,setTimeout(){},clearTimeout(){},setInterval(){},localStorage:{getItem(){return null;}},location:{hash:'#pms'},document:{createElement:tag=>node('created:'+tag),querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:node('body'),getElementById:node}};
  context.window=context;context.addEventListener=()=>{};context.WALYAH_CONFIG={mode:'server'};vm.createContext(context);
  for(const path of ['web/data.js','dist/assets/experience.js','web/ux.js','web/pms.js','web/employee-delete.js','web/training-history.js','web/group-training.js','web/import-review.js','web/employee-photo.js','web/assessment-grid.js','web/employee-assignment.js','web/employee-service.js','web/academy.js','web/permissions.js','web/meetings.js','web/training-protocol.js','web/operations.js','web/form-validation.js','web/app.js']){
@@ -390,4 +390,33 @@ test('module individuel : annulation réservée à l’Académie, motif et archi
  vm.runInContext(`state.academyData={cancelledTrainings:[{employeeId:'e',courseTitle:'Module test',reason:'<erreur>',at:'2026-12-21T10:00:00Z',actorName:'Académie',record:state.records[0]}]};employeeTab='history';`,ctx);
  assert.match(vm.runInContext("employeeView('e')",ctx),/Modules annulés · 1/);assert.match(vm.runInContext("employeeView('e')",ctx),/&lt;erreur&gt;/);
  vm.runInContext("authUser={role:'manager',academy:false}",ctx);assert.doesNotMatch(vm.runInContext('recordCard(state.records[0])',ctx),/Annuler le module/);assert.equal(vm.runInContext("cancelledTrainingHistory('e')",ctx),'');
+});
+
+test('navigation : rubriques et recherche limitées aux droits du profil',async()=>{
+ const ctx=await interfaceContext(),run=s=>vm.runInContext(s,ctx);
+ run("state=blankState();state.employees=[{id:'e1',matricule:'T-7',nom:'DUPONT',prenom:'Adèle',service:'Accueil',skills:[]}];");
+ for(const role of ['admin','dch','academie','manager','direction','collaborateur','super']){
+  run("authUser="+JSON.stringify({role:role==='super'?'admin':role,academy:role==='super'})+";");
+  const paths=run("workspaceGroups().flatMap(g=>g.links.map(([p])=>p))"),allowed=run('allowedNav().map(n=>n[0])');
+  assert.equal(new Set(paths).size,paths.length);
+  for(const p of paths)assert(allowed.includes(p.split('/')[0]),role+' : '+p);
+  for(const p of allowed.filter(p=>!['messages','notifications','users'].includes(p)))assert(paths.some(path=>path.split('/')[0]===p),role+' : '+p);
+  assert.equal(run("quickResults('adele dupont').includes('#employees/e1')"),role!=='direction');
+  assert.equal(run("quickResults('utilisateurs').includes('#academy/users')"),role==='super');
+  assert.equal(run("quickResults('examiner').includes('#imports')"),allowed.includes('imports'));
+  assert(!run("workspaceNavigation('dashboard').primary").includes('#notifications'));
+  assert(run("quickResults('F01')").includes('data-find-course="F01"'));
+ }
+ assert.equal(run("workspaceGroups().length"),7);
+ assert.equal(run("workspacePath('academy','register')"),'academy/register');
+ assert.equal(run("workspacePath('dashboard','services')"),'dashboard/formation');
+ assert.match(run("workspaceNavigation('academy','register').secondary"),/href="#academy\/register" aria-current="page"/);
+ assert.match(run("workspaceNavigation('formations','trainer:42').secondary"),/href="#formations\/trainers" aria-current="page"/);
+ assert.match(run("opQuick()"),/data-action="session-new"/);
+ assert(!run("opQuick()").includes('data-k="plans"'));
+ assert(!run("academyView('access')").includes('data-action="session-new"'));
+ assert(run("academyView('register')").includes('data-action="session-new"'));
+ run("openCourse('F01')");assert.match(run("document.querySelector('#modal-body').innerHTML"),/data-action="session-new" data-course="F01"/);
+ run("filters.planningCourse='F01'");assert.match(run('planningView()'),/data-reset-list/);
+ run("filters.planningCourse=''");assert(!run('planningView()').includes('data-reset-list'));
 });

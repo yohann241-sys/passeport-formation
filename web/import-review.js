@@ -8,7 +8,7 @@ async function retainImportReview(source,name){
  if(existing){pendingImportReview=null;close();go('imports',existing.id);render();toast('Ce fichier est déjà conservé dans À examiner.');return true;}
  const previous=new Set((state.importReviews||[]).map(item=>item.id));
  if(await save(()=>{},'Fichier conservé pour examen manuel',{importReview:{action:'save',source,name}})){
-  const batch=state.importReviews.find(item=>!previous.has(item.id));pendingImportReview=null;close();importReviewTab='À examiner';importReviewPage=0;go('imports',batch?.id);render();savedNotice('Le fichier est conservé dans À examiner. Aucune formation de ce lot n’a été ajoutée.','Administration → Imports à examiner','#imports'+(batch?.id?'/'+batch.id:''));return true;
+  const batch=state.importReviews.find(item=>!previous.has(item.id));pendingImportReview=null;close();importReviewTab='À examiner';importReviewPage=0;go('imports',batch?.id);render();savedNotice('Le fichier est conservé dans À examiner. Aucune formation de ce lot n’a été ajoutée.','Passeports → Imports à examiner','#imports'+(batch?.id?'/'+batch.id:''));return true;
  }
  return false;
 }

@@ -31,7 +31,7 @@ function dashboardView(){
  };
  const d=definitions[role]||definitions.dch;
  const selector=realRole()==='admin'?`<label class="dashboard-switch"><span>${demoMode?'Aperçu local':'Vue administrateur · périmètre global'}</span><select id="dashboard-role" aria-label="Tableau de bord à afficher">${options(['dch','manager','direction','academie'].map(r=>[r,ROLE_LABELS[r]]),role)}</select></label>`:`<span class="scope-chip">${icon('shield')} Espace ${esc(ROLE_LABELS[role])}${role==='manager'?' · mon équipe':role==='direction'?' · synthèse en consultation':''}</span>`;
- return `<div class="home-toolbar"><h1>Formation</h1>${authUser?.academy?'<a class="btn soft" href="#dashboard">← Pilotage général</a>':''}${realRole()!=='academie'?'<a class="btn soft" href="#pms">'+icon('target')+' PMS · Pilotage de la performance</a>':''}<div class="home-scope">${selector}</div><div class="actions">${authUser?.academy?'<a class="btn primary" href="#academy">Pilotage et reporting</a>':d.action}</div></div><div class="hub-overview">${homeMenu(role)}<section class="priority-panel"><div class="panel-head"><div><h2>${role==='direction'?'Points d’attention':'Actions à traiter'}</h2></div>${icon('target')}</div><div class="priority-items">${d.tasks.map(([count,title,desc,path])=>`<a class="priority-item" href="#${path}"><span class="priority-number ${count?'has-count':''}">${count}</span><span><strong>${title}</strong><small>${desc}</small></span>${icon('chevron')}</a>`).join('')}</div><div class="priority-help">${icon('shield')} ${role==='direction'?'Les indicateurs de cette vue sont agrégés. Les messages restent limités à leurs destinataires.':role==='manager'?'Vos dossiers sont limités aux salariés qui vous sont rattachés par leur email manager.':'Les décisions et les évaluations restent rattachées aux passeports individuels.'}</div><a href="#messages" class="channel-link">${icon('message')} Messages internes<strong>Ouvrir →</strong></a></section></div><div class="stats" id="effectifs">${d.stats.map(x=>stat(...x)).join('')}</div><div class="grid2 dashboard-bottom"><section class="panel" id="calendrier"><div class="panel-head"><div><h2>Prochaines séances</h2></div>${realRole()!=='direction'?'<a href="#planning" class="text-link">Voir le calendrier →</a>':''}</div>${m.upcomingSessions.length?m.upcomingSessions.map(s=>`<div class="event-line"><div class="event-date"><strong>${Number(s.date.slice(8))}</strong>${shortDate(s.date).replace(/^\d+\s*/,'')}</div><div><h3>${esc(course(s.courseId)?.title||s.courseId)}</h3><p>${s.courseId} · ${s.start}–${s.end}</p></div>${pill(s.participants+' inscrits','red')}</div>`).join(''):empty('Aucune séance à venir','Les prochaines séances planifiées apparaîtront ici.')}</section><section class="panel pad" id="impact"><h2>Indicateurs de formation</h2>${metricBar('Validation des acquis à J0',m.j0Passed,m.j0)}${metricBar('Suivis managers dans le délai',m.onTime,m.expected)}${metricBar('Transfert de niveau 3 ou 4',m.transferred,m.observed)}<p class="metric-caption">Les dossiers non observés sont exclus du transfert. ${m.compared} comparaisons avant / après disponibles, dont ${m.improved} en progression.</p></section></div>${serviceDashboard(m)}${requestsDashboard()}${!state.employees.length&&realRole()!=='direction'&&['admin','dch','academie'].includes(realRole())?`<section class="onboarding-card"><div>${icon('users')}<h2>Importer les salariés</h2><p>Téléchargez le modèle Excel, importez votre liste puis complétez les compétences à l’embauche.</p></div><div class="actions">${btn('Modèle Excel','employee-template')}${btn('Importer ma liste','employee-import','primary')}</div></section>`:''}`;
+ return `<div class="home-toolbar"><h1>Formation</h1>${authUser?.academy?'<a class="btn soft" href="#dashboard">← Pilotage général</a>':''}${realRole()!=='academie'?'<a class="btn soft" href="#pms">'+icon('target')+' PMS · Pilotage de la performance</a>':''}<div class="home-scope">${selector}</div><div class="actions">${authUser?.academy?'<a class="btn primary" href="#academy/week">Pilotage et reporting</a>':d.action}</div></div><div class="hub-overview">${homeMenu(role)}<section class="priority-panel"><div class="panel-head"><div><h2>${role==='direction'?'Points d’attention':'Actions à traiter'}</h2></div>${icon('target')}</div><div class="priority-items">${d.tasks.map(([count,title,desc,path])=>`<a class="priority-item" href="#${path}"><span class="priority-number ${count?'has-count':''}">${count}</span><span><strong>${title}</strong><small>${desc}</small></span>${icon('chevron')}</a>`).join('')}</div><div class="priority-help">${icon('shield')} ${role==='direction'?'Les indicateurs de cette vue sont agrégés. Les messages restent limités à leurs destinataires.':role==='manager'?'Vos dossiers sont limités aux salariés qui vous sont rattachés par leur email manager.':'Les décisions et les évaluations restent rattachées aux passeports individuels.'}</div></section></div><div class="stats" id="effectifs">${d.stats.map(x=>stat(...x)).join('')}</div><div class="grid2 dashboard-bottom"><section class="panel" id="calendrier"><div class="panel-head"><div><h2>Prochaines séances</h2></div>${realRole()!=='direction'?'<a href="#planning" class="text-link">Voir le calendrier →</a>':''}</div>${m.upcomingSessions.length?m.upcomingSessions.map(s=>`<div class="event-line"><div class="event-date"><strong>${Number(s.date.slice(8))}</strong>${shortDate(s.date).replace(/^\d+\s*/,'')}</div><div><h3>${esc(course(s.courseId)?.title||s.courseId)}</h3><p>${s.courseId} · ${s.start}–${s.end}</p></div>${pill(s.participants+' inscrits','red')}</div>`).join(''):empty('Aucune séance à venir','Les prochaines séances planifiées apparaîtront ici.')}</section><section class="panel pad" id="impact"><h2>Indicateurs de formation</h2>${metricBar('Validation des acquis à J0',m.j0Passed,m.j0)}${metricBar('Suivis managers dans le délai',m.onTime,m.expected)}${metricBar('Transfert de niveau 3 ou 4',m.transferred,m.observed)}<p class="metric-caption">Les dossiers non observés sont exclus du transfert. ${m.compared} comparaisons avant / après disponibles, dont ${m.improved} en progression.</p></section></div>${serviceDashboard(m)}${requestsDashboard()}${!state.employees.length&&realRole()!=='direction'&&['admin','dch','academie'].includes(realRole())?`<section class="onboarding-card"><div>${icon('users')}<h2>Importer les salariés</h2><p>Téléchargez le modèle Excel, importez votre liste puis complétez les compétences à l’embauche.</p></div><div class="actions">${btn('Modèle Excel','employee-template')}${btn('Importer ma liste','employee-import','primary')}</div></section>`:''}`;
 }
 function metricBar(label,a,b){const value=b?Math.round(a/b*100):0;return `<div class="metric-bar"><div><span>${label}</span><strong>${b?value+' %':'—'}</strong></div><div class="progress"><i style="width:${value}%"></i></div><small>${a} / ${b} dossiers</small></div>`;}
 function serviceDashboard(m){return `<section class="panel" id="services"><div class="panel-head"><div><div class="eyebrow">VUE PAR SERVICE</div><h2>Indicateurs par service</h2></div><span class="count-label">${m.services.length} services</span></div>${m.services.length?`<div class="table-wrap"><table><thead><tr><th>Service</th><th>Salariés</th><th>Avec un plan</th><th>Formations suivies</th><th>Transfert observé</th></tr></thead><tbody>${m.services.map(s=>`<tr><td>${realRole()!=='direction'?`<a class="service-dashboard-link" href="${esc(employeeServiceHref(s.service,s.unassigned))}" aria-label="Voir les collaborateurs du service ${esc(s.service)}"><strong>${esc(s.service)}</strong><span>Voir les collaborateurs</span></a>`:`<strong>${esc(s.service)}</strong>`}</td><td>${s.employees}</td><td>${s.withPlan} / ${s.employees}</td><td>${s.completed}</td><td>${s.observed?Math.round(s.transferred/s.observed*100)+' %':'—'}<span class="cell-sub">${s.observed} dossiers observés</span></td></tr>`).join('')}</tbody></table></div>`:empty('Aucune donnée par service','Les indicateurs sont calculés à partir des passeports enregistrés.')}</section>`;}
@@ -167,4 +167,108 @@ function requestsDashboard(){
  const list=state.records.filter(r=>r.decision==='Proposée').slice(-6).reverse();
  if(!list.length)return '';
  return `<section class="panel" id="demandes"><div class="panel-head"><div><div class="eyebrow">BESOINS À EXAMINER</div><h2>Dernières demandes de formation</h2></div></div>${list.map(r=>`<div class="event-line"><div><h3>${esc(course(r.courseId)?.title||r.courseId)}</h3><p>${esc(fullName(emp(r.employeeId)))} · ${esc(r.proposerRole)} · ${fmt(r.createdDate)}</p></div><div class="actions row-end"><a class="btn small" href="#employees/${r.employeeId}">Passeport</a>${['admin','dch','academie'].includes(realRole())?btn('Examiner la demande','proposal-decision','small soft',`data-id="${r.id}"`):''}</div></div>`).join('')}</section>`;
+}
+
+/* La navigation et la recherche partagent le périmètre autorisé par allowedNav. */
+function workspaceGroups(){
+ const can=new Set(allowedNav().map(([key])=>key));
+ const academy=!!authUser?.academy;
+ const list=[
+  ['Accueil','dashboard',[['dashboard','Tableau de bord']]],
+  ['Mes services','users',[['services','Mes services']]],
+  ['Terrain','clipboard',[['observations','Observations et rondes'],['anomalies','Anomalies et actions']]],
+  ['Expérience patient','message',[['experience','Expérience patient']]],
+  ['Formations','book',[
+   ['planning','Calendrier'],['catalogue','Catalogue'],['formations','Mini-plan'],['formations/trainers','Formateurs'],
+   ['academy/register','Émargements'],['certificates','Attestations'],...(academy?[['dashboard/formation','Bilan formation']]:[])
+  ]],
+  ['Passeports','users',[['employees','Passeports individuels'],['evaluations','Évaluations et suivi'],['pms','PMS · Performance'],['imports','Imports à examiner']]],
+  ['Rapports','file',[['reporting','Rapport opérationnel'],['academy/week','Rapport formation']]],
+  ['Administration','settings',[['academy/users','Utilisateurs et droits'],['academy/access','Accès managers'],['academy/meetings','Réunions'],['academy/archive','Archives'],['settings','Paramètres']]]
+ ];
+ return list.map(([label,i,items])=>{
+  const links=items.filter(([path])=>can.has(path.split('/')[0]));
+  return {label:links.length===1&&links[0][0]!=='dashboard'?links[0][1]:label,i,links};
+ }).filter(g=>g.links.length);
+}
+function isTrainingDashboard(id){return ['formation','effectifs','calendrier','impact','services','demandes'].includes(id);}
+function workspacePath(view,id){
+ if(view==='users')return 'academy/users';
+ if(view==='academy')return 'academy/'+(['week','access','archive','users','meetings'].includes(id)?id:'register');
+ if(view==='dashboard'&&isTrainingDashboard(id)&&authUser?.academy)return 'dashboard/formation';
+ if(view==='formations'&&(id==='trainers'||id?.startsWith('trainer:')))return 'formations/trainers';
+ return view;
+}
+function workspaceNavigation(view,id){
+ const current=workspacePath(view,id),groups=workspaceGroups();
+ const group=groups.find(g=>g.links.some(([path])=>path===current));
+ const primary=groups.map(g=>{
+  const path=g.links[0][0];
+  return '<a href="#'+path+'"'+(group===g?' class="active" aria-current="'+(path===current?'page':'true')+'"':'')+'>'+icon(g.i)+'<span>'+esc(g.label)+'</span></a>';
+ }).join('');
+ let secondary='';
+ if(group?.links.length>1){
+  secondary='<nav class="section-links" aria-label="'+esc(group.label)+'">'+group.links.map(([path,label])=>'<a href="#'+path+'"'+(current===path?' aria-current="page"':'')+'>'+esc(label)+'</a>').join('')+'</nav>'+
+   '<label class="section-picker"><span>'+esc(group.label)+'</span><select class="control" id="section-switch">'+group.links.map(([path,label])=>'<option value="'+path+'"'+(path===current?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
+ }
+ return {primary,secondary};
+}
+function quickResults(value){
+ const words=norm(value).split(/\s+/).filter(Boolean);
+ const matches=s=>{const key=norm(s);return words.every(w=>key.includes(w));};
+ const can=new Set(allowedNav().map(([v])=>v)),groups=workspaceGroups();
+ const shortcuts=[['observations/rondes','Rondes quotidiennes'],['observations/entretiens','Entretiens responsables'],['observations/grilles','Grilles par métier'],['anomalies/actions','Actions correctives'],['formations/micro','Microformations'],['messages','Messages'],['notifications','Notifications']];
+ if(authUser?.academy)shortcuts.push(['evaluations/j7','Suivis J+7'],['evaluations/j30','Efficacité J+30']);
+ const pages=groups.flatMap(g=>g.links.map(([p,l])=>[p,l,g.label])).concat(shortcuts);
+ const synonyms={planning:'planning session inscription calendrier',anomalies:'dysfonctionnements',employees:'collaborateur salarié personnel',certificates:'certificat diplôme','academy/register':'signatures registre présences','academy/meetings':'réunion émargement',settings:'sauvegardes',reporting:'reporting direction'};
+ const rows=pages.filter(([path,l,g])=>can.has(path.split('/')[0])&&matches([l,g,synonyms[path]].join(' '))).map(([path,l,g])=>[l,g===l?'':g,'href="#'+path+'"']);
+ const people=words.length&&can.has('employees')?state.employees.filter(e=>matches([fullName(e),e.matricule,e.service].join(' '))).slice(0,8).map(e=>[fullName(e),[e.service,e.matricule].filter(Boolean).join(' · '),'href="#employees/'+esc(e.id)+'"']):[];
+ const modules=words.length&&can.has('catalogue')?courses().filter(c=>matches(c.id+' '+c.title)).slice(0,8).map(c=>[c.title,c.id,'type="button" data-find-course="'+esc(c.id)+'"']):[];
+ const section=(title,items)=>items.length?'<section><h3>'+title+'</h3>'+items.map(([name,desc,attrs])=>{const tag=attrs.startsWith('href')?'a':'button';return '<'+tag+' '+attrs+' class="find-item"><span>'+esc(name)+'</span><small>'+esc(desc||'')+'</small></'+tag+'>';}).join('')+'</section>':'';
+ return section('Rubriques',rows)+section('Passeports',people)+section('Catalogue',modules)||'<p class="muted" role="status">Aucun résultat. Essaie un autre mot ou un matricule.</p>';
+}
+function openFinder(){
+ if(!authReady||$('#modal').open)return;
+ const hint=allowedNav().some(([v])=>v==='employees')?'Rubrique, salarié, matricule ou formation':'Rubrique ou formation';
+ modal('Rechercher','<input id="find-input" class="control" type="search" autocomplete="off" placeholder="'+hint+'" aria-label="'+hint+'"><div id="find-list"></div>','PASSEPORT CDL','#find-input');
+ const input=$('#find-input'),list=$('#find-list');
+ input.oninput=()=>{list.innerHTML=quickResults(input.value);};input.oninput();
+ input.onkeydown=ev=>{if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();list.querySelector('.find-item')?.click();}};
+ list.onclick=ev=>{const item=ev.target.closest('.find-item');if(!item)return;
+  if(item.dataset.findCourse){openCourse(item.dataset.findCourse);return;}
+  if(!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey)close();
+ };
+}
+function foldActions(label,contents){
+ return '<details class="more-actions"><summary class="btn">'+esc(label)+' ▾</summary><div>'+contents+'</div></details>';
+}
+function setMenuOpen(open){
+ $('#sidebar').classList.toggle('open',open);
+ $('#menu-toggle').setAttribute('aria-expanded',String(open));
+ $('#menu-toggle').setAttribute('aria-label',open?'Fermer le menu':'Ouvrir le menu');
+}
+document.addEventListener('change',ev=>{if(ev.target.id==='section-switch')location.hash=ev.target.value;});
+document.addEventListener('keydown',ev=>{
+ if(ev.key==='Escape'&&!$('#modal').open){
+  const details=$('.more-actions[open]');if(details){details.open=false;details.querySelector('summary').focus();}
+  else if($('#sidebar').classList.contains('open')){setMenuOpen(false);$('#menu-toggle').focus();}
+ }
+ if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'&&authReady&&!$('#modal').open){ev.preventDefault();openFinder();}
+});
+document.addEventListener('click',ev=>{
+ const target=ev.target;
+ if(target.closest('#workspace-find'))openFinder();
+ if(target.closest('#nav a')||!target.closest('#sidebar'))setMenuOpen(false);
+ for(const d of $$('.more-actions[open]'))if(!d.contains(target)||target.closest('button,a'))d.open=false;
+ if(target.closest('[data-reset-list]')){
+  const {view}=route(),keys=workspaceFilterKeys[view]||[];
+  for(const k of keys)filters[k]=k==='unassignedService'?false:'';
+  if(view==='employees')go('employees');render();
+  $('#main .toolbar input, #main .toolbar select')?.focus();
+ }
+});
+const workspaceFilterKeys={catalogue:['catalogue','group','priority'],planning:['planningEmployee','planningCourse'],employees:['employees','service','unassignedService'],evaluations:['evaluations','evalService','evalCourse','evalStatus'],certificates:['certificate']};
+function filterReset(view){
+ const keys=workspaceFilterKeys[view];
+ return keys?.some(k=>filters[k])?'<button type="button" class="btn small" data-reset-list>Effacer les filtres</button>':'';
 }
