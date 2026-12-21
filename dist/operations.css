@@ -154,3 +154,11 @@
 .op-plan-module-panel>.form-grid>label:first-child{grid-column:1/-1}
 .op-plan-module-panel textarea{min-height:76px;resize:vertical}
 .detail-block p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Planification de plusieurs modules, avec une liste de participants commune. */
+.session-module{padding:14px;margin:0 0 12px;}
+.session-module .actions{margin-bottom:10px;}
+.session-module [data-session-occurrences]{margin-top:10px;}
+.session-employee-list{max-height:275px;overflow:auto;overscroll-behavior:contain;}
+.session-employee-list [hidden]{display:none!important;}
+.session-manual-row{border:1px solid var(--border,#e7e1da);border-radius:10px;padding:12px;margin-bottom:10px;}

@@ -55,7 +55,7 @@ export function visibleDocument(doc,actor){
  const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));
  const pmsReviews=(doc.pmsReviews||[]).filter(r=>ids.has(r.employeeId)&&(actor.role!=='collaborateur'||r.status==='Validé'));
  channel.notifications=channel.notifications.filter(n=>n.view==='employees'?ids.has(n.targetId):n.view==='pms'?pmsReviews.some(r=>r.id===n.targetId):['records','evaluations','certificates'].includes(n.view)?records.some(r=>r.id===n.targetId):n.view==='planning'?sessionIds.has(n.targetId):n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));
- return appendReminders({...emptyDocument(),...channel,pmsReviews:structuredClone(pmsReviews),employees:structuredClone(actor.role==='manager'?employees.map(({birthDate,contractType,endDate,civilite,...e})=>e):employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id))),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}},doc,actor,today());
+ return appendReminders({...emptyDocument(),...channel,pmsReviews:structuredClone(pmsReviews),employees:structuredClone(actor.role==='manager'?employees.map(({birthDate,contractType,endDate,civilite,...e})=>e):employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id)).map(({manualParticipants,...s})=>s)),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}},doc,actor,today());
 }
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const lastDate=s=>s?.occurrences?.map(o=>o.date).sort().at(-1)||'';
@@ -80,6 +80,29 @@ export function validateDocument(doc){
  }
  for(const e of doc.employees){for(const k of ['nom','matricule'])nonempty(e[k],k);if(!Array.isArray(e.skills))fail('Compétences invalides.');if(matricules.has(lower(e.matricule)))fail('Matricule en double.');matricules.add(lower(e.matricule));for(const k of ['birthDate','endDate'])if(e[k]&&!isDate(e[k]))fail('Date RH invalide : '+k);if(isDate(e.hireDate)&&e.birthDate&&e.birthDate>e.hireDate)fail('La date de naissance est postérieure à la date d’entrée.');if(isDate(e.hireDate)&&e.endDate&&e.endDate<e.hireDate)fail('La date de fin est antérieure à la date d’entrée.');for(const k of ['civilite','contractType','department'])if(e[k]!=null&&(typeof e[k]!=='string'||e[k].length>500))fail('Champ RH invalide : '+k);}
  for(const s of doc.sessions){if(s.externalTraining&&(!s.provider||typeof s.provider!=='string'||s.provider.length>2000))fail('Organisme externe invalide.');if(!cs.has(s.courseId)||!Array.isArray(s.occurrences)||!s.occurrences.length||s.occurrences.length>100)fail('Session invalide.');for(const k of ['trainer','location','mode','coordinator'])nonempty(s[k],k);if(!['Planifiée','Confirmée','Réalisée','Annulée'].includes(s.status))fail('Statut de session invalide.');const ids=new Set();for(const o of s.occurrences){if(!o.id||ids.has(o.id)||!isDate(o.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(o.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(o.end)||o.end<=o.start)fail('Date ou horaires invalides.');ids.add(o.id);if(s.status==='Réalisée'&&o.date>today())fail('Une session future ne peut être réalisée.')}}
+ for(const s of doc.sessions){
+  if(s.batchId!==undefined&&(typeof s.batchId!=='string'||!s.batchId||s.batchId.length>150))fail('Identifiant de planification invalide.');
+  if(s.manualParticipants===undefined)continue;
+  const guests=s.manualParticipants;
+  if(!Array.isArray(guests)||guests.length>500)fail('Participants manuels invalides (maximum 500).');
+  const ids=new Set(),names=new Set(),matricules=new Set(),occ=new Set(s.occurrences.map(o=>o.id));
+  for(const p of guests){
+   if(!p||typeof p.id!=='string'||!p.id||p.id.length>150||p.id.includes('|')||ids.has(p.id))fail('Identifiant de participant manuel invalide ou dupliqué.');
+   ids.add(p.id);
+   for(const [key,max] of [['nom',100],['prenom',100],['service',160],['matricule',80]])if(typeof p[key]!=='string'||p[key].length>max||(key!=='matricule'&&!p[key].trim()))fail('Champ invalide : '+key+' du participant manuel.');
+   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' '),key=norm(p.nom+' '+p.prenom+' '+p.service),mat=norm(p.matricule);
+   if(names.has(key)||mat&&matricules.has(mat))fail('Participant manuel en double.');names.add(key);if(mat)matricules.add(mat);
+   if(!p.attendance||typeof p.attendance!=='object'||Array.isArray(p.attendance)||Object.keys(p.attendance).length!==occ.size||Object.entries(p.attendance).some(([id,v])=>!occ.has(id)||!['À renseigner','Présent','Absent','Excusé'].includes(v)))fail('Présence du participant manuel invalide.');
+  }
+ }
+ // Les modules d’une même planification disposent chacun de leurs horaires.
+ const batches=new Map();
+ for(const s of doc.sessions)if(s.batchId&&s.status!=='Annulée'){
+  const prior=batches.get(s.batchId)||[];
+  if(prior.some(x=>x.courseId===s.courseId))fail('Module en double dans la planification.');
+  if(prior.some(x=>x.occurrences.some(o=>s.occurrences.some(z=>z.date===o.date&&z.start<o.end&&z.end>o.start))))fail('Les horaires des modules se chevauchent.');
+  batches.set(s.batchId,[...prior,s]);
+ }
  for(const r of doc.records){if(!es.has(r.employeeId)||!cs.has(r.courseId)||r.sessionId&&!ss.has(r.sessionId)||!r.evaluations||!r.attendance)fail('Rattachement de passeport invalide.');if(!['Proposée','Validée','Refusée'].includes(r.decision))fail('Décision invalide.');if(r.parentRecordId){const p=doc.records.find(x=>x.id===r.parentRecordId);if(!p||p.id===r.id||p.employeeId!==r.employeeId||p.courseId!==r.courseId||!['Renforcement nécessaire','Suivi clôturé'].includes(p.evaluations.dch?.status))fail('Le cycle de formation précédent est invalide.');}const s=doc.sessions.find(x=>x.id===r.sessionId);if(s&&s.courseId!==r.courseId)fail('Module différent de celui de la session.');for(const value of Object.values(r.attendance))if(!['À renseigner','Présent','Absent','Excusé'].includes(value))fail('Présence invalide.');const ev=r.evaluations;
   for(const [stage,v] of Object.entries(ev)){if(!['initial','j0','manager','dch'].includes(stage))fail('Étape d’évaluation inconnue.');nonempty(v.author,'auteur');if(!isDate(v.date)||v.date>today())fail('Date d’appréciation invalide.');if(stage==='initial'||stage==='manager'){if(!Number.isInteger(v.sample)||v.sample<0||v.numerator!==null&&(!Number.isInteger(v.numerator)||v.numerator<0||v.numerator>v.sample))fail('Échantillon ou nombre de situations conformes invalide.');if(!isDate(v.periodStart)||!isDate(v.periodEnd)||v.periodEnd<v.periodStart||v.periodEnd>today()||v.date<v.periodEnd)fail('Période observée invalide.');const expected=v.sample>0&&v.numerator!==null?Math.round(v.numerator/v.sample*1000)/10:null;v.rate=stage==='manager'&&v.level==='N/O'?null:expected;}
   if(stage==='initial'){for(const k of ['indicator','calculation','comment'])nonempty(v[k],k);if(v.target!==null&&(!Number.isFinite(v.target)||v.target<0||v.target>100||!v.targetAuthor?.trim()))fail('La cible doit être un taux validé entre 0 et 100.');if(s&&(v.periodEnd>lastDate(s)||v.date>lastDate(s)))fail('L’état initial doit précéder la fin de la session.');}
@@ -203,6 +226,15 @@ function authorize(op,current,next,actor){
  if(collection==='employees'&&!a)fail('Utilisez la suppression groupée des dossiers employés.',403);
  if(!privileged)fail('Cette opération nécessite un rôle DCH ou Académie.',403);
  if(collection==='legacyArchive'&&actor.role!=='admin'&&actor.role!=='dch')fail('La reprise d’archives est réservée à la DCH.',403);
+ if(collection==='sessions'&&b){
+  if(a&&b.batchId&&b.batchId!==a.batchId)fail('Le rattachement de la planification est verrouillé.');
+  // Un participant manuel ayant signé ne peut pas être effacé, déplacé ni déclaré absent par une édition de session.
+  const marks=(current.academyData?.signatures||[]).filter(m=>m.sessionId===b.id&&m.manualParticipantId&&!m.archivedAt);
+  for(const m of marks){
+   const old=b.manualParticipants?.find(p=>p.id===m.manualParticipantId),person=a?.manualParticipants?.find(p=>p.id===m.manualParticipantId);
+   if(!old||!person||['nom','prenom','service','matricule'].some(k=>old[k]!==person[k])||person.attendance[m.occurrenceId]!=='Présent'||!equal(a.occurrences.find(o=>o.id===m.occurrenceId),b.occurrences.find(o=>o.id===m.occurrenceId))||['trainer','courseId','provider','externalTraining'].some(k=>a[k]!==b[k])||a.status==='Annulée')fail('Un participant manuel a déjà signé : sa signature et les informations de la séance sont protégées.');
+  }
+ }
  if(collection==='sessions'&&b&&!equal(a?.dateCorrections,b.dateCorrections))fail('Utilisez la correction dédiée pour modifier les dates et leur historique.',403);
  if(collection==='sessions'&&b){const locked=current.records.some(r=>r.sessionId===b.id&&Object.keys(r.evaluations).length);if(locked&&(!a||!equal(a.occurrences,b.occurrences)||a.courseId!==b.courseId))fail('La session est verrouillée par des évaluations existantes.');if(b.status==='Réalisée'&&current.records.some(r=>r.sessionId===b.id&&r.evaluations.j0)&&a?.status!=='Réalisée')fail('La réalisation est verrouillée après J0.');}
  if(!a&&collection!=='settings'&&collection!=='legacyArchive'&&actor.role!=='admin')fail('Suppression réservée à l’administrateur.',403);

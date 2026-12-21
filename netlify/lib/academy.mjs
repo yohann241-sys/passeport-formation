@@ -110,11 +110,16 @@ export async function academyCommand(client,current,input,actor){
    const row=sheet?.rows.find(r=>r.recordId===input.recordId);
    if(!row||sheet.date>today||!['Confirmée','Réalisée'].includes(sheet.status))fail('Séance non ouverte à la signature.');
    if(row.signature||['Absent','Excusé'].includes(row.attendance))fail('Présence incompatible ou signature déjà enregistrée.');
-   const e=next.employees.find(e=>e.id===row.employeeId);
-   if(!row.service||!e.prenom?.trim())fail('Complétez le prénom et le service du salarié.');
-
-   const r=next.records.find(r=>r.id===row.recordId);
-   r.attendance[sheet.occurrenceId]='Présent';
+   if(row.manualParticipantId){
+    const p=next.sessions.find(s=>s.id===sheet.sessionId)?.manualParticipants?.find(p=>p.id===row.manualParticipantId);
+    if(!p?.prenom?.trim()||!p.service?.trim())fail('Complétez le nom, prénom et service du participant.');
+    p.attendance[sheet.occurrenceId]='Présent';
+   }else{
+    const e=next.employees.find(e=>e.id===row.employeeId);
+    if(!row.service||!e?.prenom?.trim())fail('Complétez le prénom et le service du salarié.');
+    const r=next.records.find(r=>r.id===row.recordId);
+    r.attendance[sheet.occurrenceId]='Présent';
+   }
    const {rows,status,services,complete,present,signed,...meta}=sheet;
    const {signature,attendance,...person}=row;
    (data.signatures??=[]).push({...stamp,...meta,...person});
