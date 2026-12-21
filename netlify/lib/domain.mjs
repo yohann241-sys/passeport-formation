@@ -1,3 +1,4 @@
+import {planningCourse,MANUAL_PLANNING_GROUP} from '../../shared/planning-course.mjs';
 import {unapprovedPlanningCollisions} from '../../shared/planning-overrides.mjs';
 import {createNotifications,appendReminders,dismissedNotifications} from './notifications.mjs';
 import {validateProtocol} from '../../shared/training-protocol.mjs';
@@ -76,6 +77,7 @@ export function validateDocument(doc){
  const cs=new Set([...official,...doc.courses].map(c=>c.id)),es=new Set(doc.employees.map(e=>e.id)),ss=new Set(doc.sessions.map(s=>s.id)),matricules=new Set();
  if(cs.size!==official.length+doc.courses.length)fail('Un module utilise un code officiel déjà existant.');
  for(const c of doc.courses){
+  if(c.planningOnly===true){if(c.group!==MANUAL_PLANNING_GROUP)fail('Catégorie du module hors catalogue invalide.');try{planningCourse(c.id,c);}catch(error){fail(error.message);}}
   for(const k of ['title','group','audience','objective','practice','kpi','j0','terrain'])nonempty(c[k],'formation '+k);
   for(const [k,label] of [['specificObjectives','objectifs pédagogiques spécifiques'],['behavioralObjectives','objectifs comportementaux']])if(c[k]!==undefined&&(typeof c[k]!=='string'||c[k].length>2500))fail('Champ invalide : '+label+' (maximum 2500 caractères).');
  }

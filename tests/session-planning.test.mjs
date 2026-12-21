@@ -86,3 +86,27 @@ test('inscriptions le même jour : dérogation limitée au salarié et aux crén
  const third=structuredClone(saved);third.sessions.push({...third.sessions[1],id:'s2',courseId:'F03'});third.records.push({...third.records[1],id:'r2',sessionId:'s2',courseId:'F03',planningOverrides:[]});
  assert.throws(()=>validateDocument(third),/Conflit de planning/);
 });
+
+test('planification mixte : nouveau module hors catalogue créé avec les sessions et les inscriptions, sans compétence fictive',async()=>{
+ const {planningCourse}=await import('../shared/planning-course.mjs');
+ const {dailyCertificates}=await import('../shared/daily-certificates.mjs');
+ const {sessionExportRows}=await import('../shared/group-training.mjs');
+ const original=fixture(),next=modules();
+ const c=planningCourse('HC-1234567890ABCDEF',{title:'Rigueur et traçabilité locale',audience:'Laboratoire',objective:'Tracer les étapes',specificObjectives:'Renseigner la fiche',behavioralObjectives:'Signaler les écarts'});
+ assert.equal(c.hours,null);assert.equal(c.group,'Hors catalogue');assert.equal(c.proposed,true);assert.equal(c.planningOnly,true);
+ next.courses.push(c);next.sessions[1].courseId=c.id;next.records[1].courseId=c.id;
+ for(const s of next.sessions)s.manualParticipants[0].attendance[s.occurrences[0].id]='Présent';
+ const saved=applyOperations(original,diffDocuments(original,next),acad,'Planifier module libre et catalogue');
+ assert.equal(saved.courses.length,1);assert.equal(saved.sessions.length,2);assert.equal(saved.records.length,2);assert.equal(saved.skills.length,0);
+ assert.equal(saved.records[1].courseId,c.id);assert.equal(saved.sessions[1].manualParticipants.length,1);
+ const list=day=>dailyCertificates(saved,day,[...official,...saved.courses]);
+ assert.equal(list('2025-01-03').length,2);
+ assert(list('2025-01-03').every(p=>p.modules.some(m=>m.title===c.title)&&p.modules.length===2&&p.minutes===180));
+ assert(sheets(saved,[...official,...saved.courses]).some(s=>s.theme===c.title));
+ assert.equal(sessionExportRows(saved,'s1',[...official,...saved.courses]).sessions[0].intitule_formation,c.title);
+ const invalid=structuredClone(next);invalid.courses[0].title=' ';
+ assert.throws(()=>applyOperations(original,diffDocuments(original,invalid),acad,'Invalide'),/intitulé|obligatoire/);
+ assert.equal(original.courses.length,0);assert.equal(original.sessions.length,0);
+ assert.throws(()=>planningCourse('HC-1234567890ABCDEF',{title:' '}),/intitulé/);
+ const minimal=planningCourse('HC-1234567890ABCDEF',{title:'Module libre seulement'});assert.match(minimal.objective,/à renseigner/);
+});

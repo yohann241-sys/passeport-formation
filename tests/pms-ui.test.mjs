@@ -358,3 +358,22 @@ test('Attestations : participants manuels sans matricule, PDF individuel et grou
  assert.match(run("sessionManualRow(sessionGuestChoices(['2026-01-05'],'').find(p=>p.id==='guest1'),true)"),/data-person-id="guest1"/);
  run("state.sessions[0].status='Confirmée'");assert.equal(run('groupCertificateEntries(state.sessions[0]).length'),0);
 });
+
+test('Planification : option de module hors catalogue sur chaque ligne, titre obligatoire et réutilisation',async()=>{
+ const ctx=await interfaceContext(),run=s=>vm.runInContext(s,ctx);
+ run("authUser={role:'admin',academy:true};state=blankState();occ=[{id:'o',date:'2026-01-05',start:'08:00',end:'09:00'}];");
+ let html=run("sessionModuleRow('F01',occ)");
+ assert.match(html,/Autre module \/ formation — saisie manuelle/);
+ assert.match(html,/data-session-manual-course hidden/);
+ assert.match(html,/name="manualCourseTitle"[^>]*disabled/);
+ html=run("sessionModuleRow(SESSION_MANUAL_COURSE,occ,true,courses(),{title:'Module <libre>',audience:'Laboratoire'})");
+ assert.match(html,/name="manualCourseTitle"[^>]*value="Module &lt;libre&gt;" required/);
+ assert.match(html,/Public cible et objectifs/);assert.match(html,/name="manualCourseAudience"[^>]*value="Laboratoire"/);
+ run("freeCourse=WalyahExperience.planningCourse('HC-1234567890ABCDEF',{title:'Module local'});state.courses.push(freeCourse);");
+ html=run("sessionModuleRow(freeCourse.id,occ)");assert.match(html,/Hors catalogue · HC-1234567890ABCDEF · Module local/);
+ assert.match(html,/value="HC-1234567890ABCDEF" selected/);
+ assert.match(run("catalogueView()"),/Hors catalogue · référentiel à compléter/);
+ run("state.sessions=[{id:'sfree',courseId:freeCourse.id,status:'Confirmée',occurrences:occ}];plan={modules:[{courseId:'F01',sessionId:'',manualTitle:''},{courseId:'',sessionId:'',manualTitle:'Module local'}]};");
+ const value=run("opPlanSessionValue(plan,freeCourse.id,'sfree','Confirmée','Formateur','2026-01-05')");
+ assert.equal(value.modules.length,2);assert.equal(value.modules[1].courseId,'HC-1234567890ABCDEF');assert.equal(value.modules[1].sessionId,'sfree');assert.equal(value.modules[1].manualTitle,'');
+});
