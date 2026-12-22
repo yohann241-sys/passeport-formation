@@ -36,9 +36,9 @@ function acGrants(){
 }
 function acRegister(){
  const all=acSheets(),person=acPerson&&emp(acPerson);
- const items=all.map((s,i)=>({s,i})).filter(({s})=>(!person||s.rows.some(r=>r.employeeId===person.id))&&(!acFilter||!s.complete&&s.status==='Réalisée'));
- return `<section class="panel ac-card"><div class="panel-head"><div><h2>${person?esc(fullName(person)):'Feuilles d’émargement'} · ${items.length}</h2><p>Une feuille par séance. La signature confirme la présence dans le passeport.</p></div><div class="actions">${person?acButton('Tous les salariés','all'):''}${acButton(acFilter?'Toutes les séances':'Réalisées à compléter','filter')}${items.length?acButton('Exporter le registre Excel','excel'):''}</div></div>
- ${items.length?`<div class="table-wrap"><table><thead><tr><th>Date et durée</th><th>Thématique et formateur</th><th>Services</th><th>Émargement</th><th></th></tr></thead><tbody>${items.map(({s,i})=>`<tr><td>${fmt(s.date)}<small>${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</small></td><td><strong>${esc(s.theme)}</strong><small>${esc(s.trainer)} · ${s.external?'Externe':'Interne'}</small></td><td>${esc(s.services.join(', ')||'À renseigner')}</td><td>${pill(s.status!=='Réalisée'?s.status:s.complete?'Complète':'À compléter',s.complete?'green':'amber')}<small>${s.signed} signature(s) · ${s.rows.length} inscrit(s)</small></td><td>${acButton('Ouvrir','sheet',i,'small soft')} ${acButton('Retirer','remove-sheet',i,'small')}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucune séance à afficher','Les séances apparaissent automatiquement depuis le planning.')}</section>`+opPlanAttendanceRegister(person?.id||'',!!acFilter);
+ const items=all.map((s,i)=>({s,i})).filter(({s})=>(!person||s.rows.some(r=>r.employeeId===person.id))&&(!acFilter||!s.attendanceComplete&&s.status==='Réalisée'));
+ return `<section class="panel ac-card"><div class="panel-head"><div><h2>${person?esc(fullName(person)):'Feuilles d’émargement'} · ${items.length}</h2><p>Une feuille par séance. Les présences peuvent être validées sans signature.</p></div><div class="actions">${person?acButton('Tous les salariés','all'):''}${acButton(acFilter?'Toutes les séances':'Réalisées à compléter','filter')}${items.length?acButton('Exporter le registre Excel','excel'):''}</div></div>
+ ${items.length?`<div class="table-wrap"><table><thead><tr><th>Date et durée</th><th>Thématique et formateur</th><th>Services</th><th>Émargement</th><th></th></tr></thead><tbody>${items.map(({s,i})=>`<tr><td>${fmt(s.date)}<small>${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</small></td><td><strong>${esc(s.theme)}</strong><small>${esc(s.trainer)} · ${s.external?'Externe':'Interne'}</small></td><td>${esc(s.services.join(', ')||'À renseigner')}</td><td>${pill(s.status!=='Réalisée'?s.status:s.attendanceComplete?'Présences validées':'Présences à renseigner',s.attendanceComplete?'green':'amber')}<small>${s.signed} signature(s) · ${s.rows.length} inscrit(s)</small></td><td>${acButton('Ouvrir','sheet',i,'small soft')} ${acButton('Retirer','remove-sheet',i,'small')}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucune séance à afficher','Les séances apparaissent automatiquement depuis le planning.')}</section>`+opPlanAttendanceRegister(person?.id||'',!!acFilter);
 }
 function acCorrectionForm(command,description,returnTo,initial='À renseigner'){
  if(!authUser?.academy)return;
@@ -74,7 +74,13 @@ function acSheet(s,index,print=false){
  ${!print&&!signing?'<p class="note warn">La signature est ouverte à partir du jour prévu, pour une session confirmée ou réalisée.</p>':''}
  <div class="table-wrap"><table><thead><tr><th>Nom et prénom</th><th>Service</th><th>Présence</th><th>Signature</th>${print?'':'<th>Actions</th>'}</tr></thead><tbody>${s.rows.map((r,j)=>`<tr><td>${esc(r.name)}<small>${esc(r.matricule|| (r.manualParticipantId?'Hors passeport':''))}</small></td><td>${esc(r.service||'À compléter')}</td><td>${esc(r.attendance)}</td><td>${r.signature?`<img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(r.signature.id)}" alt="Signature"><small>${acTime(r.signature.at)}</small>`:!print&&signing&&!['Absent','Excusé'].includes(r.attendance)?acButton('Signer','sign',index+','+j,'primary small'):'—'}</td>${print?'':`<td><div class="actions">${acButton('Modifier','correct-row',index+','+j,'small')}${acButton('Retirer','remove-row',index+','+j,'small')}</div></td>`}</tr>`).join('')}</tbody></table></div>
  ${!print&&s.removedRows?.length?`<details class="note neutral"><summary>Participants retirés · ${s.removedRows.length}</summary>${s.removedRows.map((r,j)=>`<div class="op-row"><div>${esc(r.name)}<small>${esc(r.service)}</small></div>${acButton('Réintégrer','restore-row',index+','+j,'small')}</div>`).join('')}</details>`:''}
- ${print?'':`<div class="form-actions">${acButton('Modifier la session','edit-session',index)}${acButton('Session et absences','session',index)}${acButton('Imprimer / PDF','print',index,'soft')}${acButton('Réinitialiser la feuille','reset-sheet',index)}${acButton('Retirer la feuille','remove-sheet',index,'danger')}${btn('Fermer','close')}</div>`}</div>`;
+ ${print?'':`<div class="form-actions">${session(s.sessionId)?.occurrences.every(o=>o.date<=today())?acButton('Valider les présences de la session','validate-session',s.sessionId,'primary'):''}${acButton('Modifier la session','edit-session',index)}${acButton('Session et absences','session',index)}${acButton('Imprimer / PDF','print',index,'soft')}${acButton('Réinitialiser la feuille','reset-sheet',index)}${acButton('Retirer la feuille','remove-sheet',index,'danger')}${btn('Fermer','close')}</div>`}</div>`;
+}
+function acValidateSession(id){
+ const s=session(id);if(!s||s.status==='Annulée'||s.occurrences.some(o=>o.date>today()))return;
+ const rows=acSheets().filter(x=>x.sessionId===id).flatMap(x=>x.rows.filter(r=>r.attendance==='À renseigner').map(r=>({name:r.name,date:x.date,start:x.start,recordId:r.recordId,occurrenceId:x.occurrenceId})));
+ modal('Valider la session et les présences',`<form id="ac-validate-session"><p>Confirmez les présences effectives. Décochez les personnes absentes pour chaque séance. Les statuts déjà renseignés sont conservés. Aucune signature ne sera créée.</p>${rows.length?'<div style="max-height:40vh;overflow:auto">'+rows.map((r,i)=>'<label class="check-option"><input type="checkbox" name="present" value="'+i+'" checked><span>'+esc(r.name)+' · '+fmt(r.date)+' · '+esc(r.start)+'</span></label>').join('')+'</div>':'<p>Toutes les présences sont déjà renseignées.</p>'}<label class="check-option"><input type="checkbox" name="confirmed" required><span>Je confirme que la session a été réalisée et que les présences sont exactes.</span></label>${actionsForm('Valider et comptabiliser')}</form>`,'VALIDATION ADMINISTRATIVE');
+ const form=$('#ac-validate-session');form.onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(form),present=new Set(fd.getAll('present').map(Number)),absent=rows.filter((r,i)=>!present.has(i)).map(({recordId,occurrenceId})=>({recordId,occurrenceId}));const submit=$('[type=submit]',form);submit.disabled=true;if(!await acSave({action:'session-validate',sessionId:id,confirmed:true,absent},'Session réalisée et présences validées. Reporting actualisé.')&&submit.isConnected)submit.disabled=false;};
 }
 function acOpen(i){modal('Émargement',acSheet(acSheets()[i],i),'SUIVI ADMINISTRATIF');}
 function acSavedLocation(command){
@@ -85,6 +91,7 @@ function acSavedLocation(command){
   if(command.kind==='plan')return ['Formations → Mini-plan → Émargement',()=>opOpenPlanAttendance(command.id)];
   return ['Formations → Émargements',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.id&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
  }
+ if(action==='session-validate')return ['Formations → Calendrier → Session et présences',()=>openSession(command.sessionId)];
  if(action==='sign')return ['Formations → Émargements → Émargement',()=>{const i=acSheets().findIndex(x=>x.sessionId===command.sessionId&&x.occurrenceId===command.occurrenceId);if(i>=0)acOpen(i);else{go('academy','register');render();}}];
  if(action.startsWith('meeting-'))return ['Administration → Réunions et émargement',()=>openMeeting(command.meetingId||meetings().at(-1)?.id)];
  if(action.startsWith('plan-attendance-'))return ['Formations → Mini-plan → Émargement',()=>opOpenPlanAttendance(command.planId)];
@@ -101,6 +108,7 @@ async function acSave(command,label){
   const form=$('#ac-notes');
   if(form&&editing&&form.dataset.start===editing.day){
    for(const [key,value] of Object.entries(editing.notes))form.elements[key].value=value;
+   for(const box of $('[name=sections]',form))box.checked=editing.sections.includes(box.value);
    form.dataset.dirty='true';
   }
   const [where,target]=acSavedLocation(command);savedNotice(label,where,target);
@@ -137,19 +145,20 @@ function attachSignaturePad(submit){
   if(!await submit(ink))confirm.disabled=false;
  };
 }
+function acSectionChoices(list,selected){
+ return '<div class="form-grid">'+list.map(([key,label])=>'<label class="check-option"><input type="checkbox" name="sections" value="'+esc(key)+'" '+(selected.includes(key)?'checked':'')+'><span>'+esc(label)+'</span></label>').join('')+'</div>';
+}
 function acReport(){
- const all=acSheets(),w=acModel().weekly(all,acDay||today()),data=acData();
- const sent=data.sent?.filter(x=>x.start===w.start).at(-1),draft=data.drafts?.find(x=>x.start===w.start);
- const notes=(draft||sent)?.notes||{};
- const categories=[['Thématiques dispensées',w.themes],['Services et unités bénéficiaires',w.services],['Formateurs internes',w.internal],['Formateurs externes',w.external]];
+ const M=acModel(),w=M.trainingSummary(state,courses(),acDay||today()),data=acData();
+ const sent=data.sent?.filter(x=>x.start===w.start).at(-1),draft=data.drafts?.find(x=>x.start===w.start),notes=(draft||sent)?.notes||{},sections=(draft||sent)?.sections||['counts','modules','services','duration','performance'];
  return `<div class="ac-period">${acButton('←','previous')}<label>Semaine du <input class="control" type="date" id="ac-day" value="${w.start}"> au ${fmt(w.end)}</label>${acButton('→','next')}${acButton('Cette semaine','now')}${draft?pill('Brouillon du '+acTime(draft.at),'amber'):sent?pill('Transmis le '+acTime(sent.at),'green'):''}</div>
- <div class="stats">${stat('Sessions réalisées',w.sessions,w.occurrences+' séance(s) cette semaine','calendar')}${stat('Collaborateurs formés',w.people,'Présents distincts'+(w.manualPeople?' · '+w.manualPeople+' hors passeport':''),'users')}${stat('Durée dispensée',acModel().duration(w.minutes),acModel().duration(w.personMinutes)+' cumulées par les participants','clock')}${stat('Émargements',w.signatures+' / '+w.presences,'Signatures sur présences','clipboard')}</div>
- ${sent?.requiresRevision?'<div class="note warn">Une session a été supprimée après la transmission. Les chiffres ci-dessous sont actualisés ; vérifiez les notes et retransmettez le rapport corrigé à la Direction.</div>':''}
- ${w.incomplete?`<div class="note warn">${w.incomplete} feuille(s) à compléter avant transmission. ${all.map((s,i)=>s.date>=w.start&&s.date<=w.end&&!s.complete&&s.status==='Réalisée'?acButton(esc(s.theme)+' · '+fmt(s.date),'sheet',i,'small'):'').join('')}</div>`:''}
- <section class="panel ac-card"><div class="ac-columns">${categories.map(([label,items])=>`<div><h3>${label}</h3><p>${esc(items.join(' · ')||'Aucun')}</p></div>`).join('')}</div>
- <form id="ac-notes" data-start="${w.start}">${[['issues','Difficultés et insuffisances constatées sur le terrain'],['actions','Actions correctives engagées'],['needs','Besoins de formation pour la semaine suivante']].map(([key,label])=>`<label class="field"><span>${label}</span><textarea rows="3" name="${key}" maxlength="900" required>${esc(notes[key]||'')}</textarea></label>`).join('')}
- <p class="muted">La Direction reçoit uniquement la synthèse dans sa messagerie interne. N’inscrivez aucun nom de participant dans vos observations.</p>
- <div class="form-actions">${acButton('Enregistrer le brouillon','draft')}${acButton('Imprimer / PDF','report-print')}<button class="btn primary" ${w.incomplete||w.start>today()?'disabled':''}>Vérifier avant transmission</button></div></form></section>`;
+ <div class="stats">${stat('Personnes formées',w.people,'Effectif distinct, tous participants','users')}${stat('Modules dispensés',w.modules.length,w.sessions+' session(s) réalisée(s)','calendar')}${stat('Durée dispensée',M.duration(w.minutes),M.duration(w.personMinutes)+' heures-participants','clock')}${stat('Réussite J0',w.evaluated?Math.round(w.passed/w.evaluated*100)+' %':'—',w.passed+' / '+w.evaluated+' évaluations satisfaisantes','clipboard')}</div>
+ ${sent?.requiresRevision?'<div class="note warn">Une session a été supprimée après la transmission. Les chiffres sont actualisés.</div>':''}
+ ${w.pending?'<p class="note neutral">'+w.pending+' présence(s) à renseigner ne sont pas encore comptées. Les signatures ne sont pas nécessaires au reporting. '+acButton('Voir les présences','register')+'</p>':''}
+ <section class="panel ac-card"><h2>Composer le rapport Direction</h2><form id="ac-notes" data-start="${w.start}">${acSectionChoices(M.REPORT_SECTIONS,sections)}
+ ${[['issues','Difficultés et insuffisances constatées'],['actions','Actions correctives engagées'],['needs','Besoins de formation à venir']].map(([key,label])=>`<label class="field"><span>${label} (facultatif)</span><textarea rows="2" name="${key}" maxlength="900">${esc(notes[key]||'')}</textarea></label>`).join('')}
+ <p class="muted">La Direction reçoit uniquement les rubriques sélectionnées, sans émargement ni identité de participant.</p><h3>Aperçu</h3><div id="ac-report-preview" class="ac-summary">${esc(M.reportText(w,notes,sections))}</div>
+ <div class="form-actions">${acButton('Enregistrer le brouillon','draft')}${acButton('Imprimer / PDF','report-print')}<button class="btn primary" ${w.start>today()?'disabled':''}>Vérifier avant transmission</button></div></form></section>`;
 }
 function acDeletedSessions(){
  const entries=(acData().deletedSessions||[]).slice().reverse();
@@ -161,14 +170,14 @@ function acArchive(){
  return `<section class="panel ac-card"><h2>Historique des transmissions à la Direction</h2>${(acData().sent||[]).map((v,i)=>`<details><summary>Semaine du ${fmt(v.start)} · transmis le ${acTime(v.at)}${v.requiresRevision?' · À actualiser':''}</summary>${v.requiresRevision?'<p class="note warn">Archive de la transmission initiale : les statistiques ont changé après suppression d’une session.</p>':''}<div class="ac-summary">${esc(v.body)}</div>${acButton('Imprimer / PDF','archive',i)}</details>`).reverse().join('')||'<p>Aucun rapport transmis.</p>'}</section>`+acDeletedSessions()+history+acCorrectionHistory();
 }
 function acRead(){
- const form=$('#ac-notes'),day=form.dataset.start,notes=Object.fromEntries(new FormData(form));
- return {day,notes,body:acModel().reportText(acModel().weekly(acSheets(),day),notes)};
+ const form=$('#ac-notes'),day=form.dataset.start,fd=new FormData(form),notes=Object.fromEntries(['issues','actions','needs'].map(k=>[k,fd.get(k)||''])),sections=fd.getAll('sections');
+ return {day,notes,sections,body:acModel().reportText(acModel().trainingSummary(state,courses(),day),notes,sections)};
 }
 function acPrint(body){printHTML(`<article class="print-passport"><h1>Rapport hebdomadaire</h1><div class="ac-summary">${esc(body)}</div></article>`,'Rapport hebdomadaire · Académie CDL');}
 function acExcel(){
  const rows=[];
  for(const s of acSheets()){
-  if(acFilter&&(s.complete||s.status!=='Réalisée'))continue;
+  if(acFilter&&(s.attendanceComplete||s.status!=='Réalisée'))continue;
   for(const r of s.rows.length?s.rows:[{}]){
    if(acPerson&&acPerson!==r.employeeId)continue;
    rows.push({Session:s.sessionId,Date:s.date,Début:s.start,Fin:s.end,'Durée (minutes)':s.minutes,Thématique:s.theme,Formateur:s.trainer,Type:s.external?'Externe':'Interne',Statut:s.status,Matricule:r.matricule,'Nom et prénom':r.name,Service:r.service,Présence:r.attendance,'Signature recueillie le':r.signature?acTime(r.signature.at):''});
@@ -183,9 +192,9 @@ document.addEventListener('submit',async ev=>{
  const f=ev.target;
  if(f.id==='ac-notes'){
   ev.preventDefault();
-  const {body,day,notes}=acRead();
+  const {body,day,notes,sections}=acRead();if(!sections.length)return toast('Sélectionnez au moins une rubrique.');
   modal('Vérifier le rapport',`<div class="ac-summary">${esc(body)}</div><div class="form-actions"><button class="btn" data-action="close">Revenir au brouillon</button><button id="ac-send" class="btn primary">Transmettre à la Direction</button></div>`,'MESSAGERIE INTERNE');
-  $('#ac-send').onclick=()=>acSave({action:'send',day,notes},'Rapport transmis à la Direction');
+  $('#ac-send').onclick=()=>acSave({action:'send',day,notes,sections},'Rapport transmis à la Direction');
  }else if(f.classList.contains('ac-grant')){
   ev.preventDefault();
   const service=f.dataset.service,emails=f.elements.emails.value.split(',').map(v=>v.trim()).filter(Boolean);
@@ -198,6 +207,7 @@ function acMove(day){
  acDay=day;render();
 }
 document.addEventListener('change',ev=>{if(authUser?.academy&&ev.target.id==='ac-day'&&ev.target.value)acMove(ev.target.value);});
+for(const event of ['input','change'])document.addEventListener(event,ev=>{if(ev.target.closest('#ac-notes')){const preview=$('#ac-report-preview');if(preview)preview.textContent=acRead().body;$('#ac-notes').dataset.dirty='true';}});
 document.addEventListener('click',async ev=>{
  const t=ev.target.closest('[data-ac]');
  if(!t||!authUser?.academy)return;
@@ -208,6 +218,8 @@ document.addEventListener('click',async ev=>{
   case 'filter':acFilter=!acFilter;render();break;
   case 'excel':acExcel();break;
   case 'sheet':acOpen(+key);break;
+  case 'register':go('academy','register');render();break;
+  case 'validate-session':acValidateSession(key);break;
   case 'session':openSession(acSheets()[key].sessionId);break;
   case 'edit-session':sessionForm(acSheets()[key].sessionId);break;
   case 'correct-row':case 'remove-row':case 'restore-row':{const [i,j]=key.split(',').map(Number);acSessionCorrection(i,j,'row',ac==='remove-row'?'Retiré':'À renseigner',ac==='restore-row');break;}
@@ -221,7 +233,7 @@ document.addEventListener('click',async ev=>{
   }
   case 'report-print':acPrint(acRead().body);break;
   case 'archive':acPrint(acData().sent[key].body);break;
-  case 'draft':{const {day,notes}=acRead();await acSave({action:'draft',day,notes},'Brouillon enregistré');break;}
+  case 'draft':{const {day,notes,sections}=acRead();await acSave({action:'draft',day,notes,sections},'Brouillon enregistré');break;}
   case 'previous':case 'next':case 'now':acMove(ac==='now'?today():addDays($('#ac-notes').dataset.start,ac==='next'?7:-7));break;
  }
 });

@@ -50,7 +50,7 @@ export function visibleDocument(doc,actor){
   channel.messages=channel.messages.filter(m=>!reports.has(m.id));
   channel.notifications=channel.notifications.filter(n=>!reports.has(n.targetId));
  }
- if(actor.role==='direction'){channel.notifications=channel.notifications.filter(n=>n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));return {...emptyDocument(),...channel,analytics:summarizeDocument(doc,today())};}
+ if(actor.role==='direction'){channel.notifications=channel.notifications.filter(n=>n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));return {...emptyDocument(),...channel,analytics:summarizeDocument(doc,today(),official)};}
  const {academyData,notificationReads,notificationDismissals,...common}=doc;
  if(['admin','dch','academie'].includes(actor.role))return appendReminders({...structuredClone(common),...(actor.academy?{academyData:structuredClone(academyData||{})}:{}),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel},doc,actor,today());
  const employees=doc.employees.filter(e=>inScope(doc,actor,e));

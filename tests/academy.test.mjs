@@ -57,13 +57,16 @@ test('API et PostgreSQL · restriction par service, signature manuscrite, brouil
   const sign={action:'sign',sessionId:'s',occurrenceId:'o',recordId:'r0',ink:[[[0,2],[40,10],[30,90],[10,40]]]};
   const report={action:'send',day:'2025-01-03',notes:{issues:'Délais',actions:'Tutorat',needs:'Exercices'}};
   await command({...sign,ink:[]},422);await command({...sign,recordId:'r1'},422);
-  await command({...report,action:'draft'});await command(report,422);
+  await command({...report,action:'draft'});
+  const validated=await command({action:'session-validate',sessionId:'s',confirmed:true});
+  assert.equal(validated.records[0].attendance.o,'Présent');assert.equal(validated.records[1].attendance.o,'Absent');
+  const beforeSign=await command({...report,sections:['counts']});assert.match(beforeSign.academyData.sent[0].body,/1 personne/);assert(!beforeSign.academyData.sent[0].body.includes('Émargements'));
   const saved=await command(sign);await command(sign,422);
   assert.equal(saved.records[0].attendance.o,'Présent');
   const signature='?signature='+saved.academyData.signatures[0].id;
   assert.match(await api(null,signature),/<path /);
   const view=await command(report);
-  assert.equal(view.academyData.sent.length,1);assert.equal(view.academyData.drafts.length,0);
+  assert.equal(view.academyData.sent.length,2);assert.equal(view.academyData.drafts.length,0);
   await command(report,422);
   const m=identity('manager','responsable@example.test');
   assert(inScope(view,actorFor(m),view.employees[2]));
@@ -76,13 +79,13 @@ test('API et PostgreSQL · restriction par service, signature manuscrite, brouil
     assert.deepEqual(data.employees.map(e=>e.id),['e0','e2']);assert.equal(data.records.length,1);assert(!JSON.stringify(data).includes('TEMOIN1'));
    }
    if(role==='direction'){
-    assert.deepEqual(data.employees,[]);assert.match(data.messages[0].body,/Tutorat/);assert(!JSON.stringify(data).includes('TEMOIN'));
+    assert.deepEqual(data.employees,[]);assert(data.messages.some(m=>m.body.includes('Tutorat')));assert(!JSON.stringify(data).includes('TEMOIN'));
    }else assert(!JSON.stringify(data).includes('Tutorat'));
    if(['manager','direction'].includes(role))for(const mutation of [{restore:fixture()},{deleteEmployeeIds:['e0']},{operations:[{collection:'employees',id:'e0',before:saved.employees[0],after:null}]},{employeePhoto:{}},{groupImport:{}}])await api(mutation,'',403);
   }
   user=identity('admin');
   const forged=fixture();forged.academyData={grants:[]};await api({restore:forged});
-  user=identity('Académie');const after=await api();assert.equal(after.academyData.sent.length,1);assert.equal(after.academyData.grants.length,1);
+  user=identity('Académie');const after=await api();assert.equal(after.academyData.sent.length,2);assert.equal(after.academyData.grants.length,1);
   assert(!sheets(after,official)[0].rows[0].signature);
  }finally{await pg.close();}
 });

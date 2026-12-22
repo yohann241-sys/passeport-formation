@@ -1,7 +1,7 @@
 // Registre opérationnel privé. Les identifiants et les traces d'écriture sont créés sur le serveur.
 import {serviceLabelKey,employeeServiceChoices} from './employee-service.mjs';
 import {lastProtocolDate,shiftProtocolDate} from './training-protocol.mjs';
-import {sheets} from './academy.mjs';
+import {sheets,trainingSummary,trainingReportParts,reportSelection,directPresent} from './academy.mjs';
 export const CHANNELS=['Facebook','Instagram','Google Business','WhatsApp','IRL (en présentiel)','Autre canal'];
 export const OBS_TYPES=['Ronde quotidienne','Grille métier','Diagnostic initial'];
 export const THEMES=['Accueil et orientation','Communication et posture','Délais et rendez-vous','Coordination interservices','Identitovigilance','Hygiène et sécurité','Procédures et qualité','Facturation et assurance','Outils numériques','Infrastructure et équipement','Autre'];
@@ -21,11 +21,11 @@ export function planModules(plan){
 // Une activité entièrement couverte par des feuilles de session complètes peut
 // les utiliser, sans faire signer deux fois les mêmes personnes.
 export function planAttendance(doc,plan,catalogue=[]){
- const participants=plan.attendanceParticipants||[],signed=participants.filter(p=>p.signature).length,absent=participants.filter(p=>p.absent).length,pending=participants.length-signed-absent;
+ const participants=plan.attendanceParticipants||[],signed=participants.filter(p=>p.signature).length,absent=participants.filter(p=>p.absent).length,validated=participants.filter(directPresent).length,pending=participants.length-validated-absent;
  const modules=planModules(plan),ids=new Set(modules.map(m=>m.sessionId).filter(Boolean));
  const linked=ids.size?sheets(doc,catalogue).filter(s=>ids.has(s.sessionId)):[];
- const sessionComplete=!!modules.length&&modules.every(m=>m.sessionId)&&linked.length>0&&[...ids].every(id=>linked.some(s=>s.sessionId===id)&&linked.filter(s=>s.sessionId===id).every(s=>s.complete));
- return {participants,signed,absent,pending,linked,sessionComplete,complete:participants.length?!!signed&&!pending:sessionComplete};
+ const sessionComplete=!!modules.length&&modules.every(m=>m.sessionId)&&linked.length>0&&[...ids].every(id=>linked.some(s=>s.sessionId===id)&&linked.filter(s=>s.sessionId===id).every(s=>s.attendanceComplete));
+ return {participants,signed,validated,absent,pending,linked,sessionComplete,complete:participants.length?!!validated&&!pending:sessionComplete};
 }
 export const FACT_TYPES=['Retard','Absence / départ du poste','Posture professionnelle','Tenue / présentation','Usage du téléphone','Accueil et communication','Respect des consignes','Non-conformité de procédure','Hygiène et sécurité','Coordination interservices','Bonne pratique remarquée','Autre fait'];
 export const ANOMALY_OBJECTS=['Retard du personnel','Absence ou abandon de poste','Annulation ou retard de consultation','Attente excessive du patient','Défaut d’accueil ou d’orientation','Comportement ou posture inadaptée','Usage inapproprié du téléphone','Tenue professionnelle non conforme','Erreur de communication','Non-respect des consignes','Non-conformité de procédure','Défaut d’identitovigilance','Dossier ou bon d’assurance non conforme','Défaut de transmission interservices','Hygiène ou sécurité non conforme','Dysfonctionnement informatique','Équipement indisponible','Rupture de matériel ou consommables','Réclamation patient','Autre dysfonctionnement'];
@@ -188,14 +188,12 @@ function interviewLink(doc,v,prior){
  return {interviewId:ref(items(doc,'interviews'),id,'entretien',false),interviewQuestion:choice(v.interviewQuestion===undefined?prior?.interviewQuestion:v.interviewQuestion,INTERVIEW_QUESTIONS.map(q=>q.id),'question de l’entretien')};
 }
 const counts=(list,key)=>{const out=new Map();for(const item of list){const v=item[key]||'Non renseigné';out.set(v,(out.get(v)||0)+1);}return [...out].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr')).map(([label,count])=>({label,count}));};
-export function operationalSummary(doc,today,selectedDay=today){
+export function operationalSummary(doc,today,selectedDay=today,catalogue=[]){
  const {start,end}=weekBounds(selectedDay),within=d=>d>=start&&d<=end,weekObs=items(doc,'observations').filter(x=>within(x.date)),obs=weekObs.filter(completedObservation),anomalies=items(doc,'anomalies'),newAnomalies=anomalies.filter(x=>within(x.date)),open=anomalies.filter(a=>a.status!=='Clôturée'),actions=items(doc,'actions'),late=actions.filter(a=>overdue(a,today)),feedback=items(doc,'feedback').filter(x=>within(x.date)),plans=items(doc,'plans').filter(x=>within(x.date)),follows=trainingFollowups(doc,today),weekFollowups=follows.filter(r=>within(r.due));
- const sessions=(doc.sessions||[]).filter(s=>s.status==='Réalisée'&&s.occurrences.some(o=>within(o.date))),minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
- const weekSessions=new Map(sessions.map(s=>[s.id,s.occurrences.filter(o=>within(o.date))])),trainees=new Set((doc.records||[]).filter(r=>r.decision==='Validée'&&weekSessions.get(r.sessionId)?.some(o=>r.attendance?.[o.id]==='Présent')).map(r=>r.employeeId));
- const trainingMinutes=sessions.reduce((n,s)=>n+weekSessions.get(s.id).reduce((sum,o)=>sum+minutes(o.end)-minutes(o.start),0),0);
+ const {internal,external,...training}=trainingSummary(doc,catalogue,selectedDay);
  const coverage=interviewCoverage(doc,selectedDay),activityAttendees=plans.filter(p=>p.status!=='Annulée').flatMap(p=>p.attendanceParticipants||[]);
  const roundPoints=obs.flatMap(o=>o.points||[]),checked=obs.flatMap(o=>[...(o.checks||[]),...(o.points||[]).flatMap(p=>p.checks||[])]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
- return {start,end,roundsInProgress:weekObs.filter(o=>!completedObservation(o)).length,roundPoints:roundPoints.length,roundActionsOnSite:roundPoints.filter(p=>p.status==='Traité sur place').length,roundPointsToFollow:roundPoints.filter(p=>p.status==='À suivre').length,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:sessions.length,trainees:trainees.size,trainingMinutes,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,activitySignatures:activityAttendees.filter(p=>p.signature).length,activityAttendancePending:activityAttendees.filter(p=>!p.signature&&!p.absent).length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
+ return {start,end,roundsInProgress:weekObs.filter(o=>!completedObservation(o)).length,roundPoints:roundPoints.length,roundActionsOnSite:roundPoints.filter(p=>p.status==='Traité sur place').length,roundPointsToFollow:roundPoints.filter(p=>p.status==='À suivre').length,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:training.sessions,trainees:training.people,trainingMinutes:training.minutes,training,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,activitySignatures:activityAttendees.filter(p=>p.signature).length,activityAttendancePending:activityAttendees.filter(p=>!directPresent(p)&&!p.absent).length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
 }
 const feedbackChannel=v=>['irl','in real life','en presentiel','presentiel','irl (in real life)','irl (en presentiel)'].includes(normalized(v))?'IRL (en présentiel)':v;
 export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.channel)),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
@@ -314,7 +312,7 @@ function clean(doc,k,v,today,prior){
    return {courseId,sessionId,manualTitle};
   });
   if(status==='Réalisée'&&(v.date>today||!String(v.notes||'').trim()&&(!modules.length||modules.some(m=>!m.sessionId))))fail('Une activité déclarée réalisée exige une date passée ou du jour et un résultat ou une session réalisée pour chaque module.');
-  if(prior?.attendanceParticipants?.some(p=>p.signature)&&['date','title','service','trainer','minutes'].some(k=>String(v[k]??'').trim()!==String(prior[k]??'')))fail('La date, le thème, le service, la durée et le formateur sont verrouillés après le premier émargement.');
+  if(prior?.attendanceParticipants?.some(p=>p.signature||p.validated)&&['date','title','service','trainer','minutes'].some(k=>String(v[k]??'').trim()!==String(prior[k]??'')))fail('La date, le thème, le service, la durée et le formateur sont verrouillés après la première validation de présence ou signature.');
   if(status==='Réalisée'&&prior?.status!=='Réalisée'&&!planAttendance(doc,{...prior,modules},catalogue).complete)fail('Complétez l’émargement de toutes les personnes présentes avant de déclarer l’activité réalisée.');
   const first=modules.find(m=>m.courseId);
   return {...interviewLink(doc,v,prior),date:day(v.date,'date planifiée'),service:service(v.service),title:str(v.title,'thème',180),type:choice(v.type,['Microformation','Formation','Atelier pratique'],'format'),minutes:number(v.minutes,5,1440,'durée'),trainer:str(v.trainer,'formateur',150,false),
@@ -333,19 +331,24 @@ function clean(doc,k,v,today,prior){
  }
  fail('Registre inconnu.');
 }
-export function reportBody(m,notes){
- return ['Pilotage opérationnel · '+m.start+' au '+m.end,
- 'Terrain : '+m.observations+' observations, '+m.rounds+' rondes clôturées, '+m.diagnostics+' diagnostics. Grilles : '+m.conform+' critères conformes sur '+m.checked+' observés.',
- 'Points de ronde : '+(m.roundPoints||0)+' constats / actions, '+(m.roundActionsOnSite||0)+' traités sur place, '+(m.roundPointsToFollow||0)+' à suivre ; '+(m.roundsInProgress||0)+' rondes en cours non clôturées.',
- 'Entretiens responsables d’unité : '+(m.interviews||0)+' renseignés ; '+(m.interviewServicesCovered||0)+' / '+(m.interviewServicesObserved||0)+' services observés couverts, '+(m.interviewServicesPending||0)+' à rencontrer ou compléter.',
- 'Dysfonctionnements : '+m.anomalies+' signalés cette semaine ; '+m.open+' ouverts à la date du rapport (dont '+m.critical+' élevés/critiques). Actions : '+m.verified+' vérifiées cette semaine ; '+m.late+' en retard.',
- 'Services les plus signalés : '+(m.byService.slice(0,5).map(x=>x.label+' ('+x.count+')').join(', ')||'aucune anomalie saisie')+'.',
- 'Expérience patient : '+m.feedback+' retours saisis, '+m.complaints+' réclamations. Canaux : '+(m.byChannel.map(x=>x.label+' '+x.count).join(', ')||'aucun retour saisi')+'.',
- 'Mini-plan : '+m.plans+' activités prévues dont '+m.micro+' microformations ; '+m.planDone+' déclarées réalisées. Le registre de formation conserve les présences et heures effectives.',
- 'Émargements directs des activités : '+(m.activitySignatures||0)+' signatures ; '+(m.activityAttendancePending||0)+' participants en attente. Les signatures des sessions liées sont comptées dans le registre des formations.',
- 'Registre formation : '+m.trainingSessions+' sessions réalisées, '+m.trainees+' salariés présents distincts et '+Math.round(m.trainingMinutes/60*100)/100+' h de séances réalisées dans la semaine.',
- 'Suivis J+7 à échéance cette semaine : '+m.j7Done+' renseignés sur '+m.j7Due+'.',
- 'Priorités, décisions ou besoins (synthèse non nominative) : '+notes].join('\n\n');
+export const OP_REPORT_SECTIONS=[['counts','Effectif formé et sessions'],['modules','Modules dispensés'],['services','Services bénéficiaires'],['duration','Durées et heures-participants'],['performance','Résultats des évaluations J0'],['terrain','Observations et rondes'],['points','Points de ronde'],['interviews','Entretiens responsables'],['anomalies','Anomalies et actions'],['anomalyServices','Services les plus signalés'],['experience','Expérience patient'],['plans','Mini-plan'],['followups','Suivis J+7'],['notes','Priorités et besoins']];
+export function operationalReportParts(m,notes=''){
+ const t=trainingReportParts({...m.training,internal:[],external:[]});
+ return {
+ terrain:'Terrain : '+m.observations+' observations, '+m.rounds+' rondes clôturées, '+m.diagnostics+' diagnostics. Grilles : '+m.conform+' critères conformes sur '+m.checked+' observés.',
+ points:'Points de ronde : '+(m.roundPoints||0)+' constats / actions, '+(m.roundActionsOnSite||0)+' traités sur place, '+(m.roundPointsToFollow||0)+' à suivre ; '+(m.roundsInProgress||0)+' rondes en cours non clôturées.',
+ interviews:'Entretiens responsables d’unité : '+(m.interviews||0)+' renseignés ; '+(m.interviewServicesCovered||0)+' / '+(m.interviewServicesObserved||0)+' services observés couverts, '+(m.interviewServicesPending||0)+' à rencontrer ou compléter.',
+ anomalies:'Dysfonctionnements : '+m.anomalies+' signalés cette semaine ; '+m.open+' ouverts à la date du rapport (dont '+m.critical+' élevés/critiques). Actions : '+m.verified+' vérifiées cette semaine ; '+m.late+' en retard.',
+ anomalyServices:'Services les plus signalés : '+(m.byService.slice(0,5).map(x=>x.label+' ('+x.count+')').join(', ')||'aucune anomalie saisie')+'.',
+ experience:'Expérience patient : '+m.feedback+' retours saisis, '+m.complaints+' réclamations. Canaux : '+(m.byChannel.map(x=>x.label+' '+x.count).join(', ')||'aucun retour saisi')+'.',
+ plans:'Mini-plan : '+m.plans+' activités prévues dont '+m.micro+' microformations ; '+m.planDone+' déclarées réalisées.',
+ counts:t.counts,modules:t.modules,services:t.services,duration:t.duration,performance:t.performance,
+ followups:'Suivis J+7 à échéance cette semaine : '+m.j7Done+' renseignés sur '+m.j7Due+'.',
+ notes:'Priorités, décisions ou besoins (synthèse non nominative) : '+(notes||'Non renseigné')};
+}
+export function reportBody(m,notes='',sections){
+ const parts=operationalReportParts(m,notes);
+ return ['Pilotage opérationnel · '+m.start+' au '+m.end,...reportSelection(sections,OP_REPORT_SECTIONS).map(k=>parts[k])].join('\n\n');
 }
 export function applyOperationalCommand(doc,input,actor,today,stamp,official=[]){
  if(!actor?.academy||actor.role!=='admin')fail('Accès réservé à l’Académie.',403);
@@ -358,9 +361,11 @@ export function applyOperationalCommand(doc,input,actor,today,stamp,official=[])
   if(report.some(r=>r.status==='À corriger'))fail('Corrigez les lignes invalides avant import.');
   for(const row of report.filter(r=>r.status==='Prêt'))(ops.feedback??=[]).push({...meta(),id:stamp.id+'_'+row.line,...row.value});
  }else if(action==='ops-report'){
-  const notes=text(input.notes,'synthèse non nominative',900,false),m=operationalSummary(doc,today,day(input.day,'semaine',{max:today})),body=reportBody(m,notes);
+  const notes=text(input.notes,'synthèse non nominative',900,false),m=operationalSummary(doc,today,day(input.day,'semaine',{max:today}),official),sections=reportSelection(input.sections,OP_REPORT_SECTIONS),body=reportBody(m,notes,sections);
+  if(!sections.length)fail('Sélectionnez au moins une rubrique.');
+  if(body.length>4000)fail('La synthèse dépasse 4 000 caractères. Sélectionnez moins de rubriques.');
   if(items(doc,'reports').some(r=>r.body===body))fail('Ce rapport a déjà été transmis.');
-  (ops.reports??=[]).push({...meta(),start:m.start,end:m.end,body,metrics:m});
+  (ops.reports??=[]).push({...meta(),start:m.start,end:m.end,body,sections});
   result={report:{id:stamp.id,subject:'Académie CDL · Pilotage opérationnel du '+m.start,body,audience:{roles:['direction'],emails:[]}}};
  }else if(action==='ops-save'){
   const k=choice(input.collection,OPS_COLLECTIONS.filter(k=>k!=='reports'),'registre'),list=ops[k]??=[],prior=input.id?list.find(r=>r.id===input.id):null;

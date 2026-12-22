@@ -65,11 +65,11 @@ export function attendanceCorrection(doc,input,stamp,actor,all,today){
    if(!['À renseigner','Absent','Retiré'].includes(input.status))fail('Statut de présence invalide.');
    if(input.status==='Absent'&&parent.date>today)fail('L’émargement sera disponible le jour prévu.');
    if(input.status==='Retiré'&&kind==='meeting'&&(!people.some(p=>p.id!==person.id&&p.lead)))fail('Désignez un autre responsable avant de retirer cette personne, ou retirez la réunion entière.');
-   before=snapshot(person);archiveDirectSignature(person);
+   before=snapshot(person);archiveDirectSignature(person);delete person.validated;
    if(input.status==='Retiré')people.splice(people.indexOf(person),1);else person.absent=input.status==='Absent';
   }else{
    before=snapshot(parent);
-   for(const p of people){archiveDirectSignature(p);p.absent=false;}
+   for(const p of people){archiveDirectSignature(p);delete p.validated;p.absent=false;}
    if(operation==='remove-sheet'){
     if(kind==='meeting')collection.splice(collection.indexOf(parent),1);
     else parent[key]=[]; // L’activité de formation et ses sessions liées sont conservées.

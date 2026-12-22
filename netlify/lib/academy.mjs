@@ -5,7 +5,7 @@ import {applyOperationalCommand} from '../../shared/operations.mjs';
 import {updateMeeting} from './meetings.mjs';
 import {randomUUID} from 'node:crypto';
 import {applyOperations,official,validateDocument} from './domain.mjs';
-import {sheets,weekly,reportText} from '../../shared/academy.mjs';
+import {sheets,trainingSummary,reportText,reportSelection,validateSessionPresence,validatePlanPresence} from '../../shared/academy.mjs';
 import {serviceLabelKey,employeeServiceGroups} from '../../shared/employee-service.mjs';
 const fail=(message,status=422)=>{throw Object.assign(Error(message),{status})};
 function checkInk(ink){
@@ -60,7 +60,9 @@ export async function academyCommand(client,current,input,actor){
   if(!plan)fail('Activité de formation introuvable.',404);
   if(plan.status==='Annulée')fail('Cette activité est annulée.');
   const people=plan.attendanceParticipants??=[];
-  if(input.action==='plan-attendance-add'){
+  if(input.action==='plan-attendance-validate'){
+   validatePlanPresence(plan,input.confirmed,today,stamp);
+  }else if(input.action==='plan-attendance-add'){
    if(!Array.isArray(input.people)||!input.people.length||people.length+input.people.length>500)fail('Choisissez entre 1 et 500 participants.');
    for(const raw of input.people){
     if(!raw||typeof raw!=='object')fail('Participant invalide.');
@@ -79,7 +81,7 @@ export async function academyCommand(client,current,input,actor){
    else{
     if(plan.date>today)fail('L’émargement sera disponible à partir du jour de la formation.');
     if(input.action==='plan-attendance-absence'){
-     if(typeof input.absent!=='boolean')fail('Présence invalide.');p.absent=input.absent;
+     if(typeof input.absent!=='boolean')fail('Présence invalide.');p.absent=input.absent;delete p.validated;
     }else if(input.action==='plan-attendance-sign'){
      if(p.absent)fail('Annulez la mention d’absence avant de faire signer.');
      if(!plan.trainer?.trim())fail('Renseignez le nom du formateur sur la fiche de l’activité avant la signature.');
@@ -95,6 +97,11 @@ export async function academyCommand(client,current,input,actor){
  if(input?.action==='record-cancel'){cancelTrainingRecord(next,input,stamp,actor);return validateDocument(next);}
  if(input?.action==='attendance-correct'){attendanceCorrection(next,input,stamp,actor,all,today);archiveChangedSignatures(next);return validateDocument(next);}
  switch(input?.action){
+  case 'session-validate':{
+   const count=validateSessionPresence(next,input,today);
+   next.audit=[...next.audit,{id:stamp.id,at,actorId:actor.id,text:'Validation administrative de présence · '+input.sessionId+' · '+count+' présence(s) renseignée(s)'}].slice(-500);
+   break;
+  }
   case 'meeting-save':
   case 'meeting-absence':
   case 'meeting-sign':
@@ -126,7 +133,7 @@ export async function academyCommand(client,current,input,actor){
     const r=next.records.find(r=>r.id===row.recordId);
     r.attendance[sheet.occurrenceId]='Présent';
    }
-   const {rows,removedRows,status,services,complete,present,signed,...meta}=sheet;
+   const {rows,removedRows,status,services,complete,attendanceComplete,present,signed,...meta}=sheet;
    const {signature,attendance,...person}=row;
    (data.signatures??=[]).push({...stamp,...meta,...person});
    await storeInk(input.ink);
@@ -134,19 +141,20 @@ export async function academyCommand(client,current,input,actor){
   }
   case 'draft':
   case 'send':{
-   const w=weekly(all(),input.day),notes={};
+   const w=trainingSummary(next,official,input.day),notes={},sections=reportSelection(input.sections);
    for(const field of ['issues','actions','needs']){
-    const value=input.notes?.[field];
+    const value=input.notes?.[field]??'';
     if(typeof value!=='string'||value.length>900)fail('Chaque rubrique est limitée à 900 caractères.');
     notes[field]=value.trim();
    }
    data.drafts=(data.drafts||[]).filter(d=>d.start!==w.start);
-   if(input.action==='draft'){data.drafts.push({...stamp,start:w.start,notes});break;}
-   if(w.start>today||w.incomplete||Object.values(notes).some(v=>!v))fail('Complétez les feuilles d’émargement et les trois rubriques avant transmission.');
-   const body=reportText(w,notes);
+   if(input.action==='draft'){data.drafts.push({...stamp,start:w.start,notes,sections});break;}
+   if(w.start>today)fail('Impossible de transmettre un rapport pour une semaine future.');
+   if(!sections.length)fail('Sélectionnez au moins une rubrique.');
+   const body=reportText(w,notes,sections);
    if(body.length>4000)fail('La synthèse dépasse 4 000 caractères. Raccourcissez les observations.');
    if((data.sent||[]).filter(x=>x.start===w.start).at(-1)?.body===body)fail('Ce rapport a déjà été transmis.');
-   (data.sent??=[]).push({...stamp,start:w.start,body,notes});
+   (data.sent??=[]).push({...stamp,start:w.start,body,notes,sections});
    const message={id:stamp.id,subject:'Académie CDL · Rapport hebdomadaire du '+w.start.split('-').reverse().join('/'),body,audience:{roles:['direction'],emails:[]}};
    return applyOperations(next,[{collection:'messages',id:stamp.id,before:null,after:message}],actor,'Transmission à la Direction');
   }
