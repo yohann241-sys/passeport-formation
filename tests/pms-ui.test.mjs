@@ -269,7 +269,7 @@ test('Activité : public et objectifs distincts, feuille d’émargement individ
  const detail=run("opDetails('plans','p')");assert.match(detail,/Signaler les erreurs/);assert.match(detail,/Ouvrir la feuille d’émargement/);
  let sheet=run("opPlanAttendanceSheet(opItems('plans')[0])");assert.match(sheet,/Exemple Test/);assert.match(sheet,/Signer/);assert.match(sheet,/Ajouter des participants/);assert.match(sheet,/1 en attente/);
  run("opItems('plans')[0].attendanceParticipants[0].signature={id:'sig-test',at:'2025-12-15T09:00:00Z'}");
- sheet=run("opPlanAttendanceSheet(opItems('plans')[0])");assert.match(sheet,/signature=sig-test/);assert.match(sheet,/Émargement complet/);assert.doesNotMatch(sheet,/>Signer<\/button>/);
+ sheet=run("opPlanAttendanceSheet(opItems('plans')[0])");assert.match(sheet,/signature=sig-test/);assert.match(sheet,/Présences validées/);assert.match(sheet,/1 présence\(s\) validée\(s\)/);assert.doesNotMatch(sheet,/>Signer<\/button>/);
 });
 
 test('Interface invitations · bouton visible uniquement à l’Académie, sélection du salarié et profils',async()=>{
@@ -421,4 +421,16 @@ test('navigation : rubriques et recherche limitées aux droits du profil',async(
  run("openCourse('F01')");assert.match(run("document.querySelector('#modal-body').innerHTML"),/data-action="session-new" data-course="F01"/);
  run("filters.planningCourse='F01'");assert.match(run('planningView()'),/data-reset-list/);
  run("filters.planningCourse=''");assert(!run('planningView()').includes('data-reset-list'));
+});
+
+
+test('rapport déjà transmis : réédition des actions effectuées, ancienne version conservée et export courant',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run(`authUser={id:'a',role:'admin',academy:true};state=blankState();state.academyData={operations:{actions:[],reports:[]}};opWeek='2025-12-15';
+ const originalModel=opModel().operationalSummary(state,today(),opWeek,courses());const originalBody=opModel().reportBody(originalModel,'Note sauvegardée',['anomalies','notes']);
+ state.academyData.operations.reports.push({id:'r',start:'2025-12-15',end:'2025-12-21',createdAt:'2025-12-16T12:00:00Z',body:originalBody,sections:['anomalies','notes'],notes:'Note sauvegardée'});
+ state.academyData.operations.actions.push({id:'a',service:'Laboratoire',type:'Formation',status:'Réalisée',completedDate:'2025-12-16',title:'Détail privé',owner:'Personne privée',evidence:'Preuve privée'});`);
+ const view=run("opReportingView('report:r')");assert.match(view,/Rapport opérationnel actualisé/);assert.match(view,/Actions effectuées : 1/);assert.match(view,/Laboratoire · Formation \(1\)/);assert.match(view,/Version initialement transmise/);assert.match(view,/Actions effectuées : 0/);assert.match(view,/Note sauvegardée/);assert(!view.includes('Personne privée'));
+ run("printHTML=(html)=>{globalThis.printedReport=html};opPrintReport('r')");assert.match(run('printedReport'),/Actions effectuées : 1/);assert.doesNotMatch(run('printedReport'),/Actions effectuées : 0/);
+ assert.equal(run("state.academyData.operations.reports[0].body===originalBody"),true);
 });

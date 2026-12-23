@@ -1,3 +1,4 @@
+import {completedActionsSummary,completedActionsText} from './action-report.mjs';
 const distinct=values=>[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
 const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
 export const duration=n=>Math.floor(n/60)+' h '+String(n%60).padStart(2,'0');
@@ -97,7 +98,7 @@ export function summarizeTraining(list,doc){
 }
 export function weekly(all,day,doc){
  const {start,end}=weekOf(day);
- return {start,end,...summarizeTraining(all.filter(x=>x.date>=start&&x.date<=end&&x.status==='Réalisée'),doc)};
+ return {start,end,...summarizeTraining(all.filter(x=>x.date>=start&&x.date<=end&&x.status==='Réalisée'),doc),completedActions:completedActionsSummary(doc,start,end)};
 }
 export function trainingSummary(doc,catalogue,day){return weekly(trainingSheets(doc,catalogue),day,doc);}
 export const REPORT_SECTIONS=[['counts','Effectif formé et sessions'],['modules','Modules dispensés'],['services','Services bénéficiaires'],['duration','Durées et heures-participants'],['performance','Résultats des évaluations J0'],['trainers','Formateurs'],['issues','Difficultés constatées'],['actions','Actions correctives'],['needs','Besoins à venir']];
@@ -115,12 +116,16 @@ export function trainingReportParts(w,n={}){
  performance:w.evaluated?'Réussite J0 : '+Math.round(w.passed/w.evaluated*100)+' % ('+w.passed+' / '+w.evaluated+' évaluations satisfaisantes).':'Réussite J0 : aucune évaluation renseignée sur les présences de la période.',
  trainers:'Formateurs internes : '+join(w.internal)+' ; externes : '+join(w.external),
  issues:'Difficultés et insuffisances sur le terrain\n'+(n.issues||'Non renseigné'),
- actions:'Actions correctives engagées\n'+(n.actions||'Non renseigné'),
+ actions:'Actions correctives engagées\n'+(n.actions||'Non renseigné')+'\n'+completedActionsText(w.completedActions),
  needs:'Besoins de la semaine suivante\n'+(n.needs||'Non renseigné')};
 }
 export function reportText(w,n={},sections){
  const parts=trainingReportParts(w,n);
  return ['Académie CDL · Du '+w.start.split('-').reverse().join('/')+' au '+w.end.split('-').reverse().join('/'),...reportSelection(sections).map(k=>parts[k])].join('\n\n');
+}
+export function currentTrainingReport(doc,saved,catalogue=[]){
+ const summary=trainingSummary(doc,catalogue,saved.start),notes=saved.notes||{},sections=reportSelection(saved.sections),body=reportText(summary,notes,sections);
+ return {summary,notes,sections,body,changed:body!==saved.body};
 }
 export function validateSessionPresence(doc,input,today){
  const fail=message=>{throw Object.assign(Error(message),{status:422});};

@@ -55,7 +55,7 @@ test('émargement de participants manuels via API, protection, distincts par mod
    assert.match(await api(null,'?signature='+sig.id),/<path /);
   }
   const all=sheets(saved,official),w=weekly(all,'2025-01-03');
-  assert.equal(w.manualPeople,1);assert.equal(w.people,1);assert.equal(w.minutes,180);assert.equal(w.personMinutes,360);
+  assert.equal(w.manualPeople,1);assert.equal(w.people,2);assert.equal(w.minutes,180);assert.equal(w.personMinutes,360);
   assert.equal(w.signatures,2);assert.equal(w.presences,4);
   assert(all.every(x=>x.rows.some(p=>p.manualParticipantId==='guest-1'&&p.signature)));
   const changed=structuredClone(saved);changed.sessions[0].manualParticipants=[];await api({operations:diffDocuments(saved,changed)},'',422);

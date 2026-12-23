@@ -150,10 +150,10 @@ function acSectionChoices(list,selected){
 }
 function acReport(){
  const M=acModel(),w=M.trainingSummary(state,courses(),acDay||today()),data=acData();
- const sent=data.sent?.filter(x=>x.start===w.start).at(-1),draft=data.drafts?.find(x=>x.start===w.start),notes=(draft||sent)?.notes||{},sections=(draft||sent)?.sections||['counts','modules','services','duration','performance'];
+ const sent=data.sent?.filter(x=>x.start===w.start).at(-1),draft=data.drafts?.find(x=>x.start===w.start),notes=(draft||sent)?.notes||{},sections=(draft||sent)?.sections||['counts','modules','services','duration','performance','actions'];
  return `<div class="ac-period">${acButton('←','previous')}<label>Semaine du <input class="control" type="date" id="ac-day" value="${w.start}"> au ${fmt(w.end)}</label>${acButton('→','next')}${acButton('Cette semaine','now')}${draft?pill('Brouillon du '+acTime(draft.at),'amber'):sent?pill('Transmis le '+acTime(sent.at),'green'):''}</div>
  <div class="stats">${stat('Personnes formées',w.people,'Effectif distinct, tous participants','users')}${stat('Modules dispensés',w.modules.length,w.sessions+' session(s) réalisée(s)','calendar')}${stat('Durée dispensée',M.duration(w.minutes),M.duration(w.personMinutes)+' heures-participants','clock')}${stat('Réussite J0',w.evaluated?Math.round(w.passed/w.evaluated*100)+' %':'—',w.passed+' / '+w.evaluated+' évaluations satisfaisantes','clipboard')}</div>
- ${sent?.requiresRevision?'<div class="note warn">Une session a été supprimée après la transmission. Les chiffres sont actualisés.</div>':''}
+ ${sent&&M.currentTrainingReport(state,sent,courses()).changed?'<div class="note warn">Le rapport contient les données actualisées depuis la transmission initiale. Vous pouvez le rééditer sans modifier l’archive originale.</div>':''}
  ${w.pending?'<p class="note neutral">'+w.pending+' présence(s) à renseigner ne sont pas encore comptées. Les signatures ne sont pas nécessaires au reporting. '+acButton('Voir les présences','register')+'</p>':''}
  <section class="panel ac-card"><h2>Composer le rapport Direction</h2><form id="ac-notes" data-start="${w.start}">${acSectionChoices(M.REPORT_SECTIONS,sections)}
  ${[['issues','Difficultés et insuffisances constatées'],['actions','Actions correctives engagées'],['needs','Besoins de formation à venir']].map(([key,label])=>`<label class="field"><span>${label} (facultatif)</span><textarea rows="2" name="${key}" maxlength="900">${esc(notes[key]||'')}</textarea></label>`).join('')}
@@ -167,7 +167,7 @@ function acDeletedSessions(){
 function acArchive(){
  const older=(acData().signatures||[]).filter(s=>s.archivedAt);
  const history=older.length?`<section class="panel ac-card"><h2>Émargements antérieurs à une correction</h2><p>Ces signatures restent attachées aux informations d’origine et sont exclues de la feuille en cours.</p>${older.slice().reverse().map(s=>`<details><summary>${fmt(s.date)} · ${esc(s.theme)} · ${esc(s.name)}</summary><p>${esc(s.service)} · ${esc(s.trainer)} · ${s.start} – ${s.end} · ${acModel().duration(s.minutes)}</p><img class="ac-ink" src="/api/passport?signature=${encodeURIComponent(s.id)}" alt="Signature archivée"><small>Signé le ${acTime(s.at)} · archivé le ${acTime(s.archivedAt)}</small></details>`).join('')}</section>`:'';
- return `<section class="panel ac-card"><h2>Historique des transmissions à la Direction</h2>${(acData().sent||[]).map((v,i)=>`<details><summary>Semaine du ${fmt(v.start)} · transmis le ${acTime(v.at)}${v.requiresRevision?' · À actualiser':''}</summary>${v.requiresRevision?'<p class="note warn">Archive de la transmission initiale : les statistiques ont changé après suppression d’une session.</p>':''}<div class="ac-summary">${esc(v.body)}</div>${acButton('Imprimer / PDF','archive',i)}</details>`).reverse().join('')||'<p>Aucun rapport transmis.</p>'}</section>`+acDeletedSessions()+history+acCorrectionHistory();
+ return `<section class="panel ac-card"><h2>Historique des transmissions à la Direction</h2>${(acData().sent||[]).map((v,i)=>{const current=acModel().currentTrainingReport(state,v,courses());return `<details><summary>Semaine du ${fmt(v.start)} · transmis le ${acTime(v.at)}${current.changed?' · Rapport actualisé':''}</summary>${current.changed?'<p class="note warn">Version actualisée depuis les registres, sans modification de la transmission initiale.</p>':''}<div class="ac-summary">${esc(current.body)}</div>${acButton('Imprimer / PDF actualisé','archive',i)}<details><summary>Version initialement transmise</summary><div class="ac-summary">${esc(v.body)}</div></details></details>`;}).reverse().join('')||'<p>Aucun rapport transmis.</p>'}</section>`+acDeletedSessions()+history+acCorrectionHistory();
 }
 function acRead(){
  const form=$('#ac-notes'),day=form.dataset.start,fd=new FormData(form),notes=Object.fromEntries(['issues','actions','needs'].map(k=>[k,fd.get(k)||''])),sections=fd.getAll('sections');
@@ -232,7 +232,7 @@ document.addEventListener('click',async ev=>{
    close();window.print();area.innerHTML='';acOpen(+key);break;
   }
   case 'report-print':acPrint(acRead().body);break;
-  case 'archive':acPrint(acData().sent[key].body);break;
+  case 'archive':acPrint(acModel().currentTrainingReport(state,acData().sent[key],courses()).body);break;
   case 'draft':{const {day,notes,sections}=acRead();await acSave({action:'draft',day,notes,sections},'Brouillon enregistré');break;}
   case 'previous':case 'next':case 'now':acMove(ac==='now'?today():addDays($('#ac-notes').dataset.start,ac==='next'?7:-7));break;
  }

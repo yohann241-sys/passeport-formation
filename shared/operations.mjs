@@ -1,3 +1,4 @@
+import {actionReportDay,completedActionsSummary,completedActionsText} from './action-report.mjs';
 // Registre opérationnel privé. Les identifiants et les traces d'écriture sont créés sur le serveur.
 import {serviceLabelKey,employeeServiceChoices} from './employee-service.mjs';
 import {lastProtocolDate,shiftProtocolDate} from './training-protocol.mjs';
@@ -193,7 +194,7 @@ export function operationalSummary(doc,today,selectedDay=today,catalogue=[]){
  const {internal,external,...training}=trainingSummary(doc,catalogue,selectedDay);
  const coverage=interviewCoverage(doc,selectedDay),activityAttendees=plans.filter(p=>p.status!=='Annulée').flatMap(p=>p.attendanceParticipants||[]);
  const roundPoints=obs.flatMap(o=>o.points||[]),checked=obs.flatMap(o=>[...(o.checks||[]),...(o.points||[]).flatMap(p=>p.checks||[])]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
- return {start,end,roundsInProgress:weekObs.filter(o=>!completedObservation(o)).length,roundPoints:roundPoints.length,roundActionsOnSite:roundPoints.filter(p=>p.status==='Traité sur place').length,roundPointsToFollow:roundPoints.filter(p=>p.status==='À suivre').length,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:training.sessions,trainees:training.people,trainingMinutes:training.minutes,training,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,activitySignatures:activityAttendees.filter(p=>p.signature).length,activityAttendancePending:activityAttendees.filter(p=>!directPresent(p)&&!p.absent).length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
+ return {start,end,roundsInProgress:weekObs.filter(o=>!completedObservation(o)).length,roundPoints:roundPoints.length,roundActionsOnSite:roundPoints.filter(p=>p.status==='Traité sur place').length,roundPointsToFollow:roundPoints.filter(p=>p.status==='À suivre').length,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:training.sessions,trainees:training.people,trainingMinutes:training.minutes,training,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,completedActions:completedActionsSummary(doc,start,end),openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,activitySignatures:activityAttendees.filter(p=>p.signature).length,activityAttendancePending:activityAttendees.filter(p=>!directPresent(p)&&!p.absent).length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
 }
 const feedbackChannel=v=>['irl','in real life','en presentiel','presentiel','irl (in real life)','irl (en presentiel)'].includes(normalized(v))?'IRL (en présentiel)':v;
 export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.channel)),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
@@ -293,7 +294,12 @@ function clean(doc,k,v,today,prior){
   if(prior&&prior.anomalyId!==anomalyId&&items(doc,'anomalies').find(a=>a.id===prior.anomalyId)?.status==='Clôturée')fail('Rouvrez l’anomalie avant de déplacer son action.');
   const status=choice(v.status||'À faire',ACTION_STATUS,'statut'),evidence=text(v.evidence,'preuve de réalisation / efficacité',2000,false);
   if(['Réalisée','Vérifiée'].includes(status)&&!evidence)fail('Renseignez une preuve avant de passer à ce statut.');
-  return {anomalyId,service:parent.service,title:str(v.title,'action',180),type:choice(v.type,['Formation','Procédure / organisation','Communication','Équipement / outil','Audit / contrôle','Autre'],'type'),owner:str(v.owner,'responsable',150),due:day(v.due,'échéance'),status,evidence,verifiedDate:status==='Vérifiée'?(prior?.verifiedDate||today):''};
+  const completed=['Réalisée','Vérifiée'].includes(status),wasCompleted=['Réalisée','Vérifiée'].includes(prior?.status);
+  // Une nouvelle action réalisée peut être saisie rétroactivement. Une correction ultérieure conserve sa date.
+  const completionDate=completed?day(v.completedDate||prior?.completedDate||(wasCompleted?'':today),'date de réalisation',{optional:true,max:today}):'';
+  const legacyDate=completed&&wasCompleted&&!completionDate?(prior?.completionReferenceDate||actionReportDay(prior).date):'';
+  if(status==='Vérifiée'&&completionDate&&prior?.verifiedDate&&completionDate>prior.verifiedDate)fail('La réalisation ne peut pas être postérieure à la vérification.');
+  return {anomalyId,service:parent.service,title:str(v.title,'action',180),type:choice(v.type,['Formation','Procédure / organisation','Communication','Équipement / outil','Audit / contrôle','Autre'],'type'),owner:str(v.owner,'responsable',150),due:day(v.due,'échéance'),status,evidence,completedDate:completionDate,completionReferenceDate:legacyDate,verifiedDate:status==='Vérifiée'?(prior?.verifiedDate||today):''};
  }
  if(k==='plans'){
   const status=choice(v.status,PLAN_STATUS,'statut'),catalogue=[...(doc.courses||[]),...(v.availableCourses||[])],sessions=doc.sessions||[];
@@ -338,7 +344,7 @@ export function operationalReportParts(m,notes=''){
  terrain:'Terrain : '+m.observations+' observations, '+m.rounds+' rondes clôturées, '+m.diagnostics+' diagnostics. Grilles : '+m.conform+' critères conformes sur '+m.checked+' observés.',
  points:'Points de ronde : '+(m.roundPoints||0)+' constats / actions, '+(m.roundActionsOnSite||0)+' traités sur place, '+(m.roundPointsToFollow||0)+' à suivre ; '+(m.roundsInProgress||0)+' rondes en cours non clôturées.',
  interviews:'Entretiens responsables d’unité : '+(m.interviews||0)+' renseignés ; '+(m.interviewServicesCovered||0)+' / '+(m.interviewServicesObserved||0)+' services observés couverts, '+(m.interviewServicesPending||0)+' à rencontrer ou compléter.',
- anomalies:'Dysfonctionnements : '+m.anomalies+' signalés cette semaine ; '+m.open+' ouverts à la date du rapport (dont '+m.critical+' élevés/critiques). Actions : '+m.verified+' vérifiées cette semaine ; '+m.late+' en retard.',
+ anomalies:'Dysfonctionnements : '+m.anomalies+' signalés cette semaine ; '+m.open+' ouverts à la date du rapport (dont '+m.critical+' élevés/critiques). Actions : '+m.verified+' vérifiées cette semaine ; '+m.late+' en retard.\n'+completedActionsText(m.completedActions),
  anomalyServices:'Services les plus signalés : '+(m.byService.slice(0,5).map(x=>x.label+' ('+x.count+')').join(', ')||'aucune anomalie saisie')+'.',
  experience:'Expérience patient : '+m.feedback+' retours saisis, '+m.complaints+' réclamations. Canaux : '+(m.byChannel.map(x=>x.label+' '+x.count).join(', ')||'aucun retour saisi')+'.',
  plans:'Mini-plan : '+m.plans+' activités prévues dont '+m.micro+' microformations ; '+m.planDone+' déclarées réalisées.',
@@ -349,6 +355,14 @@ export function operationalReportParts(m,notes=''){
 export function reportBody(m,notes='',sections){
  const parts=operationalReportParts(m,notes);
  return ['Pilotage opérationnel · '+m.start+' au '+m.end,...reportSelection(sections,OP_REPORT_SECTIONS).map(k=>parts[k])].join('\n\n');
+}
+// L'édition courante est reconstruite à partir du registre, sans modifier la transmission originale.
+export function currentOperationalReport(doc,saved,today,catalogue=[]){
+ const prefix='Priorités, décisions ou besoins (synthèse non nominative) : ';
+ const legacyNotes=saved.body?.includes(prefix)?saved.body.slice(saved.body.indexOf(prefix)+prefix.length):'';
+ const notes=saved.notes??(legacyNotes==='Non renseigné'?'':legacyNotes),sections=reportSelection(saved.sections,OP_REPORT_SECTIONS);
+ const summary=operationalSummary(doc,today,saved.start,catalogue),body=reportBody(summary,notes,sections);
+ return {summary,notes,sections,body,changed:body!==saved.body};
 }
 export function applyOperationalCommand(doc,input,actor,today,stamp,official=[]){
  if(!actor?.academy||actor.role!=='admin')fail('Accès réservé à l’Académie.',403);
@@ -365,7 +379,7 @@ export function applyOperationalCommand(doc,input,actor,today,stamp,official=[])
   if(!sections.length)fail('Sélectionnez au moins une rubrique.');
   if(body.length>4000)fail('La synthèse dépasse 4 000 caractères. Sélectionnez moins de rubriques.');
   if(items(doc,'reports').some(r=>r.body===body))fail('Ce rapport a déjà été transmis.');
-  (ops.reports??=[]).push({...meta(),start:m.start,end:m.end,body,sections});
+  (ops.reports??=[]).push({...meta(),start:m.start,end:m.end,body,sections,notes});
   result={report:{id:stamp.id,subject:'Académie CDL · Pilotage opérationnel du '+m.start,body,audience:{roles:['direction'],emails:[]}}};
  }else if(action==='ops-save'){
   const k=choice(input.collection,OPS_COLLECTIONS.filter(k=>k!=='reports'),'registre'),list=ops[k]??=[],prior=input.id?list.find(r=>r.id===input.id):null;
