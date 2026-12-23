@@ -407,7 +407,9 @@ test('navigation : rubriques et recherche limitées aux droits du profil',async(
   assert(!run("workspaceNavigation('dashboard').primary").includes('#notifications'));
   assert(run("quickResults('F01')").includes('data-find-course="F01"'));
  }
- assert.equal(run("workspaceGroups().length"),7);
+ assert.equal(run("workspaceGroups().length"),8);
+ assert.match(run("workspaceNavigation('dashboard').primary"),/href="#pms"/);
+ assert.match(run("workspaceNavigation('pms').primary"),/href="#pms" class="active"/);
  assert.equal(run("workspacePath('academy','register')"),'academy/register');
  assert.equal(run("workspacePath('dashboard','services')"),'dashboard/formation');
  assert.match(run("workspaceNavigation('academy','register').secondary"),/href="#academy\/register" aria-current="page"/);
