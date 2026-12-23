@@ -182,7 +182,8 @@ function workspaceGroups(){
    ['planning','Calendrier'],['catalogue','Catalogue'],['formations','Mini-plan'],['formations/trainers','Formateurs'],
    ['academy/register','Émargements'],['certificates','Attestations'],...(academy?[['dashboard/formation','Bilan formation']]:[])
   ]],
-  ['Passeports','users',[['employees','Passeports individuels'],['evaluations','Évaluations et suivi'],['pms','PMS · Performance'],['imports','Imports à examiner']]],
+  ['Passeports','users',[['employees','Passeports individuels'],['evaluations','Évaluations et suivi'],...(!academy?[['pms','PMS · Performance']]:[]),['imports','Imports à examiner']]],
+  ...(academy&&realRole()==='admin'?[['PMS · Performance','target',[['pms','PMS · Performance']]]]:[]),
   ['Rapports','file',[['reporting','Rapport opérationnel'],['academy/week','Rapport formation']]],
   ['Administration','settings',[['academy/users','Utilisateurs et droits'],['academy/access','Accès managers'],['academy/meetings','Réunions'],['academy/archive','Archives'],['settings','Paramètres']]]
  ];

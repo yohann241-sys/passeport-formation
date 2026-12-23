@@ -207,6 +207,8 @@ Les comptes managers, formateurs, direction et collaborateurs ne peuvent pas sup
 
 ## Rubrique PMS
 
+Depuis V4.49, le profil Académie super administrateur dispose d’une entrée PMS · Performance au premier niveau de la navigation et d’un accès direct sur le tableau de bord général. Le rôle Identity `formateur` (rôle effectif `academie`) reste pédagogique, sans accès aux bilans PMS. Les périmètres du manager, de la DCH, de la direction et du salarié restent inchangés.
+
 Accès depuis l’accueil, la navigation secondaire et chaque passeport individuel. Un bilan correspond à un collaborateur et une période. Une même combinaison salarié / début / fin ne peut être créée deux fois.
 
 - Indicateurs personnalisés regroupés en assiduité, qualité, productivité, parcours patient, conformité et objectifs.
