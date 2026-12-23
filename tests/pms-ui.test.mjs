@@ -224,7 +224,7 @@ test('Pilotage opérationnel · accueil, organisation des rubriques et droits',a
  run("authUser={id:'a',role:'admin',academy:true};state=blankState();location.hash='#dashboard';render();");
  let html=run("document.querySelector('#main').innerHTML");
  assert.match(html,/Tableau de bord général/);assert.match(html,/Ronde rapide/);assert.match(html,/Importer les salariés/);
- assert.match(run("observationsView('grilles')"),/Ronde quotidienne/);assert.match(run("anomaliesView('actions')"),/Actions correctives/);
+ assert.match(run("observationsView('grilles')"),/Socle commun/);assert.match(run("observationsView('grilles')"),/Critères techniques · Laboratoire/);run("opFilters.grids={grid:'legacy'}");assert.match(run("observationsView('grilles')"),/Ronde quotidienne/);run("delete opFilters.grids");assert.match(run("anomaliesView('actions')"),/Actions correctives/);
  assert.match(run("experienceView('google')"),/Google Business/);assert.match(run("formationsOpsView('micro')"),/Microformations/);
  assert.match(run("opEvaluationsView('j7')"),/Suivi J\+7/);assert.match(run("opReportingView()"),/transmettre/i);
  run("authUser={role:'manager'};location.hash='#observations';");

@@ -1,3 +1,5 @@
+import {SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids} from './observation-grids.mjs';
+export {SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids};
 import {actionReportDay,completedActionsSummary,completedActionsText} from './action-report.mjs';
 // Registre opérationnel privé. Les identifiants et les traces d'écriture sont créés sur le serveur.
 import {serviceLabelKey,employeeServiceChoices} from './employee-service.mjs';
@@ -153,7 +155,14 @@ export function employeeOperationalHistory(doc,employeeId){
  return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.time||'').localeCompare(String(a.time||'')));
 }
 const unique=(arr)=>new Set(arr).size===arr.length;
-export const gridList=doc=>[...GRID_PRESETS,...items(doc,'grids')];
+export const gridList=doc=>[...SERVICE_OBSERVATION_GRIDS,...GRID_PRESETS.map(g=>({...g,legacy:true})),...items(doc,'grids')];
+function validateServiceChecks(gridId,checks,prior){
+ const g=SERVICE_OBSERVATION_GRIDS.find(row=>row.id===gridId);
+ if(!g)return;
+ // A saved observation is a snapshot. Keep its exact labels on later edits.
+ const labels=prior?.gridId===gridId&&prior.checks?.length?prior.checks.map(c=>c.label):g.criteria;
+ if(checks.length!==labels.length||checks.some((c,i)=>c.label!==labels[i]))fail('Les critères doivent correspondre à la grille sélectionnée.');
+}
 export const finalAction=a=>a.status==='Vérifiée';
 export const overdue=(a,today)=>!finalAction(a)&&a.due<today;
 export function trainingFollowups(doc,today){
@@ -240,6 +249,7 @@ function normalizeRound(doc,v,today,prior){
   if(gridId&&!gridList(doc).some(g=>g.id===gridId)&&previous?.gridId!==gridId)fail('Grille de contrôle introuvable.');
   const checks=Array.isArray(p.checks)?p.checks.map(c=>({label:str(c.label,'critère',180),result:choice(c.result,GRID_RESULTS,'résultat'),comment:text(c.comment,'commentaire',250,false)})):[];
   if(checks.length>20||!unique(checks.map(c=>normalized(c.label)))||checks.length&&!gridId)fail('Grille de contrôle invalide.');
+  validateServiceChecks(gridId,checks,previous);
   const observed=checks.some(c=>c.result!=='Non observé');
   if(status==='Clôturée'&&(!kind||!details&&!action&&!observed))fail('Pour clôturer, précisez le service, la nature et un constat, une action ou un critère observé pour chaque point.');
   return {id,service:unit,job:str(p.job,'métier',120,false),kind,time,details,action,status:choice(p.status||'À suivre',ROUND_POINT_STATUS,'suivi du point'),employeeIds,otherActors:str(p.otherActors,'autres intervenants',300,false),owner:str(p.owner,'responsable du suivi',150,false),due:day(p.due,'échéance',{optional:true}),gridId,checks};
@@ -276,6 +286,7 @@ function clean(doc,k,v,today,prior){
   if(!checks.length&&!facts.length&&!String(v.notes||'').trim())fail('Renseignez au moins un constat, une grille ou un fait individuel.');
   const gridId=str(v.gridId,'grille',150,false);
   if(gridId&&!gridList(doc).some(g=>g.id===gridId)&&prior?.gridId!==gridId)fail('Grille introuvable.');
+  validateServiceChecks(gridId,checks,prior);
   return {date:day(v.date,'observation',{max:today}),type:choice(v.type,OBS_TYPES,'type'),service:service(v.service),job:str(v.job,'métier',120,false),title:str(v.title,'objet',180),notes:text(v.notes,'constat factuel',2500,false),gridId,checks,facts,recordId:ref(doc.records||[],v.recordId,'formation liée')};
  }
  if(k==='anomalies'){
