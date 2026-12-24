@@ -434,3 +434,18 @@ test('rapport déjà transmis : réédition des actions effectuées, ancienne ve
  run("printHTML=(html)=>{globalThis.printedReport=html};opPrintReport('r')");assert.match(run('printedReport'),/Actions effectuées : 1/);assert.doesNotMatch(run('printedReport'),/Actions effectuées : 0/);
  assert.equal(run("state.academyData.operations.reports[0].body===originalBody"),true);
 });
+
+
+test('Nouveau cycle : grille par service, formulaire du manager, synthèse et protection de l’ancien PMS',async()=>{
+ const ctx=await interfaceContext(),run=x=>vm.runInContext(x,ctx);
+ run("authUser={id:'m',role:'manager',readOnly:true};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',matricule:'001',skills:[],service:'Imagerie'}];");
+ assert.match(run("pmsView()"),/Nouvelle évaluation de performance/);
+ assert.match(run("pmsView()"),/Couverture du cycle/);
+ let html=run("pmsCycleForm(WalyahExperience.newPmsCycle('Imagerie'),'e1')");
+ assert.match(html,/Aptitudes métier/);assert.match(html,/Transparence/);assert.match(html,/Excellence clinique/);assert.match(html,/Expérience patient/);
+ assert.equal((html.match(/data-criterion=/g)||[]).length,6);
+ assert.match(html,/N\/O/);assert.match(html,/Plan individuel de développement/);
+ assert.equal(run("pmsCanWrite({metrics:[]})"),false);
+ assert.equal(run("pmsCanWrite({performanceCycle:WalyahExperience.newPmsCycle('Imagerie')})"),true);
+ assert.equal(run("pmsCanValidate()"),false);
+});

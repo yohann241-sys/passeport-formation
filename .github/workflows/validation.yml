@@ -1,0 +1,23 @@
+name: Validation du Passeport
+on:
+  push:
+    branches:
+      - pms-cycle-v452
+  pull_request:
+    branches:
+      - main
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run build
+      - run: npm run check
