@@ -1,0 +1,40 @@
+name: Vérification Netlify V4.52
+on:
+  push:
+    branches:
+      - verification-netlify-v452
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier fichiers publics et protection API
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://passeportcdl.netlify.app
+          curl -fLsS --retry 2 "$url/" -o /tmp/cdl-index.html
+          grep -o 'Walyah Académie · CDL · V[0-9.]*' /tmp/cdl-index.html
+          grep -q 'Walyah Académie · CDL · V4.52' /tmp/cdl-index.html
+          curl -fLsS "$url/pms.js?v=4.52" -o /tmp/cdl-pms.js
+          curl -fLsS "$url/app.js?v=4.52" -o /tmp/cdl-app.js
+          curl -fLsS "$url/assets/experience.js?v=4.52" -o /tmp/cdl-experience.js
+          cmp /tmp/cdl-pms.js web/pms.js
+          cmp /tmp/cdl-app.js web/app.js
+          grep -q 'newPmsCycle' /tmp/cdl-experience.js
+          echo 'V4.52 : fichiers PMS et app identiques aux sources GitHub.'
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$url/api/passport")
+          echo "API sans authentification : HTTP $code"
+          [[ "$code" == "401" || "$code" == "403" ]]
+      - name: Installer Chromium pour le contrôle de l'interface
+        run: |
+          npm install --prefix qa --no-save --no-package-lock playwright@1.51.1
+          ./qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Tester le cycle PMS sur les fichiers Netlify
+        run: node qa/netlify-smoke.mjs
