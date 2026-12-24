@@ -11,6 +11,7 @@ import {processImportReview,validateImportReviews} from '../../shared/import-rev
 import {validateTrainingHistory,addHistoricalTraining,changeSessionDates,stampRequestDates} from '../../shared/training-history.mjs';
 import { removeEmployeeBatch } from '../../shared/employee-delete.mjs';
 import { validatePms, pmsScore } from '../../shared/pms.mjs';
+import {newPmsCycle} from '../../shared/pms-cycle.mjs';
 import { randomUUID } from 'node:crypto';
 import { summarizeDocument } from '../../shared/insights.mjs';
 import { channelsFor, canReadMessage, canReadNotification } from '../../shared/channels.mjs';
@@ -179,20 +180,30 @@ function authorize(op,current,next,actor){
  }
  if(collection==='pmsReviews'){
   const forbidden=message=>fail(message,403);
-  if(!['admin','dch'].includes(actor.role))forbidden('La saisie PMS est réservée à l’administration et à la DCH.');
+  if(!['admin','dch','manager'].includes(actor.role))forbidden('La saisie PMS est réservée aux managers concernés, à l’administration et à la DCH.');
   const employee=current.employees.find(e=>e.id===(a||b)?.employeeId);
   if(!employee)forbidden('Ce salarié ne relève pas de votre périmètre PMS.');
   if(!a)forbidden('Un bilan PMS ne peut pas être supprimé.');
+  if(actor.role==='manager'){
+   if(!inScope(current,actor,employee)||!a.performanceCycle||b&&!b.performanceCycle)forbidden('Le manager peut uniquement renseigner les nouveaux cycles de son périmètre.');
+   if(b&&b.status!=='Brouillon'||!['Brouillon','À valider'].includes(a.status))forbidden('Le manager peut modifier uniquement un brouillon ou le soumettre.');
+   if(a.reviewNote!==(b?.reviewNote||'')||a.performanceCycle.position)forbidden('La revue collective est réservée à la DCH.');
+   const allowed=['id','employeeId','periodStart','periodEnd','status','trainingWeight','metrics','comments','reviewNote','performanceCycle','history','updatedBy','updatedAt','actorId','validatedBy','validatedAt','snapshot'];
+   if(Object.keys(a).some(k=>!allowed.includes(k)))forbidden('Champ PMS non autorisé.');
+  }
+  if(!b&&a.performanceCycle&&a.performanceCycle.gridId!==newPmsCycle(employee.service).gridId)forbidden('Référentiel incompatible avec le service.');
+  if(b?.performanceCycle&&(!a.performanceCycle||a.performanceCycle.gridId!==b.performanceCycle.gridId))forbidden('Le référentiel du bilan est immuable.');
+  if(b&&!b.performanceCycle&&a.performanceCycle)forbidden('Les anciens bilans gardent leur méthodologie historique.');
   if(b&&a.employeeId!==b.employeeId)forbidden('Le salarié du bilan PMS est immuable.');
   if(!b&&a.status!=='Brouillon')forbidden('Créez d’abord un brouillon PMS.');
   if(b?.status==='Validé'){
    if(!['admin','dch'].includes(actor.role)||a.status!=='Brouillon')forbidden('Le bilan PMS validé est verrouillé. La DCH peut le rouvrir.');
-   const clean={...b,status:'Brouillon'};for(const k of ['validatedBy','validatedAt','snapshot'])delete clean[k];
+   const clean={...b,status:'Brouillon',...(b.performanceCycle?{performanceCycle:{...b.performanceCycle,position:''}}:{})};for(const k of ['validatedBy','validatedAt','snapshot'])delete clean[k];
    Object.keys(a).forEach(k=>delete a[k]);Object.assign(a,clean);
   }
   if(a.status==='Validé'){
    if(!['admin','dch'].includes(actor.role)||b?.status!=='À valider')forbidden('La validation PMS est réservée à la DCH après soumission.');
-   const expected={...b,status:'Validé',reviewNote:a.reviewNote};
+   const expected={...b,status:'Validé',reviewNote:a.reviewNote,...(b.performanceCycle?{performanceCycle:{...b.performanceCycle,position:a.performanceCycle?.position}}:{})};
    if(!equal(a,expected))forbidden('Validez le bilan soumis sans modifier ses mesures. Rouvrez-le pour les corriger.');
    a.validatedBy=actor.name;a.validatedAt=new Date().toISOString();a.snapshot=pmsScore(a,current,true);
   }else{delete a.validatedBy;delete a.validatedAt;delete a.snapshot;}
@@ -248,7 +259,7 @@ function authorize(op,current,next,actor){
  if(collection==='sessions'&&b){const locked=current.records.some(r=>r.sessionId===b.id&&Object.keys(r.evaluations).length);if(locked&&(!a||!equal(a.occurrences,b.occurrences)||a.courseId!==b.courseId))fail('La session est verrouillée par des évaluations existantes.');if(b.status==='Réalisée'&&current.records.some(r=>r.sessionId===b.id&&r.evaluations.j0)&&a?.status!=='Réalisée')fail('La réalisation est verrouillée après J0.');}
  if(!a&&collection!=='settings'&&collection!=='legacyArchive'&&actor.role!=='admin')fail('Suppression réservée à l’administrateur.',403);
 }
-export function applyOperations(current,operations,actor,description){if(['manager','direction'].includes(actor.role))fail('Lecture seule.',403);if(!Array.isArray(operations)||!operations.length||operations.length>5000)fail('Liste de modifications invalide.');const next=structuredClone(current),keys=new Set();next.messages??=[];next.notifications??=[];next.pmsReviews??=[];
+export function applyOperations(current,operations,actor,description){if(actor.role==='direction'||actor.role==='manager'&&(!Array.isArray(operations)||!operations.length||operations.some(op=>op?.collection!=='pmsReviews')))fail('Lecture seule.',403);if(!Array.isArray(operations)||!operations.length||operations.length>5000)fail('Liste de modifications invalide.');const next=structuredClone(current),keys=new Set();next.messages??=[];next.notifications??=[];next.pmsReviews??=[];
  for(const raw of operations){const op=structuredClone(raw);if(!['courses','skills','employees','sessions','records','settings','legacyArchive','messages','notifications','pmsReviews'].includes(op.collection))fail('Collection non autorisée.');const key=op.collection+':'+(op.id||'');if(keys.has(key))fail('Modification en double.');keys.add(key);if(['settings','legacyArchive'].includes(op.collection)){if(!equal(current[op.collection],op.before))fail('Les données ont changé. Rechargez avant de réessayer.',409);next[op.collection]=op.after}else{const i=next[op.collection].findIndex(x=>x.id===op.id),actual=i>=0?next[op.collection][i]:null;if(!equal(actual,op.before))fail('Le dossier a été modifié entre-temps.',409);if(op.after&&op.after.id!==op.id)fail('Identifiant incohérent.');if(op.after){if(i>=0)next[op.collection][i]=op.after;else next[op.collection].push(op.after)}else if(i>=0)next[op.collection].splice(i,1)}}
  for(const op of operations){const actual={...op,after:['settings','legacyArchive'].includes(op.collection)?next[op.collection]:next[op.collection].find(x=>x.id===op.id)||null};authorize(actual,current,next,actor)}
  createNotifications(current,next,operations,actor);

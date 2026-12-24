@@ -20,3 +20,6 @@ input[type="checkbox"][aria-invalid="true"]{outline:2px solid #b42332;outline-of
 #toast .toast-action:focus-visible{outline:2px solid #9cddf9;outline-offset:3px}
 .saved-inline p{margin:6px 0}
 @media(max-width:650px){#toast.saved{left:50%;bottom:18px;max-width:calc(100vw - 24px);min-width:min(320px,calc(100vw - 24px));}}
+
+/* Cycle de performance · V4.52 */
+.pms-cycle-criterion{border:1px solid var(--line,#dce3e8);border-radius:8px;padding:12px;margin:10px 0;min-width:0}.pms-cycle-criterion legend{font-weight:600;padding:0 6px;line-height:1.4;max-width:100%}#pms-cycle-fields{margin-top:18px}#pms-cycle-fields .panel{margin-bottom:12px}#pms-cycle-fields .form-grid{align-items:start}

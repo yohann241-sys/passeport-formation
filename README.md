@@ -383,3 +383,15 @@ L’Académie peut modifier un statut de présence, invalider une signature pour
 
 #### V4.42 — annulation d’un module individuel
 Dans le passeport individuel, l'Académie super administratrice peut annuler une attribution erronée avec un motif obligatoire. Le parcours, les évaluations et les présences associées quittent les listes actives ; les preuves, signatures et certificats externes restent dans l'historique privé « Historique & décisions ». Les sessions et les autres participants ne sont pas modifiés. Les rattachements à un bilan PMS ou à un cycle ultérieur sont protégés afin d'éviter une modification indirecte de ces dossiers.
+
+
+## V4.52 — Cycle de performance et développement
+
+Les nouveaux bilans PMS séparent l’atteinte des objectifs, les aptitudes observées et les trois valeurs CDL (Transparence, Excellence clinique, Expérience patient). Les grilles sont issues du référentiel opérationnel par service. Une preuve factuelle ou un motif N/O est requis pour chaque critère avant soumission. L’indice de transfert des formations demeure distinct, sans note globale automatique pour les nouveaux cycles.
+
+- Managers : saisie et soumission des nouveaux cycles pour les collaborateurs de leur seul périmètre. Le reste du Passeport demeure en consultation.
+- DCH et super-administration : calibration et validation du positionnement professionnel. Une aptitude prioritaire insuffisante impose un plan de développement ; les preuves insuffisantes imposent un positionnement non concluant.
+- Plans : action, responsable, échéance, formation existante associée, souhaits de développement. Les contrôles J0 et J+30 restent dans le parcours de formation.
+- Direction : agrégats validés sans appréciations nominatives. Les anciens bilans, leur formule et leurs snapshots restent inchangés.
+
+La revue ne vaut ni habilitation professionnelle ni décision RH automatique. Pour le déploiement : npm ci, npm run build puis npm run check. Le dossier dist est reconstruit par Netlify.

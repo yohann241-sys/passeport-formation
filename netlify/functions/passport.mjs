@@ -25,10 +25,11 @@ export function createHandler({getUser:getIdentity=getUser,getDatabase:getDB=get
  const raw=await req.text();if(Buffer.byteLength(raw)>8*1024*1024)return json({error:'La requête dépasse 8 Mo.'},413);let body;try{body=JSON.parse(raw)}catch{return json({error:'JSON invalide.'},400)}if(!Number.isInteger(body.revision)||body.revision<0)return json({error:'Version de document requise.'},422);
  await client.query('BEGIN');const {rows:[row]}=await client.query('SELECT revision,document FROM walyah_passport_v3 WHERE id=$1 FOR UPDATE',['cdl']);
  actor=effectiveActor(row.document,user);
- if(actor.readOnly&&body.notificationReceipt===undefined)throw Object.assign(Error('Votre accès est limité à la consultation.'),{status:403});
+
  if(row.revision!==body.revision&&body.notificationReceipt===undefined){await client.query('ROLLBACK');return json({error:'Une autre personne a enregistré des modifications. Rechargez les dossiers avant de réessayer.',revision:row.revision,state:visibleDocument(row.document,actor)},409)}
  const description=body.accessCommand?'Administration des droits du Passeport':typeof body.description==='string'?body.description.slice(0,300):'Modification du passeport';
  const commands=['deleteEmployeeIds','historicalTraining','sessionDateCorrection','groupImport','certificateUpload','importReview','employeePhoto','academyCommand','accessCommand','notificationReceipt'].filter(key=>body[key]!==undefined);
+ if(actor.readOnly&&body.notificationReceipt===undefined&&!(actor.role==='manager'&&!commands.length&&!body.restore&&Array.isArray(body.operations)&&body.operations.length>0&&body.operations.every(op=>op?.collection==='pmsReviews')))throw Object.assign(Error('Votre accès est limité à la consultation hors PMS de votre équipe.'),{status:403});
  if(commands.length>1||commands.length&&(body.restore||body.operations!=null&&(!Array.isArray(body.operations)||body.operations.length)))throw Object.assign(Error('Enregistrez une seule opération dédiée à la fois.'),{status:422});
  let next;
  if(body.notificationReceipt!==undefined)next=readChannel(row.document,visibleDocument(row.document,actor),actor,body.notificationReceipt);
