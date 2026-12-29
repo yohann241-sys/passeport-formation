@@ -37,7 +37,7 @@ test('Annuaire réservé à l’Académie, plusieurs pages, données minimales e
 });
 test('Profils pédagogiques et super administration distincts, changement d’adresse, délégation et retrait immédiat',async()=>{
  let doc=fixture();
- for(const profile of ['formateur','academie','manager','direction','admin','dch','collaborateur']){
+ for(const profile of ['formateur','academie','manager','direction','admin','dch']){
   const a=(await listAccounts(dir,doc,actorFor(root))).find(x=>x.id===account.id);
   doc=await changeAccess(dir,doc,actorFor(root),action(a,profile,{confirmSuper:true,canDelete:false}));
   const actual=effectiveActor(doc,account);
@@ -48,7 +48,7 @@ test('Profils pédagogiques et super administration distincts, changement d’ad
   assert.equal(!!visibleDocument(doc,actual).academyData,profile==='academie');
   assert.throws(()=>effectiveActor(doc,{...account,email:'autre@example.test'}),{status:423});
  }
- assert.equal(doc.academyData.rightsHistory.length,7);
+ assert.equal(doc.academyData.rightsHistory.length,6);
 });
 test('API PostgreSQL · compte sans rôle, services, suspension, réactivation, suppression conditionnelle et refus de restauration',async()=>{
  const pg=new PGlite();
@@ -73,6 +73,16 @@ test('API PostgreSQL · compte sans rôle, services, suspension, réactivation, 
   let a=await accountInfo();assert.deepEqual(a.services,['Accueil']);
   await request({accessCommand:action(a,'manager',{services:['Soins']})});
   user=account;assert.deepEqual((await request()).state.employees.map(e=>e.id),['e1']);
+  a=await accountInfo();await request({accessCommand:action(a,'manager',{employeeIds:['e0'],services:null})});
+  user=account;assert.deepEqual((await request()).state.employees.map(e=>e.id),['e0']);
+  const {SERVICE_OBSERVATION_GRIDS}=await import('../shared/operations.mjs'),grid=SERVICE_OBSERVATION_GRIDS.find(g=>g.id==='preset-service-common');
+  const command={action:'manager-observation-save',employeeId:'e0',value:{date:'2025-12-01',gridId:grid.id,checks:grid.criteria.map((label,i)=>({label,result:i===0?'Conforme':'Non observé',comment:''}))}};
+  await request({academyCommand:{...command,employeeId:'e1'}},403);
+  let observation=await request({academyCommand:command});
+  assert.equal(observation.state.managerObservations.length,1);assert.equal(observation.state.managerObservations[0].employeeId,'e0');
+  assert.equal(observation.state.academyData,undefined);
+  user=root;assert.equal((await request()).state.academyData.operations.observations[0].employeeId,'e0');
+
   a=await accountInfo();
   await request({accessCommand:action(a,'manager',{action:'suspend'})});
   user=account;await request(null,423);await request({operations:[]},423);await request(null,423,'?photo=e1');
@@ -85,7 +95,7 @@ test('API PostgreSQL · compte sans rôle, services, suspension, réactivation, 
   a=await accountInfo();
   await request({accessCommand:action(a,'dch',{canDelete:true})});
   user=account;assert.equal((await request({deleteEmployeeIds:['e0']})).state.employees.length,2);
-  user=root;assert.equal((await request()).state.academyData.rightsHistory.length,5);
+  user=root;assert.equal((await request()).state.academyData.rightsHistory.length,6);
  }finally{await pg.close();}
 });
 
@@ -145,11 +155,9 @@ test('API PostgreSQL · invitation externe Direction, salarié rattaché et annu
   user=person('RH','dch');await request({accessCommand:direction},403);assert.equal(calls,0);
   user=root;let reply=await request({accessCommand:direction});assert.equal(reply.state.academyData.permissions.length,1);
   user=people.at(-1);reply=await request();assert.equal(reply.user.role,'direction');assert.equal(reply.state.employees.length,0);await request({accessCommand:direction},403);
-  user=root;reply=await request({accessCommand:{action:'invite',email:'salarie@example.test',name:'Salarié',employeeId:'e1',profile:'collaborateur',services:null}});
-  assert.equal(reply.state.employees.find(e=>e.id==='e1').email,'salarie@example.test');
-  user=people.at(-1);reply=await request();assert.deepEqual(reply.state.employees.map(e=>e.id),['e1']);
-  assert.equal(reply.user.role,'collaborateur');await request(null,403,'?users=1');
-  user=root;const accounts=(await request(null,200,'?users=1')).accounts;assert.equal(accounts.length,3);assert.equal(accounts.filter(a=>a.status==='invited').length,2);
-  const before=rev;await request({accessCommand:direction},422);assert.equal(calls,2);assert.equal(rev,before);
+  user=root;await request({accessCommand:{action:'invite',email:'salarie@example.test',name:'Salarié',employeeId:'e1',profile:'collaborateur',services:null}},422);
+  user={...person('salarie','collaborateur'),email:'salarie@example.test'};await request(null,403);await request(null,403,'?users=1');
+  user=root;const accounts=(await request(null,200,'?users=1')).accounts;assert.equal(accounts.length,2);assert.equal(accounts.filter(a=>a.status==='invited').length,1);
+  const before=rev;await request({accessCommand:direction},422);assert.equal(calls,1);assert.equal(rev,before);
  }finally{await pg.close();}
 });

@@ -63,7 +63,7 @@ test('Réunions · signatures en base, absences, verrouillage, accès privés et
   assert(copy.academyData.meetings[1].participants.every(p=>!p.signature&&!p.absent));
   assert.equal((await pg.query('SELECT * FROM walyah_attendance_ink')).rows.length,2);
   for(const role of ['admin','manager','direction','dch','formateur','collaborateur']){
-   identity=user(role);const state=await call(null);
+   identity=user(role);if(role==='collaborateur'){await call(null,403);await call(null,403,url);await write(create,403);continue;}const state=await call(null);
    assert(!state.academyData);assert(!JSON.stringify(state).includes(create.theme));
    await call(null,403,url);await write(create,403);await write(mark,403);
   }
