@@ -449,3 +449,14 @@ test('Nouveau cycle : grille par service, formulaire du manager, synthèse et pr
  assert.equal(run("pmsCanWrite({performanceCycle:WalyahExperience.newPmsCycle('Imagerie')})"),true);
  assert.equal(run("pmsCanValidate()"),false);
 });
+
+test('V4.53 : grille détaillée et besoins de formation réservés au périmètre Académie',async()=>{
+ const ctx=await interfaceContext(),run=code=>vm.runInContext(code,ctx);
+ run(`authUser={id:'a',role:'admin',academy:true};state=blankState();opWeek='2026-12-23';state.academyData={operations:{observations:[{id:'obs1',date:'2026-12-23',type:'Diagnostic initial',service:'Laboratoire',title:'Observation fictive',gridId:'preset-service-laboratoire',checks:[{label:'Contrôle la concordance identité, prescription et identifiants du prélèvement',result:'Non conforme',comment:'Fictif'}]}]}};`);
+ const cards=run("observationsView('grilles')");
+ assert.match(cards,/40 critères/);assert.match(cards,/Imprimer \/ PDF/);
+ const html=run("observationsView('besoins')");
+ assert.match(html,/Vigilance prioritaire/);assert.match(html,/Dernier constat/);assert.match(html,/obs1/);assert.match(html,/Préparer une formation/);
+ run("opFilters.needs={service:'Accueil'}");assert.match(run("observationsView('besoins')"),/Aucun écart enregistré/);
+ run("authUser={role:'manager'}");assert.equal(run("observationsView('besoins')"),'');
+});

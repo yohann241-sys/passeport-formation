@@ -3,20 +3,21 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {DEFAULT_EMPLOYEE_SERVICES} from '../shared/employee-service.mjs';
-import {COMMON_OBSERVATION_CRITERIA,SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids} from '../shared/observation-grids.mjs';
-import {gridList,GRID_PRESETS,GRID_RESULTS,applyOperationalCommand,opsData,operationalSummary} from '../shared/operations.mjs';
+import {MAX_OBSERVATION_CRITERIA,COMMON_OBSERVATION_CRITERIA,SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids} from '../shared/observation-grids.mjs';
+import {gridList,GRID_PRESETS,GRID_RESULTS,applyOperationalCommand,opsData,operationalSummary,observationTrainingNeeds,observationCriterionRows} from '../shared/operations.mjs';
 import {emptyDocument,official} from '../netlify/lib/domain.mjs';
 const day='2026-12-23',actor={id:'a',role:'admin',academy:true,name:'Academy',email:'a@example.test'},stamp={id:'test-grid',at:day};
 const save=(doc,value,id='')=>applyOperationalCommand(doc,{action:'ops-save',collection:'observations',value,id},actor,day,stamp,official);
 test('37 service grids share the exact common prefix and distinct technical criteria',()=>{
- assert.equal(SERVICE_OBSERVATION_GRIDS.length,38);
+ assert.equal(SERVICE_OBSERVATION_GRIDS.length,38);assert.equal(COMMON_OBSERVATION_CRITERIA.length,21);
  assert.equal(new Set(SERVICE_OBSERVATION_GRIDS.map(g=>g.id)).size,38);
  const sets=new Set();
  for(const g of SERVICE_OBSERVATION_GRIDS){
   assert.deepEqual(g.criteria.slice(0,g.commonCount),COMMON_OBSERVATION_CRITERIA);
   assert.equal(new Set(g.criteria).size,g.criteria.length);
-  assert.ok(g.criteria.length<=20&&g.criteria.every(c=>c.length<=180));
-  if(g.service){assert.ok(g.criteria.length-g.commonCount>=5);const key=JSON.stringify(g.criteria.slice(g.commonCount));assert.ok(!sets.has(key));sets.add(key);}
+  assert.ok(g.criteria.length<=MAX_OBSERVATION_CRITERIA&&g.criteria.every(c=>c.length<=180));
+  assert.equal(g.details.length,g.criteria.length);assert.ok(g.details.every((c,i)=>c.label===g.criteria[i]&&c.group));
+  if(g.service){assert.ok(g.criteria.length-g.commonCount>=18);const key=JSON.stringify(g.criteria.slice(g.commonCount));assert.ok(!sets.has(key));sets.add(key);}
  }
  for(const s of DEFAULT_EMPLOYEE_SERVICES)assert.equal(SERVICE_OBSERVATION_GRIDS.find(g=>g.id===recommendedObservationGrid(s)).service,s);
  assert.equal(recommendedObservationGrid('labo'),'preset-service-laboratoire');
@@ -54,4 +55,30 @@ test('browser bundle shows common and technical groups with stable names and kee
  ctx.prior={gridId:'preset-tech',checks:[{label:'Ancien critère fictif',result:'Partiel',comment:''}]};
  const archived=vm.runInContext('opRenderChecks(prior.gridId,prior)',ctx);
  assert.ok(archived.includes('Ancien critère fictif')&&archived.includes('Partiel'));assert.ok(!archived.includes('Critères techniques'));
+});
+
+test('V4.51 observation with same preset ID retains its historical criteria on editing',()=>{
+ const d=emptyDocument(),grid=SERVICE_OBSERVATION_GRIDS.find(g=>g.service==='Accueil');
+ const checks=[{label:'Ponctualité, présence au poste et disponibilité',result:'Partiel',comment:'Ancien constat'}];
+ const stored={id:'old-observation',date:day,service:'Accueil',title:'Historique',type:'Diagnostic initial',gridId:grid.id,checks,notes:'Historique',facts:[],recordId:''};
+ d.academyData??={};d.academyData.operations={observations:[stored]};
+ save(d,{...stored,notes:'Complément'},stored.id);
+ assert.deepEqual(opsData(d).observations[0].checks,checks);
+ assert.equal(observationCriterionRows(d)[0].group,'Historique / grille personnalisée');
+});
+test('training needs exclude unobserved and drafts, count evidence without treating every gap as training',()=>{
+ const d=emptyDocument(),grid=SERVICE_OBSERVATION_GRIDS.find(g=>g.service==='Laboratoire');
+ const critical=grid.details.find(x=>x.critical),other=grid.details.find(x=>!x.critical);
+ const checks=Object.fromEntries([[critical.label,'Non conforme'],[other.label,'Partiel']]);
+ const make=(results)=>grid.criteria.map(label=>({label,result:results[label]||'Non observé',comment:''}));
+ const row=(checks,id)=>({id,date:day,service:grid.service,type:'Diagnostic initial',gridId:grid.id,checks,title:'Fictif'});
+ d.academyData??={};d.academyData.operations={observations:[
+  row(make(checks),'a'),row(make({[other.label]:'Partiel',[critical.label]:'Conforme'}),'b'),
+  {id:'draft',date:day,type:'Ronde quotidienne',roundStatus:'En cours',points:[{id:'p',service:grid.service,gridId:grid.id,checks:make(checks)}]},
+  {...row(make(checks),'old'),date:'2026-12-01'}
+ ]};
+ const rows=observationTrainingNeeds(d,day,day);assert.equal(rows.length,2);
+ assert.equal(rows[0].label,critical.label);assert.equal(rows[0].priority,'Vigilance prioritaire');assert.equal(rows[0].conform,1);assert.equal(rows[0].observed,2);assert.equal(rows[0].gaps,1);
+ assert.equal(rows[1].label,other.label);assert.equal(rows[1].priority,'Récurrent');assert.equal(rows[1].observations,2);
+ assert.equal(observationCriterionRows(d,day,day).length,grid.criteria.length*2);
 });

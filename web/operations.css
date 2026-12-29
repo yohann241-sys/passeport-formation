@@ -210,3 +210,34 @@ button.event-date{cursor:pointer;font-family:inherit;border:1px solid var(--line
 #session-form .manual-course-fields details .form-grid{margin-top:10px;}
 
 .op-criteria-group{font-size:14px;font-weight:750;color:#34425a;margin:18px 0 5px;padding:7px 10px;background:#f0f3f8;border-radius:6px}
+
+/* V4.53 : référentiel détaillé, lecture par domaine. */
+.op-criterion-section{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0 12px;background:#fff}
+.op-criterion-section>summary,.op-criterion-preview>summary{cursor:pointer;padding:10px 0;font-size:13px;font-weight:650}
+.op-criterion-section>summary>span{float:right;margin-left:10px}
+.op-criterion-section>.op-check-row:last-child{padding-bottom:14px}
+.op-critical-label{display:inline-block;color:#a13729;font-size:10px;font-weight:700;margin-left:5px}
+.op-check-row>span>.op-critical-label{display:block;margin:4px 0 0}
+.op-criterion-preview{border-top:1px solid var(--line)}
+.op-grid-card .actions{padding-top:12px}
+.op-need-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.op-need-row h3{font-size:14px;line-height:1.4;margin:4px 0}
+.op-need-row p{margin:5px 0}
+.op-need-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-end;flex-shrink:0}
+@media(max-width:700px){.op-need-row{flex-direction:column;gap:7px}.op-need-actions{align-items:flex-start;flex-direction:row;flex-wrap:wrap}.op-criterion-section{padding:0 8px}}
+@media print{
+ #print-area .op-grid-print{font-size:10pt;color:#222;padding:0}
+ .op-grid-print header{display:flex;gap:18px;align-items:center;border-bottom:2px solid #ac2531;padding-bottom:8px}
+ .op-grid-print header img{width:110px;max-height:55px;object-fit:contain}
+ .op-grid-print h1{font-size:16pt;margin:0}.op-grid-print h2{font-size:12pt;margin:4px 0}
+ .op-grid-print p{font-size:10pt;margin:8px 0}
+ .op-grid-print table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:9pt}
+ .op-grid-print td,.op-grid-print th{border:1px solid #bbb;padding:6px;white-space:normal;text-align:center;vertical-align:middle}
+ .op-grid-print td:first-child,.op-grid-print .op-print-group th{text-align:left}
+ .op-grid-print tr{break-inside:avoid;page-break-inside:avoid}
+ .op-grid-print .op-print-group{break-after:avoid;background:#eee}
+ .op-grid-print thead{display:table-header-group}
+ .op-grid-print-followup{break-inside:avoid;page-break-inside:avoid;margin-top:14px}
+ .op-grid-print-followup p{margin:14px 0}
+}
+.op-grid-section-title{font-size:12px;color:var(--muted);padding:8px 0 4px}
