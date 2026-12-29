@@ -1,3 +1,12 @@
+# V4.53 — Grilles d’observation et besoins de formation
+
+- Les 37 services conservent leurs identifiants et alias. Les nouvelles grilles contiennent 21 critères communs et 18 à 19 critères techniques (39 à 40 par service), regroupés par domaine. Le socle commun est aussi disponible seul.
+- Les critères de vigilance prioritaire sont signalés, sans automatiser la qualification de gravité. Les critères cliniques sont à confirmer suivant les procédures internes et les habilitations ; cette grille ne se substitue pas à une validation clinique.
+- Les observations enregistrées avant la V4.53 restent des instantanés immuables de leurs anciens libellés lors d’une réédition. Aucun changement de schéma de base ni reprise de données.
+- Terrain → Observations et rondes → Grilles par métier : consultation, observation et impression/PDF d’une grille vierge à transmettre au manager.
+- Terrain → Observations et rondes → Besoins de formation : synthèse hebdomadaire par service et critère des écarts partiels/non conformes, dénominateur observé, récurrence sur observations distinctes, accès au dernier constat, export Excel et préparation manuelle d’une activité. Les rondes non clôturées et les appréciations non observées ne produisent pas de besoins. Vérifier la cause et organiser une réobservation ; aucune formation ou notation PMS n’est créée automatiquement.
+- Les droits opérationnels existants sont inchangés. Les managers peuvent utiliser les grilles vierges transmises, l’Académie garde la saisie et le pilotage dans le Passeport.
+
 # Passeport de formation CDL · Walyah Académie · V4.36
 
 ## Protocole de suivi et d’évaluation des formations · 17 décembre 2026

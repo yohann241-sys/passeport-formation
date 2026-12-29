@@ -1,5 +1,5 @@
-import {SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids} from './observation-grids.mjs';
-export {SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids};
+import {SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids,MAX_OBSERVATION_CRITERIA,observationCriterionDetail,OBSERVATION_REFERENTIAL_VERSION} from './observation-grids.mjs';
+export {SERVICE_OBSERVATION_GRIDS,recommendedObservationGrid,orderObservationGrids,MAX_OBSERVATION_CRITERIA,observationCriterionDetail,OBSERVATION_REFERENTIAL_VERSION};
 import {actionReportDay,completedActionsSummary,completedActionsText} from './action-report.mjs';
 // Registre opérationnel privé. Les identifiants et les traces d'écriture sont créés sur le serveur.
 import {serviceLabelKey,employeeServiceChoices} from './employee-service.mjs';
@@ -205,6 +205,31 @@ export function operationalSummary(doc,today,selectedDay=today,catalogue=[]){
  const roundPoints=obs.flatMap(o=>o.points||[]),checked=obs.flatMap(o=>[...(o.checks||[]),...(o.points||[]).flatMap(p=>p.checks||[])]).filter(c=>c.result!=='Non observé'),conform=checked.filter(c=>c.result==='Conforme').length;
  return {start,end,roundsInProgress:weekObs.filter(o=>!completedObservation(o)).length,roundPoints:roundPoints.length,roundActionsOnSite:roundPoints.filter(p=>p.status==='Traité sur place').length,roundPointsToFollow:roundPoints.filter(p=>p.status==='À suivre').length,interviews:coverage.completed,interviewServicesObserved:coverage.observed,interviewServicesCovered:coverage.covered,interviewServicesPending:coverage.pending,trainingSessions:training.sessions,trainees:training.people,trainingMinutes:training.minutes,training,observations:obs.length,rounds:obs.filter(o=>o.type==='Ronde quotidienne').length,diagnostics:obs.filter(o=>o.type==='Diagnostic initial').length,checked:checked.length,conform,anomalies:newAnomalies.length,open:open.length,critical:open.filter(a=>a.severity==='Critique'||a.severity==='Élevée').length,actions:actions.length,completedActions:completedActionsSummary(doc,start,end),openActions:actions.filter(a=>!finalAction(a)).length,late:late.length,verified:actions.filter(a=>a.status==='Vérifiée'&&within(a.verifiedDate)).length,feedback:feedback.length,complaints:feedback.filter(x=>x.sentiment==='Réclamation').length,feedbackPending:items(doc,'feedback').filter(x=>x.status!=='Traité').length,plans:plans.filter(x=>x.status!=='Annulée').length,micro:plans.filter(x=>x.type==='Microformation'&&x.status!=='Annulée').length,planDone:plans.filter(x=>x.status==='Réalisée').length,activitySignatures:activityAttendees.filter(p=>p.signature).length,activityAttendancePending:activityAttendees.filter(p=>!directPresent(p)&&!p.absent).length,planMinutes:plans.filter(x=>x.status!=='Annulée').reduce((n,p)=>n+p.minutes,0),j7Due:weekFollowups.length,j7Done:weekFollowups.filter(x=>x.followup).length,j7Late:follows.filter(x=>x.status==='En retard'||x.status==='À faire aujourd’hui').length,byService:counts(newAnomalies,'service'),byTheme:counts(newAnomalies,'theme'),bySeverity:counts(newAnomalies,'severity'),byChannel:counts(feedback,'channel'),bySentiment:counts(feedback,'sentiment')};
 }
+// Une ligne par critère réellement enregistré ; jamais de patient ni de résultat clinique.
+export function observationCriterionRows(doc,start='',end=''){
+ return items(doc,'observations').filter(completedObservation).filter(o=>(!start||o.date>=start)&&(!end||o.date<=end)).flatMap(o=>{
+  const points=isMultiRound(o)?o.points:[o];
+  return points.flatMap(p=>(p.checks||[]).map(c=>{
+   const meta=observationCriterionDetail(p.gridId,c.label);
+   return {observationId:o.id,pointId:isMultiRound(o)?p.id:'',date:o.date,service:p.service||o.service||'Non renseigné',job:p.job||'',gridId:p.gridId||'',label:c.label,result:c.result,comment:c.comment||'',group:meta?.group||'Historique / grille personnalisée',critical:!!meta?.critical};
+  }));
+ });
+}
+export function observationTrainingNeeds(doc,start='',end=''){
+ const rows=observationCriterionRows(doc,start,end),groups=new Map();
+ for(const row of rows){
+  const key=JSON.stringify([serviceLabelKey(row.service),row.label]);
+  if(!groups.has(key))groups.set(key,{key,service:row.service,label:row.label,group:row.group,critical:row.critical,conform:0,partial:0,nonconform:0,unobserved:0,observed:0,gaps:0,sourceIds:new Set(),latest:null});
+  const g=groups.get(key);g.critical||=row.critical;
+  if(row.result==='Non observé'){g.unobserved++;continue;}
+  if(row.result==='Conforme'){g.conform++;g.observed++;continue;}
+  if(!['Partiel','Non conforme'].includes(row.result))continue;
+  if(row.result==='Partiel')g.partial++;else g.nonconform++;
+  g.observed++;g.gaps++;g.sourceIds.add(row.observationId);
+  if(!g.latest||row.date>=g.latest.date)g.latest=row;
+ }
+ return [...groups.values()].filter(g=>g.gaps).map(({sourceIds,...g})=>({...g,observations:sourceIds.size,priority:g.critical?'Vigilance prioritaire':sourceIds.size>=2?'Récurrent':'À analyser'})).sort((a,b)=>Number(b.critical)-Number(a.critical)||b.observations-a.observations||b.nonconform-a.nonconform||b.gaps-a.gaps||a.service.localeCompare(b.service,'fr')||a.label.localeCompare(b.label,'fr'));
+}
 const feedbackChannel=v=>['irl','in real life','en presentiel','presentiel','irl (in real life)','irl (en presentiel)'].includes(normalized(v))?'IRL (en présentiel)':v;
 export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.channel)),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
 export function normalizeFeedback(v,today){
@@ -248,7 +273,7 @@ function normalizeRound(doc,v,today,prior){
   const previous=prior?.points?.find(q=>q.id===id);
   if(gridId&&!gridList(doc).some(g=>g.id===gridId)&&previous?.gridId!==gridId)fail('Grille de contrôle introuvable.');
   const checks=Array.isArray(p.checks)?p.checks.map(c=>({label:str(c.label,'critère',180),result:choice(c.result,GRID_RESULTS,'résultat'),comment:text(c.comment,'commentaire',250,false)})):[];
-  if(checks.length>20||!unique(checks.map(c=>normalized(c.label)))||checks.length&&!gridId)fail('Grille de contrôle invalide.');
+  if(checks.length>MAX_OBSERVATION_CRITERIA||!unique(checks.map(c=>normalized(c.label)))||checks.length&&!gridId)fail('Grille de contrôle invalide.');
   validateServiceChecks(gridId,checks,previous);
   const observed=checks.some(c=>c.result!=='Non observé');
   if(status==='Clôturée'&&(!kind||!details&&!action&&!observed))fail('Pour clôturer, précisez le service, la nature et un constat, une action ou un critère observé pour chaque point.');
@@ -274,13 +299,13 @@ function clean(doc,k,v,today,prior){
  }
  if(k==='grids'){
   const criteria=Array.isArray(v.criteria)?v.criteria.map(c=>str(c,'critère',180)):[];
-  if(!criteria.length||criteria.length>20||!unique(criteria.map(normalized)))fail('Prévoyez 1 à 20 critères distincts.');
+  if(!criteria.length||criteria.length>MAX_OBSERVATION_CRITERIA||!unique(criteria.map(normalized)))fail('Prévoyez 1 à '+MAX_OBSERVATION_CRITERIA+' critères distincts.');
   return {name:str(v.name,'nom de la grille',120),job:str(v.job,'métier',120),criteria};
  }
  if(k==='observations'){
   if(Array.isArray(v.points)||isMultiRound(prior))return normalizeRound(doc,v,today,prior);
   const checks=Array.isArray(v.checks)?v.checks.map(c=>({label:str(c.label,'critère',180),result:choice(c.result,GRID_RESULTS,'résultat'),comment:text(c.comment,'commentaire',250,false)})):[];
-  if(checks.length>20||!unique(checks.map(c=>normalized(c.label))))fail('Grille de contrôle invalide.');
+  if(checks.length>MAX_OBSERVATION_CRITERIA||!unique(checks.map(c=>normalized(c.label))))fail('Grille de contrôle invalide.');
   const facts=Array.isArray(v.facts)?v.facts.map(f=>{if(!f||typeof f!=='object')fail('Fait individuel invalide.');const time=str(f.time,'heure',5,false);if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))fail('Heure du fait invalide.');return {employeeId:ref(doc.employees||[],f.employeeId,'salarié concerné',false),kind:choice(f.kind,FACT_TYPES,'nature du fait'),time,details:text(f.details,'fait individuel observé',1200)};}):v.facts===undefined?(prior?.facts||[]):null;
   if(!facts||facts.length>30)fail('Maximum 30 faits individuels par observation.');
   if(!checks.length&&!facts.length&&!String(v.notes||'').trim())fail('Renseignez au moins un constat, une grille ou un fait individuel.');
