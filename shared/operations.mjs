@@ -146,16 +146,38 @@ function anomalyOwner(doc,v,prior){
  if(!selected)fail('Responsable introuvable. Sélectionnez un service, un manager ou la saisie manuelle.');
  return {owner:selected.owner,ownerChoice,ownerService:selected.service};
 }
+// Les critères d’une grille ne sont individuels que si un salarié a été
+// explicitement désigné comme sujet. Les participants à une ronde ne sont
+// jamais automatiquement les personnes évaluées.
 export function employeeOperationalHistory(doc,employeeId){
+ if(!employeeId)return [];
  const rows=[];
- for(const o of items(doc,'observations'))for(const f of o.facts||[])if(f.employeeId===employeeId)rows.push({collection:'observations',id:o.id,date:o.date,title:f.kind,details:f.details,service:o.service,time:f.time||'',status:'Fait observé'});
- for(const o of items(doc,'observations').filter(completedObservation))for(const p of o.points||[])if(p.employeeIds?.includes(employeeId))rows.push({collection:'observations',id:o.id,date:o.date,title:p.kind,details:[p.details,p.action?'Suite : '+p.action:''].filter(Boolean).join(' · '),service:p.service,time:p.time||'',status:p.status});
+ for(const o of items(doc,'observations').filter(completedObservation)){
+  if(!isMultiRound(o)&&o.employeeId===employeeId)rows.push({collection:'observations',id:o.id,date:o.date,title:o.title||o.type,details:o.notes||'',service:o.service,time:'',status:'Observation individuelle',checks:o.checks||[],individual:true});
+  for(const f of o.facts||[])if(f.employeeId===employeeId)rows.push({collection:'observations',id:o.id,date:o.date,title:f.kind,details:f.details,service:o.service,time:f.time||'',status:'Fait observé'});
+  for(const p of o.points||[]){
+   const individual=p.gridEmployeeId===employeeId;
+   if(individual||p.employeeIds?.includes(employeeId))rows.push({collection:'observations',id:o.id,pointId:p.id,date:o.date,title:p.kind||'Point de ronde',details:[p.details,p.action?'Suite : '+p.action:''].filter(Boolean).join(' · '),service:p.service,time:p.time||'',status:p.status,...(individual?{individual:true,checks:p.checks||[]}:{})});
+  }
+ }
  for(const a of items(doc,'anomalies'))if(a.employeeId===employeeId)rows.push({collection:'anomalies',id:a.id,date:a.date,title:a.title,details:a.description,service:a.service,status:a.status});
  for(const r of items(doc,'feedback'))if(r.employeeId===employeeId)rows.push({collection:'feedback',id:r.id,date:r.date,title:r.theme+' · '+r.sentiment,details:r.summary,service:r.service,status:r.status});
  return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.time||'').localeCompare(String(a.time||'')));
 }
+export function employeeObservationSummary(doc,employeeId){
+ const grids=employeeOperationalHistory(doc,employeeId).filter(r=>r.individual&&r.checks?.length);
+ const checks=grids.flatMap(r=>r.checks),count=result=>checks.filter(c=>c.result===result).length;
+ return {grids:grids.length,conform:count('Conforme'),partial:count('Partiel'),nonconform:count('Non conforme'),unobserved:count('Non observé'),observed:count('Conforme')+count('Partiel')+count('Non conforme')};
+}
 const unique=(arr)=>new Set(arr).size===arr.length;
 export const gridList=doc=>[...SERVICE_OBSERVATION_GRIDS,...GRID_PRESETS.map(g=>({...g,legacy:true})),...items(doc,'grids')];
+function observationSubject(doc,scopeValue,idValue,previousScope,previousId,{required=true}={}){
+ const employeeId=ref(doc.employees||[],idValue===undefined?previousId:idValue,'salarié observé');
+ const scope=choice(scopeValue===undefined?(idValue===undefined&&previousScope?previousScope:employeeId?'individual':'collective'):scopeValue,['individual','collective'],'périmètre de l’observation');
+ if(scope==='collective'&&employeeId)fail('Une grille collective ne doit pas être attribuée à un salarié.');
+ if(scope==='individual'&&!employeeId&&required)fail('Sélectionnez le salarié observé dans la grille individuelle.');
+ return {scope,employeeId};
+}
 function validateServiceChecks(gridId,checks,prior){
  const g=SERVICE_OBSERVATION_GRIDS.find(row=>row.id===gridId);
  if(!g)return;
@@ -211,24 +233,24 @@ export function observationCriterionRows(doc,start='',end=''){
   const points=isMultiRound(o)?o.points:[o];
   return points.flatMap(p=>(p.checks||[]).map(c=>{
    const meta=observationCriterionDetail(p.gridId,c.label);
-   return {observationId:o.id,pointId:isMultiRound(o)?p.id:'',date:o.date,service:p.service||o.service||'Non renseigné',job:p.job||'',gridId:p.gridId||'',label:c.label,result:c.result,comment:c.comment||'',group:meta?.group||'Historique / grille personnalisée',critical:!!meta?.critical};
+   return {observationId:o.id,pointId:isMultiRound(o)?p.id:'',employeeId:isMultiRound(o)?p.gridEmployeeId||'':o.employeeId||'',date:o.date,service:p.service||o.service||'Non renseigné',job:p.job||'',gridId:p.gridId||'',label:c.label,result:c.result,comment:c.comment||'',group:meta?.group||'Historique / grille personnalisée',critical:!!meta?.critical};
   }));
  });
 }
-export function observationTrainingNeeds(doc,start='',end=''){
- const rows=observationCriterionRows(doc,start,end),groups=new Map();
+export function observationTrainingNeeds(doc,start='',end='',employeeId=''){
+ const rows=observationCriterionRows(doc,start,end).filter(r=>!employeeId||r.employeeId===employeeId),groups=new Map();
  for(const row of rows){
   const key=JSON.stringify([serviceLabelKey(row.service),row.label]);
-  if(!groups.has(key))groups.set(key,{key,service:row.service,label:row.label,group:row.group,critical:row.critical,conform:0,partial:0,nonconform:0,unobserved:0,observed:0,gaps:0,sourceIds:new Set(),latest:null});
+  if(!groups.has(key))groups.set(key,{key,service:row.service,label:row.label,group:row.group,critical:row.critical,conform:0,partial:0,nonconform:0,unobserved:0,observed:0,gaps:0,sourceIds:new Set(),employeeIds:new Set(),collectiveGaps:0,latest:null});
   const g=groups.get(key);g.critical||=row.critical;
   if(row.result==='Non observé'){g.unobserved++;continue;}
   if(row.result==='Conforme'){g.conform++;g.observed++;continue;}
   if(!['Partiel','Non conforme'].includes(row.result))continue;
   if(row.result==='Partiel')g.partial++;else g.nonconform++;
-  g.observed++;g.gaps++;g.sourceIds.add(row.observationId);
+  g.observed++;g.gaps++;g.sourceIds.add(row.observationId);if(row.employeeId)g.employeeIds.add(row.employeeId);else g.collectiveGaps++;
   if(!g.latest||row.date>=g.latest.date)g.latest=row;
  }
- return [...groups.values()].filter(g=>g.gaps).map(({sourceIds,...g})=>({...g,observations:sourceIds.size,priority:g.critical?'Vigilance prioritaire':sourceIds.size>=2?'Récurrent':'À analyser'})).sort((a,b)=>Number(b.critical)-Number(a.critical)||b.observations-a.observations||b.nonconform-a.nonconform||b.gaps-a.gaps||a.service.localeCompare(b.service,'fr')||a.label.localeCompare(b.label,'fr'));
+ return [...groups.values()].filter(g=>g.gaps).map(({sourceIds,employeeIds,...g})=>({...g,employeeIds:[...employeeIds],observations:sourceIds.size,priority:g.critical?'Vigilance prioritaire':sourceIds.size>=2?'Récurrent':'À analyser'})).sort((a,b)=>Number(b.critical)-Number(a.critical)||b.observations-a.observations||b.nonconform-a.nonconform||b.gaps-a.gaps||a.service.localeCompare(b.service,'fr')||a.label.localeCompare(b.label,'fr'));
 }
 const feedbackChannel=v=>['irl','in real life','en presentiel','presentiel','irl (in real life)','irl (en presentiel)'].includes(normalized(v))?'IRL (en présentiel)':v;
 export function feedbackKey(v){return [v.date,normalized(feedbackChannel(v.channel)),serviceLabelKey(v.service),normalized(v.theme),normalized(v.summary),normalized(v.reference)].join('|');}
@@ -276,8 +298,10 @@ function normalizeRound(doc,v,today,prior){
   if(checks.length>MAX_OBSERVATION_CRITERIA||!unique(checks.map(c=>normalized(c.label)))||checks.length&&!gridId)fail('Grille de contrôle invalide.');
   validateServiceChecks(gridId,checks,previous);
   const observed=checks.some(c=>c.result!=='Non observé');
+  const subject=gridId?observationSubject(doc,p.gridScope,p.gridEmployeeId,previous?.gridScope,previous?.gridEmployeeId,{required:status==='Clôturée'&&(observed||!!p.gridEmployeeId)}):{scope:'',employeeId:''};
+  if(!gridId&&p.gridEmployeeId)fail('Sélectionnez une grille pour attribuer son résultat à un salarié.');
   if(status==='Clôturée'&&(!kind||!details&&!action&&!observed))fail('Pour clôturer, précisez le service, la nature et un constat, une action ou un critère observé pour chaque point.');
-  return {id,service:unit,job:str(p.job,'métier',120,false),kind,time,details,action,status:choice(p.status||'À suivre',ROUND_POINT_STATUS,'suivi du point'),employeeIds,otherActors:str(p.otherActors,'autres intervenants',300,false),owner:str(p.owner,'responsable du suivi',150,false),due:day(p.due,'échéance',{optional:true}),gridId,checks};
+  return {id,service:unit,job:str(p.job,'métier',120,false),kind,time,details,action,status:choice(p.status||'À suivre',ROUND_POINT_STATUS,'suivi du point'),employeeIds,gridEmployeeId:subject.employeeId,gridScope:subject.scope,otherActors:str(p.otherActors,'autres intervenants',300,false),owner:str(p.owner,'responsable du suivi',150,false),due:day(p.due,'échéance',{optional:true}),gridId,checks};
  });
  if(!unique(points.map(p=>p.id)))fail('Deux points de ronde ont le même identifiant.');
  if(status==='Clôturée'&&!points.length)fail('Ajoutez au moins un point avant de clôturer la ronde.');
@@ -312,7 +336,10 @@ function clean(doc,k,v,today,prior){
   const gridId=str(v.gridId,'grille',150,false);
   if(gridId&&!gridList(doc).some(g=>g.id===gridId)&&prior?.gridId!==gridId)fail('Grille introuvable.');
   validateServiceChecks(gridId,checks,prior);
-  return {date:day(v.date,'observation',{max:today}),type:choice(v.type,OBS_TYPES,'type'),service:service(v.service),job:str(v.job,'métier',120,false),title:str(v.title,'objet',180),notes:text(v.notes,'constat factuel',2500,false),gridId,checks,facts,recordId:ref(doc.records||[],v.recordId,'formation liée')};
+  const subject=observationSubject(doc,v.observationScope,v.employeeId,prior?.observationScope,prior?.employeeId);
+  const recordId=ref(doc.records||[],v.recordId,'formation liée');
+  if(subject.employeeId&&recordId&&(doc.records||[]).find(r=>r.id===recordId)?.employeeId!==subject.employeeId)fail('La formation individuelle liée doit appartenir au salarié observé.');
+  return {employeeId:subject.employeeId,observationScope:subject.scope,date:day(v.date,'observation',{max:today}),type:choice(v.type,OBS_TYPES,'type'),service:service(v.service),job:str(v.job,'métier',120,false),title:str(v.title,'objet',180),notes:text(v.notes,'constat factuel',2500,false),gridId,checks,facts,recordId};
  }
  if(k==='anomalies'){
   const sourceKind=choice(v.sourceKind||'direct',['direct','observations','feedback','interviews'],'origine'),sourceId=sourceKind==='direct'?'':ref(items(doc,sourceKind),v.sourceId,'origine',false);
@@ -430,4 +457,30 @@ export function applyOperationalCommand(doc,input,actor,today,stamp,official=[])
  for(const k of OPS_COLLECTIONS)if((ops[k]||[]).length>10000)fail('Limite du registre atteinte. Contactez l’administrateur.');
  if(JSON.stringify(ops).length>8*1024*1024)fail('Capacité du registre dépassée.');
  return result;
+}
+
+export function managerObservationProjection(doc,ids,actorId){
+ const result=[];
+ for(const o of items(doc,'observations').filter(completedObservation)){
+  if(!isMultiRound(o)&&o.employeeId&&ids.has(o.employeeId)&&o.checks?.length){
+   const editable=o.managerCreated===true&&o.createdBy===actorId&&!(o.facts||[]).length&&!o.recordId;
+   result.push({id:o.id,employeeId:o.employeeId,date:o.date,service:o.service,job:o.job,gridId:o.gridId,checks:o.checks.map(({label,result,comment})=>({label,result,comment})),title:'Observation individuelle',notes:editable?o.notes||'':'',editable});
+  }
+  for(const p of o.points||[])if(p.gridEmployeeId&&ids.has(p.gridEmployeeId)&&p.checks?.length)result.push({id:o.id+'_'+p.id,employeeId:p.gridEmployeeId,date:o.date,service:p.service,job:p.job,gridId:p.gridId,checks:p.checks.map(({label,result,comment})=>({label,result,comment})),title:'Grille individuelle de ronde',editable:false});
+ }
+ return result.sort((a,b)=>b.date.localeCompare(a.date));
+}
+// Exclusively used after a server-side employee scope check.
+export function applyManagerObservation(doc,input,actor,employee,today,stamp){
+ if(actor.role!=='manager'||input.action!=='manager-observation-save'||!employee||input.employeeId!==employee.id)fail('Observation non autorisée.',403);
+ const ops=(doc.academyData??={}).operations??={},list=ops.observations??=[];
+ const prior=input.id?list.find(o=>o.id===input.id):null;
+ if(input.id&&(!prior||prior.employeeId!==employee.id||prior.createdBy!==actor.id||prior.managerCreated!==true||isMultiRound(prior)||prior.facts?.length||prior.recordId))fail('Cette observation ne peut pas être modifiée par votre compte.',403);
+ const v=input.value||{},unit=prior?.service||employee.service||'Non affecté',recommended=recommendedObservationGrid(unit);
+ if(!SERVICE_OBSERVATION_GRIDS.some(g=>g.id===v.gridId)||v.gridId!==recommended&&v.gridId!=='preset-service-common'&&v.gridId!==prior?.gridId)fail('Choisissez la grille du service ou la grille commune.');
+ const value=clean(doc,'observations',{employeeId:employee.id,observationScope:'individual',date:v.date,type:'Grille métier',service:unit,job:prior?.job||employee.poste||'',title:'Observation individuelle · '+(employee.poste||unit),notes:v.notes,gridId:v.gridId,checks:v.checks,facts:[],recordId:''},today,prior);
+ if(!value.checks.some(c=>c.result!=='Non observé'))fail('Renseignez au moins un critère observé.');
+ const update={...value,managerCreated:true,updatedAt:stamp.at,updatedBy:actor.id,updatedByName:actor.name||''};
+ if(prior)Object.assign(prior,update);else list.push({id:stamp.id,createdAt:stamp.at,createdBy:actor.id,createdByName:actor.name||'',...update});
+ if(list.length>10000||JSON.stringify(ops).length>8*1024*1024)fail('Capacité du registre dépassée.');
 }

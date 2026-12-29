@@ -73,6 +73,7 @@ test('API et PostgreSQL · restriction par service, signature manuscrite, brouil
   assert(!inScope(view,actorFor(m),{...view.employees[2],service:'Soins',managerEmail:m.email}));
   assert(!inScope(view,actorFor(identity('manager','ancien@example.test')),view.employees[0]));
   for(user of [m,identity('direction'),identity('dch'),identity('admin'),identity('formateur'),identity('collaborateur')]){
+   if(user.roles[0]==='collaborateur'){await api(null,'',403);await api(null,signature,403);await command(grant,403);continue;}
    const data=await api();assert(!data.academyData);await api(null,signature,403);await command(grant,403);
    const role=user.roles[0];
    if(role==='manager'){

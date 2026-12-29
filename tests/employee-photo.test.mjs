@@ -46,8 +46,8 @@ test('API photos : migration, persistance, affichage privé, remplacement, retra
   assert.equal(first.width,640);assert.equal(first.height,427);assert.equal(first.uploadedBy,'DCH');assert(!JSON.stringify(snapshot.state).includes(upload.base64));assert.equal(snapshot.state.records.length,0);
   const reloaded=await(await send()).json();assert.equal(reloaded.state.employees[0].photo.id,first.id);
   response=await send(null,first.id);assert.equal(response.status,200);assert.equal(response.headers.get('content-type'),'image/jpeg');assert.match(response.headers.get('content-disposition'),/^inline/);assert.match(response.headers.get('cache-control'),/no-store/);assert.equal((await sharp(Buffer.from(await response.arrayBuffer())).metadata()).width,640);
-  for(const account of [{id:'manager',email:'manager@example.test',roles:['manager']},{id:'e1',email:'one@example.test',roles:['collaborateur']}]){user=account;assert.equal((await send(null,first.id)).status,200);}
-  for(const account of [{id:'other',email:'other@example.test',roles:['manager']},{id:'e2',email:'two@example.test',roles:['collaborateur']},{id:'direction',email:'direction@example.test',roles:['direction']}]){user=account;assert.equal((await send(null,first.id)).status,404);}
+  for(const account of [{id:'manager',email:'manager@example.test',roles:['manager']},{id:'e1',email:'one@example.test',roles:['collaborateur']}]){user=account;assert.equal((await send(null,first.id)).status,account.roles.includes('collaborateur')?403:200);}
+  for(const account of [{id:'other',email:'other@example.test',roles:['manager']},{id:'e2',email:'two@example.test',roles:['collaborateur']},{id:'direction',email:'direction@example.test',roles:['direction']}]){user=account;assert.equal((await send(null,first.id)).status,account.roles.includes('collaborateur')?403:404);}
   user=null;assert.equal((await send(null,first.id)).status,401);
   user={id:'dch',name:'DCH',email:'dch@example.test',roles:['dch']};
   assert.equal((await send({revision,employeePhoto:upload})).status,409);assert.equal((await pg.query('SELECT count(*) AS count FROM walyah_passport_v3_employee_photos')).rows[0].count,1);

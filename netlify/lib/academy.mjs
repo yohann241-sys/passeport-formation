@@ -1,7 +1,8 @@
 import {deleteTrainingSession} from './session-deletion.mjs';
 import {cancelTrainingRecord} from './record-cancellation.mjs';
 import {attendanceCorrection} from './attendance-corrections.mjs';
-import {applyOperationalCommand} from '../../shared/operations.mjs';
+import {inScope} from './scope.mjs';
+import {applyManagerObservation,applyOperationalCommand} from '../../shared/operations.mjs';
 import {updateMeeting} from './meetings.mjs';
 import {randomUUID} from 'node:crypto';
 import {applyOperations,official,validateDocument} from './domain.mjs';
@@ -39,6 +40,14 @@ export function archiveChangedSignatures(doc){
  for(const mark of marks)if(!mark.archivedAt&&!valid.has(mark.id))mark.archivedAt=new Date().toISOString();
 }
 export async function academyCommand(client,current,input,actor){
+ if(actor.role==='manager'&&input?.action==='manager-observation-save'){
+  const next=structuredClone(current),employee=next.employees.find(e=>e.id===input.employeeId);
+  if(!inScope(next,actor,employee))fail('Ce salarié ne fait pas partie de votre périmètre.',403);
+  const at=new Date().toISOString(),stamp={id:randomUUID(),at,by:actor.id},today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville'}).format(new Date());
+  applyManagerObservation(next,input,actor,employee,today,stamp);
+  next.audit=[...next.audit,{id:stamp.id,at,actorId:actor.id,text:'Observation individuelle · Manager'}].slice(-500);
+  return validateDocument(next);
+ }
  if(!actor.academy||actor.role!=='admin')fail('Accès réservé à l’Académie.',403);
  let next=structuredClone(current);
  const data=next.academyData??={};

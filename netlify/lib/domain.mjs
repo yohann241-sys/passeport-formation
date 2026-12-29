@@ -3,6 +3,7 @@ import {unapprovedPlanningCollisions} from '../../shared/planning-overrides.mjs'
 import {createNotifications,appendReminders,dismissedNotifications} from './notifications.mjs';
 import {validateProtocol} from '../../shared/training-protocol.mjs';
 import {createHash} from 'node:crypto';
+import {managerObservationProjection} from '../../shared/operations.mjs';
 import {inScope,managersFor} from './scope.mjs';
 import {validateAssessmentGrids} from '../../shared/assessment-grid.mjs';
 import {addGroupTrainings} from '../../shared/group-training.mjs';
@@ -58,7 +59,7 @@ export function visibleDocument(doc,actor){
  const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));
  const pmsReviews=(doc.pmsReviews||[]).filter(r=>ids.has(r.employeeId)&&(actor.role!=='collaborateur'||r.status==='Validé'));
  channel.notifications=channel.notifications.filter(n=>n.view==='employees'?ids.has(n.targetId):n.view==='pms'?pmsReviews.some(r=>r.id===n.targetId):['records','evaluations','certificates'].includes(n.view)?records.some(r=>r.id===n.targetId):n.view==='planning'?sessionIds.has(n.targetId):n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));
- return appendReminders({...emptyDocument(),...channel,pmsReviews:structuredClone(pmsReviews),employees:structuredClone(actor.role==='manager'?employees.map(({birthDate,contractType,endDate,civilite,...e})=>e):employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id)).map(({manualParticipants,...s})=>s)),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}},doc,actor,today());
+ return appendReminders({...emptyDocument(),...channel,...(actor.role==='manager'?{managerObservations:managerObservationProjection(doc,ids,actor.id)}:{}),pmsReviews:structuredClone(pmsReviews),employees:structuredClone(actor.role==='manager'?employees.map(({birthDate,contractType,endDate,civilite,...e})=>e):employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id)).map(({manualParticipants,...s})=>s)),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}},doc,actor,today());
 }
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const lastDate=s=>s?.occurrences?.map(o=>o.date).sort().at(-1)||'';

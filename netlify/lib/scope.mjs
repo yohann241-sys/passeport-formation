@@ -4,10 +4,12 @@ export function managersFor(doc,e){
  if(!e)return [];
  const grants=doc.academyData?.grants||[];
  const service=grants.find(g=>g.key===serviceLabelKey(e.service));
- if(service&&!service.includeIndividual)return service.emails;
+ const personal=doc.academyData?.managerEmployeeGrants||[],serviceEmails=(service?.emails||[]).filter(email=>!personal.some(g=>g.email===email));
+ const explicit=personal.filter(g=>g.employeeIds.includes(e.id)).map(g=>g.email);
+ if(service&&!service.includeIndividual)return [...new Set([...serviceEmails,...explicit])];
  const address=lower(e.managerEmail);
  // Une affectation explicite remplace les anciens rattachements individuels.
- const assigned=service?.emails||[];
+ const assigned=[...new Set([...serviceEmails,...explicit])];
  return address&&!doc.academyData?.managedEmails?.includes(address)&&!grants.some(g=>g.emails.includes(address))?[...assigned,address]:assigned;
 }
 export function inScope(doc,actor,e){
