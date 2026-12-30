@@ -70,3 +70,11 @@ test('API transactionnelle : la DCH et un admin ordinaire ne peuvent pas modifie
   }
  }finally{await pg.close();}
 });
+
+test('Périmètre PMS de l’administration : salariés autorisés identifiés même sans bilan',()=>{
+ const d=fixture();d.employees[0].managerEmail=identities.admin.email;
+ const adminView=visibleDocument(d,actor('admin'));assert.deepEqual(adminView.pmsEmployeeIds,['a']);
+ assert.equal(adminView.employees.length,2);assert.equal(adminView.pmsReviews.length,0);
+ assert(!('pmsEmployeeIds' in visibleDocument(d,actor('direction'))));
+ assert.deepEqual(visibleDocument(d,actor('trainer')).pmsEmployeeIds,[]);
+});

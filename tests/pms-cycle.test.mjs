@@ -149,3 +149,20 @@ test('Tous les référentiels existants sont disponibles en notation individuell
   assert.equal(rows.filter(r=>r.critical).length,grid.details.filter(r=>r.critical).length);
  }
 });
+
+test('Caisse principale : collecte et rapprochement des recettes de tous les agents, sans grille de guichet',()=>{
+ for(const e of [{service:'Caisse'},{service:'Finance',poste:'Caissière principale'},{service:'Finance',poste:'Caissière'},{service:'Caisse centrale'}]){
+  const c=newPmsCycle(e);assert.equal(c.gridId,'pms-caisse-principale');
+  const métier=c.criteria.filter(row=>row.axis==='metier');
+  assert.equal(métier.length,41);
+  assert(métier.some(row=>row.label==='Réception des recettes'&&row.detail.includes('chaque agent d’accueil et de facturation')&&row.critical));
+  assert(métier.some(row=>row.label==='Rapprochement global de la journée'));
+  assert(métier.some(row=>row.label==='État de clôture quotidienne'));
+  assert(!métier.some(row=>row.label==='Prise de rendez-vous'||row.label==='Orientation au G3'));
+ }
+ assert.equal(newPmsCycle({service:'G3',poste:'Agent accueil et facturation'}).gridId,'pms-front-g3');
+ let d=fixture();d.employees[0].service='Caisse';d.employees[0].poste='Caissière principale';
+ const r={...review(),metrics:[],performanceCycle:newPmsCycle(d.employees[0])};
+ d=change(d,manager,x=>x.pmsReviews.push(r));assert.equal(d.pmsReviews[0].performanceCycle.gridId,'pms-caisse-principale');
+ assert.throws(()=>change(d,manager,x=>{x.pmsReviews[0].performanceCycle=newPmsCycle('Accueil');}),{status:403});
+});
