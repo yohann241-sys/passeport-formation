@@ -53,7 +53,7 @@ test('PMS : soumission complète et validation DCH, accès manager en lecture se
 });
 test('PMS : scores validés figés, historique vérifié, réouverture DCH et notification',()=>{
  let d=approved(),r=d.pmsReviews[0];assert.equal(r.validatedBy,dch.name);assert.equal(r.snapshot.global,75);assert.equal(r.history.length,2);
- assert.equal(visibleDocument(d,employee).pmsReviews.length,1);assert(visibleDocument(d,employee).notifications.some(n=>n.title==='Bilan PMS validé'));
+ assert.equal(visibleDocument(d,employee).pmsReviews.length,1);assert.equal(visibleDocument(d,employee).notifications.length,0);
  assert.throws(()=>change(d,manager,n=>n.pmsReviews[0].metrics[0].actual=90),{status:403});
  assert.throws(()=>change(d,dch,n=>n.pmsReviews.splice(0,1)),{status:403});
  r.metrics[0].actual=100;assert.equal(pmsScore(r,d).performance,75);r.metrics[0].actual=60;
@@ -68,7 +68,7 @@ test('PMS : direction limitée aux agrégats validés et sauvegardes anciennes c
 test('API PMS : cycle complet et conflit de révision persistés dans Postgres',async()=>{
  const pg=new PGlite();try{
   await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
-  const client={query:(...a)=>pg.query(...a),release(){}};let identity={...dch,roles:['admin']};
+  const client={query:(...a)=>pg.query(...a),release(){}};let identity={...dch,roles:['dch']};
   const handler=createHandler({getUser:async()=>identity,getDatabase:()=>({pool:{connect:async()=>client}})});
   const request=body=>new Request('https://passeportcdl.netlify.app/api/passport',{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined});
   const load=async()=>(await handler(request())).json();

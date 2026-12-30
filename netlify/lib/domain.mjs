@@ -44,6 +44,21 @@ export function actorFor(user){
  if(!user||!role)fail('Ce compte ne possède pas de rôle autorisé pour le passeport.',403);
  return {id:user.id,email:lower(user.email),name:user.name||user.user_metadata?.full_name||user.userMetadata?.full_name||user.email,role,academy:isAcademy(user),readOnly:['manager','direction'].includes(role)};
 }
+// Le calendrier global appartient exclusivement à la DCH et à l'Académie super-admin.
+export const globalPlanning=actor=>actor.academy===true||actor.role==='dch';
+export function assignedTraining(doc,actor){
+ const email=lower(actor.email);
+ const employeeIds=new Set(doc.employees.filter(e=>inScope(doc,{...actor,role:'manager'},e)).map(e=>e.id));
+ const trainers=doc.academyData?.operations?.trainers||[];
+ const ownSessions=new Set(doc.sessions.filter(s=>{
+  if(actor.role!=='academie'||!email)return false;
+  if(lower(s.trainer)===email)return true;
+  const matched=trainers.filter(t=>lower(t.name)===lower(s.trainer));
+  return matched.length===1&&lower(matched[0].email)===email;
+ }).map(s=>s.id));
+ const records=doc.records.filter(r=>employeeIds.has(r.employeeId)||ownSessions.has(r.sessionId)||!!actor.id&&r.proposerId===actor.id&&!r.sessionId);
+ return {records,sessionIds:new Set([...ownSessions,...records.map(r=>r.sessionId).filter(Boolean)])};
+}
 export function visibleDocument(doc,actor){
  const channel=channelsFor(doc,actor),dismissed=dismissedNotifications(doc,actor);
  channel.notifications=channel.notifications.filter(n=>!dismissed.has(n.id));
@@ -52,14 +67,22 @@ export function visibleDocument(doc,actor){
   channel.messages=channel.messages.filter(m=>!reports.has(m.id));
   channel.notifications=channel.notifications.filter(n=>!reports.has(n.targetId));
  }
- if(actor.role==='direction'){channel.notifications=channel.notifications.filter(n=>n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));return {...emptyDocument(),...channel,analytics:summarizeDocument(doc,today(),official)};}
+ if(actor.role==='direction'){return {...emptyDocument(),...channel,analytics:{...summarizeDocument(doc,today(),official),calendar:doc.sessions.flatMap(s=>s.occurrences.map(o=>({date:o.date,start:o.start,end:o.end,courseId:s.courseId,title:[...official,...doc.courses].find(c=>c.id===s.courseId)?.title||s.courseId,status:s.status,participants:doc.records.filter(r=>r.sessionId===s.id&&r.decision!=='Refusée').length+(s.manualParticipants||[]).length}))).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))}};}
  const {academyData,notificationReads,notificationDismissals,...common}=doc;
- if(['admin','dch','academie'].includes(actor.role))return appendReminders({...structuredClone(common),...(actor.academy?{academyData:structuredClone(academyData||{})}:{}),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel},doc,actor,today());
+ if(globalPlanning(actor))return appendReminders({...structuredClone(common),audit:actor.academy?structuredClone(doc.audit||[]):[],...(actor.academy?{academyData:structuredClone(academyData||{})}:{}),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel},doc,actor,today());
+ if(['admin','academie'].includes(actor.role)){
+  const {records,sessionIds}=assignedTraining(doc,actor);
+  // Les fonctions RH existantes restent accessibles ; les parcours et séances d'autrui ne sont pas transmis.
+  return {...structuredClone(common),audit:[],legacyArchive:[],importReviews:[],records:structuredClone(records),
+   sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id)).map(({manualParticipants,...s})=>s)),
+   courses:structuredClone(doc.courses.filter(c=>!c.planningOnly||records.some(r=>r.courseId===c.id)||doc.sessions.some(s=>sessionIds.has(s.id)&&s.courseId===c.id))),
+   pmsReviews:actor.role==='academie'?[]:structuredClone((doc.pmsReviews||[]).filter(r=>inScope(doc,{...actor,role:'manager'},doc.employees.find(e=>e.id===r.employeeId)))),...channel};
+ }
  const employees=doc.employees.filter(e=>inScope(doc,actor,e));
  const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));
  const pmsReviews=(doc.pmsReviews||[]).filter(r=>ids.has(r.employeeId)&&(actor.role!=='collaborateur'||r.status==='Validé'));
  channel.notifications=channel.notifications.filter(n=>n.view==='employees'?ids.has(n.targetId):n.view==='pms'?pmsReviews.some(r=>r.id===n.targetId):['records','evaluations','certificates'].includes(n.view)?records.some(r=>r.id===n.targetId):n.view==='planning'?sessionIds.has(n.targetId):n.view==='messages'&&channel.messages.some(m=>m.id===n.targetId));
- return appendReminders({...emptyDocument(),...channel,...(actor.role==='manager'?{managerObservations:managerObservationProjection(doc,ids,actor.id)}:{}),pmsReviews:structuredClone(pmsReviews),employees:structuredClone(actor.role==='manager'?employees.map(({birthDate,contractType,endDate,civilite,...e})=>e):employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id)).map(({manualParticipants,...s})=>s)),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}},doc,actor,today());
+ return appendReminders({...emptyDocument(),...channel,...(actor.role==='manager'?{managerObservations:managerObservationProjection(doc,ids,actor.id)}:{}),pmsReviews:structuredClone(pmsReviews),employees:structuredClone(actor.role==='manager'?employees.map(({birthDate,contractType,endDate,civilite,...e})=>e):employees),records:structuredClone(records),sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id)).map(({manualParticipants,...s})=>s)),skills:structuredClone(doc.skills),courses:structuredClone(doc.courses.filter(c=>!c.planningOnly||records.some(r=>r.courseId===c.id))),settings:{organization:doc.settings.organization,issuer:doc.settings.issuer,city:doc.settings.city,signerTitle:doc.settings.signerTitle,signer:doc.settings.signer}},doc,actor,today());
 }
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Libreville',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const lastDate=s=>s?.occurrences?.map(o=>o.date).sort().at(-1)||'';
@@ -158,6 +181,7 @@ export function deleteEmployeeBatch(current,ids,actor){
 function authorize(op,current,next,actor){
  if(actor.canDelete===false&&op.before&&!op.after)fail('La suppression est désactivée pour votre compte.',403);
  const {collection,before:b,after:a}=op,privileged=['admin','dch','academie'].includes(actor.role);
+ if(collection==='settings'&&!actor.academy)fail('Identité de l’organisme réservée aux super administrateurs.',403);
  if(['messages','notifications'].includes(collection)){
   if(!a)fail('La suppression du canal interne est interdite.',403);
   if(b){
@@ -183,7 +207,7 @@ function authorize(op,current,next,actor){
   const forbidden=message=>fail(message,403);
   if(!['admin','dch','manager'].includes(actor.role))forbidden('La saisie PMS est réservée aux managers concernés, à l’administration et à la DCH.');
   const employee=current.employees.find(e=>e.id===(a||b)?.employeeId);
-  if(!employee)forbidden('Ce salarié ne relève pas de votre périmètre PMS.');
+  if(!employee||actor.role==='admin'&&!actor.academy&&!inScope(current,{...actor,role:'manager'},employee))forbidden('Ce salarié ne relève pas de votre périmètre PMS.');
   if(!a)forbidden('Un bilan PMS ne peut pas être supprimé.');
   if(actor.role==='manager'){
    if(!inScope(current,actor,employee)||!a.performanceCycle||b&&!b.performanceCycle)forbidden('Le manager peut uniquement renseigner les nouveaux cycles de son périmètre.');
@@ -214,18 +238,24 @@ function authorize(op,current,next,actor){
   return;
  }
  if(['collaborateur','direction'].includes(actor.role))fail('Ce compte possède un accès en consultation uniquement.',403);
+ if(collection==='sessions'&&!globalPlanning(actor))fail('Planification réservée à la DCH et aux super administrateurs.',403);
+ if(collection==='records'&&!globalPlanning(actor)){
+  const scope=assignedTraining(current,actor);
+  if(b&&!scope.records.some(r=>r.id===b.id)||a?.sessionId!==b?.sessionId&&a?.sessionId)fail('Ce parcours ou cette session ne relève pas de votre périmètre.',403);
+ }
  if(collection==='records'){
  const employee=next.employees.find(e=>e.id===(a||b)?.employeeId)||current.employees.find(e=>e.id===(a||b)?.employeeId);
  if(!privileged)fail('Ce salarié ne relève pas de votre périmètre.',403);
  if(!a)fail('Utilisez l’annulation du module dans le passeport individuel (Académie).',403);
  if(!equal(a.externalCertificate,b?.externalCertificate)||!equal(a.certificateHistory,b?.certificateHistory))fail('Utilisez l’ajout sécurisé pour modifier les certificats joints.',403);
  stampRequestDates(a,b,actor,today());
- if(!b){if(Object.values(a.attendance||{}).includes('Retiré'))fail('Utilisez la correction dédiée pour retirer un participant.');if(Object.keys(a.evaluations||{}).length)fail('Les évaluations doivent être saisies séparément après création du parcours.');a.evaluationHistory=[];a.proposer=actor.name;a.proposerRole=actor.role==='dch'?'DCH':actor.role==='academie'?'Académie':actor.role==='manager'?'Manager':'Administration';return}
+ if(!b){if(Object.values(a.attendance||{}).includes('Retiré'))fail('Utilisez la correction dédiée pour retirer un participant.');if(Object.keys(a.evaluations||{}).length)fail('Les évaluations doivent être saisies séparément après création du parcours.');a.evaluationHistory=[];a.proposer=actor.name;a.proposerId=actor.id;a.proposerRole=actor.role==='dch'?'DCH':actor.role==='academie'?'Académie':actor.role==='manager'?'Manager':'Administration';return}
  if(b.sessionId===a.sessionId){
   for(const [oid,old] of Object.entries(b.attendance||{})){
    if(old!==a.attendance?.[oid]&&(old==='Retiré'||a.attendance?.[oid]==='Retiré'||current.academyData?.signatures?.some(m=>!m.archivedAt&&m.recordId===b.id&&m.occurrenceId===oid)))fail('Utilisez la correction d’émargement réservée à l’Académie pour modifier cette présence.');
   }
  }
+ if(a.proposerId!==b.proposerId)fail('L’auteur de la demande est immuable.',403);
  if((a.parentRecordId||null)!==(b.parentRecordId||null))fail('Le cycle précédent est immuable.');
  if(a.employeeId!==b.employeeId||a.courseId!==b.courseId)fail('Le salarié et le module d’un parcours existant sont immuables.');
  const changed=Object.keys({...b,...a}).filter(k=>!equal(b[k],a[k]));

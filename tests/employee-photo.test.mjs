@@ -36,7 +36,7 @@ test('photos : métadonnées protégées et anciens dossiers sans photo compatib
 test('API photos : migration, persistance, affichage privé, remplacement, retrait et restauration',async()=>{
  const pg=new PGlite();try{
   for(const migration of ['20261028000100_passport_v3.sql','20261214000200_employee_photos.sql'])await pg.exec(await readFile(new URL('../netlify/database/migrations/'+migration,import.meta.url),'utf8'));
-  const client={query:(...args)=>pg.query(...args),release(){}};let user={id:'admin',name:'Administration',email:'admin@example.test',roles:['admin']};
+  const client={query:(...args)=>pg.query(...args),release(){}};let user={id:'admin',name:'Administration',email:'admin@example.test',roles:['academie']};
   const handler=createHandler({getUser:async()=>user,getDatabase:()=>({pool:{connect:async()=>client}})});
   const send=(body,photoId='')=>handler(new Request('https://passeportcdl.netlify.app/api/passport'+(photoId?'?photo='+encodeURIComponent(photoId):''),{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined}));
   let snapshot=await(await send()).json();let response=await send({revision:snapshot.revision,operations:[],restore:base()});assert.equal(response.status,200);snapshot=await response.json();
@@ -53,7 +53,7 @@ test('API photos : migration, persistance, affichage privé, remplacement, retra
   assert.equal((await send({revision,employeePhoto:upload})).status,409);assert.equal((await pg.query('SELECT count(*) AS count FROM walyah_passport_v3_employee_photos')).rows[0].count,1);
   response=await send({revision:snapshot.revision,employeePhoto:payload(await make('webp','#234b87'),'image/webp')});assert.equal(response.status,200);snapshot=await response.json();const replacement=snapshot.state.employees[0].photo;assert.notEqual(replacement.id,first.id);assert.equal((await send(null,first.id)).status,404);assert.equal((await send(null,replacement.id)).status,200);
   response=await send({revision:snapshot.revision,employeePhoto:{action:'remove',employeeId:'e1'}});assert.equal(response.status,200);snapshot=await response.json();assert.equal(snapshot.state.employees[0].photo,undefined);assert.equal((await send(null,replacement.id)).status,404);
-  user={id:'admin',name:'Administration',email:'admin@example.test',roles:['admin']};response=await send({revision:snapshot.revision,operations:[],restore:backup});assert.equal(response.status,200);snapshot=await response.json();assert.equal((await send(null,first.id)).status,200);
+  user={id:'admin',name:'Administration',email:'admin@example.test',roles:['academie']};response=await send({revision:snapshot.revision,operations:[],restore:backup});assert.equal(response.status,200);snapshot=await response.json();assert.equal((await send(null,first.id)).status,200);
   response=await send({revision:snapshot.revision,deleteEmployeeIds:['e1']});assert.equal(response.status,200);snapshot=await response.json();assert.equal((await send(null,first.id)).status,404);
   const manager=visibleDocument(backup,{...actor,role:'manager',email:'other@example.test'});assert(!manager.employees.some(employee=>employee.photo?.id===first.id));assert.equal(visibleDocument(backup,{...actor,role:'direction'}).employees.length,0);
   assert.equal((await pg.query('SELECT count(*) AS count FROM walyah_passport_v3_employee_photos')).rows[0].count,2);

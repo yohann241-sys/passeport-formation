@@ -79,7 +79,7 @@ test('droits : reprise et correction réservées aux rôles habilités, origine 
 test('API : demande antérieure, reprise de groupe et correction de dates atomiques dans Postgres',async()=>{
  const pg=new PGlite();try{
   await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
-  const client={query:(...a)=>pg.query(...a),release(){}};let identity={...admin,roles:['admin']};
+  const client={query:(...a)=>pg.query(...a),release(){}};let identity={...admin,roles:['academie']};
   const handler=createHandler({getUser:async()=>identity,getDatabase:()=>({pool:{connect:async()=>client}})});
   const request=body=>new Request('https://passeportcdl.netlify.app/api/passport',{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined});
   const send=body=>handler(request(body));let response=await send();let snap=await response.json();

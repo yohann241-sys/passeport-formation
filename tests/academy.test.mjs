@@ -84,7 +84,7 @@ test('API et PostgreSQL · restriction par service, signature manuscrite, brouil
    }else assert(!JSON.stringify(data).includes('Tutorat'));
    if(['manager','direction'].includes(role))for(const mutation of [{restore:fixture()},{deleteEmployeeIds:['e0']},{operations:[{collection:'employees',id:'e0',before:saved.employees[0],after:null}]},{employeePhoto:{}},{groupImport:{}}])await api(mutation,'',403);
   }
-  user=identity('admin');
+  user=identity('Académie');
   const forged=fixture();forged.academyData={grants:[]};await api({restore:forged});
   user=identity('Académie');const after=await api();assert.equal(after.academyData.sent.length,2);assert.equal(after.academyData.grants.length,1);
   assert(!sheets(after,official)[0].rows[0].signature);

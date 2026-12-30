@@ -40,7 +40,7 @@ test('suppression : droits vérifiés côté serveur et sélections invalides ou
 test('API : suppression transactionnelle DCH, protection des droits, conflits et sauvegarde de la version antérieure',async()=>{
  const pg=new PGlite();try{
   await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
-  const client={query:(...args)=>pg.query(...args),release(){}};let identity={...admin,roles:['admin']};
+  const client={query:(...args)=>pg.query(...args),release(){}};let identity={...admin,roles:['academie']};
   const handler=createHandler({getUser:async()=>identity,getDatabase:()=>({pool:{connect:async()=>client}})});
   const request=body=>new Request('https://passeportcdl.netlify.app/api/passport',{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined});
   const send=body=>handler(request(body));const load=async()=>(await send()).json();
@@ -52,6 +52,6 @@ test('API : suppression transactionnelle DCH, protection des droits, conflits et
   assert.equal((await send({revision:snapshot.revision,deleteEmployeeIds:['e2']})).status,409);
   const archived=await pg.query('SELECT document FROM walyah_passport_v3_versions WHERE revision=$1',[snapshot.revision]);assert.equal(archived.rows[0].document.employees.length,3);assert.equal(archived.rows[0].document.pmsReviews.length,2);
   const audit=await pg.query('SELECT actor_role,changed_ids FROM walyah_passport_v3_audit ORDER BY revision DESC LIMIT 1');assert.equal(audit.rows[0].actor_role,'dch');assert.equal(audit.rows[0].changed_ids.length,2);
-  identity={...admin,roles:['admin']};const restored=await send({revision:deleted.revision,operations:[],restore:archived.rows[0].document});assert.equal(restored.status,200);assert.equal((await restored.json()).state.employees.length,3);
+  identity={...admin,roles:['academie']};const restored=await send({revision:deleted.revision,operations:[],restore:archived.rows[0].document});assert.equal(restored.status,200);assert.equal((await restored.json()).state.employees.length,3);
  }finally{await pg.close();}
 });
