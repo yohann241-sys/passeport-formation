@@ -12,7 +12,7 @@ import {processImportReview,validateImportReviews} from '../../shared/import-rev
 import {validateTrainingHistory,addHistoricalTraining,changeSessionDates,stampRequestDates} from '../../shared/training-history.mjs';
 import { removeEmployeeBatch } from '../../shared/employee-delete.mjs';
 import { validatePms, pmsScore } from '../../shared/pms.mjs';
-import {newPmsCycle} from '../../shared/pms-cycle.mjs';
+import {pmsGridChoices} from '../../shared/pms-cycle.mjs';
 import { randomUUID } from 'node:crypto';
 import { summarizeDocument } from '../../shared/insights.mjs';
 import { channelsFor, canReadMessage, canReadNotification } from '../../shared/channels.mjs';
@@ -216,8 +216,8 @@ function authorize(op,current,next,actor){
    const allowed=['id','employeeId','periodStart','periodEnd','status','trainingWeight','metrics','comments','reviewNote','performanceCycle','history','updatedBy','updatedAt','actorId','validatedBy','validatedAt','snapshot'];
    if(Object.keys(a).some(k=>!allowed.includes(k)))forbidden('Champ PMS non autorisé.');
   }
-  if(!b&&a.performanceCycle&&a.performanceCycle.gridId!==newPmsCycle(employee.service).gridId)forbidden('Référentiel incompatible avec le service.');
-  if(b?.performanceCycle&&(!a.performanceCycle||a.performanceCycle.gridId!==b.performanceCycle.gridId))forbidden('Le référentiel du bilan est immuable.');
+  if(!b&&a.performanceCycle&&(a.performanceCycle.version!==3||!pmsGridChoices(employee).some(g=>g.id===a.performanceCycle.gridId)))forbidden('Référentiel incompatible avec le service.');
+  if(b?.performanceCycle&&(!a.performanceCycle||a.performanceCycle.gridId!==b.performanceCycle.gridId||a.performanceCycle.version!==b.performanceCycle.version))forbidden('Le référentiel du bilan est immuable.');
   if(b&&!b.performanceCycle&&a.performanceCycle)forbidden('Les anciens bilans gardent leur méthodologie historique.');
   if(b&&a.employeeId!==b.employeeId)forbidden('Le salarié du bilan PMS est immuable.');
   if(!b&&a.status!=='Brouillon')forbidden('Créez d’abord un brouillon PMS.');
