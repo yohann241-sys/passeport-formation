@@ -492,3 +492,19 @@ test('Fiches G1/G3 : critères métier distincts, preuve, calcul, plan et choix 
  assert.match(g3,/Résultat global de la fiche/);assert.match(g3,/Tâche non confiée/);assert.match(g3,/Points forts/);assert.match(g3,/Prochain point/);assert.match(g3,/Commentaire du collaborateur/);
  assert.equal(run("pmsCanValidate()"),false);
 });
+
+test('PMS : tous les salariés d’un service y compris ceux qui n’ont pas encore de bilan',async()=>{
+ const ctx=await interfaceContext(),run=x=>vm.runInContext(x,ctx);
+ run(`authUser={id:'m',role:'manager',readOnly:true};state=blankState();
+ state.employees=[{id:'a',nom:'ALPHA',prenom:'Test',matricule:'001',service:'G3',poste:'Agent accueil',skills:[]},{id:'b',nom:'BETA',prenom:'Test',matricule:'002',service:' g3 ',poste:'Agent accueil',skills:[]},{id:'c',nom:'GAMMA',prenom:'Test',matricule:'003',service:'G1',skills:[]},{id:'d',nom:'DELTA',prenom:'Test',matricule:'004',service:'',skills:[]}];
+ state.pmsReviews=[{id:'r1',employeeId:'a',periodStart:'2026-12-01',periodEnd:'2026-12-20',status:'Brouillon',trainingWeight:null,metrics:[],comments:'',reviewNote:'',performanceCycle:WalyahExperience.newPmsCycle(state.employees[0])}];`);
+ let html=run('pmsView()');assert.match(html,/Collaborateurs par service/);assert.match(html,/ALPHA/);assert.match(html,/BETA/);assert.match(html,/GAMMA/);assert.match(html,/DELTA/);
+ run("filters.pmsService='G3';filters.pmsStatus='Validé';");
+ html=run('pmsView()');assert.match(html,/ALPHA/);assert.match(html,/BETA/);assert.doesNotMatch(html,/GAMMA|DELTA/);assert.match(html,/Reprendre le brouillon/);assert.match(html,/Aucun bilan/);assert.match(html,/data-employee="b"/);assert.match(html,/#pms\/employee:a/);assert.equal(run('pmsRows().length'),0);
+ html=run("pmsView('employee:a')");assert.match(html,/ALPHA/);assert.match(html,/#pms\/r1/);assert.doesNotMatch(html,/BETA|GAMMA/);
+ assert.match(run("pmsView('employee:absent')"),/ne fait pas partie de votre périmètre/);
+ run("filters.pmsService='__pms_unassigned__'");html=run('pmsView()');assert.match(html,/DELTA/);assert.doesNotMatch(html,/ALPHA|BETA|GAMMA/);
+ run("authUser={role:'admin',academy:false};state.pmsEmployeeIds=['a'];filters.pmsService='';filters.pmsStatus='';");
+ html=run('pmsView()');assert.match(html,/ALPHA/);assert.doesNotMatch(html,/BETA|GAMMA|DELTA/);assert.match(run("pmsView('employee:b')"),/ne fait pas partie de votre périmètre/);
+ run("authUser={role:'direction'};");assert.doesNotMatch(run('pmsView()'),/ALPHA|BETA|GAMMA|DELTA|Collaborateurs par service/);
+});

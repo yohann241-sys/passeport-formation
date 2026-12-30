@@ -50,7 +50,37 @@ const specific={
   ['Information sur l’attente','Communiquer les informations vérifiées']
  ])
 };
-const labels={'pms-front-general':'Accueil et facturation · transversal','pms-front-g1':'Pôle G1 · Accueil, médecine spécialisée et rendez-vous','pms-front-g3':'Pôle G3 · Accueil et facturation, laboratoire et médecine générale'};
+// La Caisse CDL est la caisse principale de collecte et consolidation des
+// recettes des agents d'accueil et facturation, pas un guichet d'accueil.
+const caisseMain=[
+ ...rows('Métier · Collecte quotidienne des recettes','caisse-collecte',[
+  ['Suivi des remises attendues','Identifie les agents et points d’encaissement dont les recettes sont à collecter pour la journée.'],
+  ['Réception des recettes','Recueille les recettes de chaque agent d’accueil et de facturation selon le circuit et les horaires convenus.',true],
+  ['Identification des remises','Rattache chaque remise à l’agent, au point d’encaissement et à la journée concernés.',true],
+  ['Justificatifs de remise','Vérifie la présence des états de caisse et justificatifs requis, et signale les pièces manquantes.',true],
+  ['Comptage et contrôle à réception','Vérifie les montants remis selon les modalités de contrôle en vigueur, sans valider de montant non contrôlé.',true],
+  ['Remises manquantes ou tardives','Identifie les remises non reçues, trace les relances et remonte les situations non résolues.']
+ ]),
+ ...rows('Métier · Rapprochement et fiabilité','caisse-controle',[
+  ['Distinction des modes de règlement','Distingue les espèces et les autres modes de paiement effectivement utilisés et leurs justificatifs.'],
+  ['Rapprochement par agent','Compare les recettes reçues et les états d’encaissement de chaque agent, en tenant compte des corrections autorisées.',true],
+  ['Cohérence des pièces','Repère les justificatifs incohérents, doublons ou montants non expliqués et sollicite le contrôle requis.'],
+  ['Rapprochement global de la journée','Consolide les recettes de tous les agents, par mode de règlement, et vérifie la cohérence des totaux.',true],
+  ['Écarts de caisse','Identifie et documente les différences entre montants attendus et remises reçues sans les masquer ni les compenser sans autorisation.',true],
+  ['Traitement des écarts','Informe le responsable ou interlocuteur finance habilité et suit la résolution des écarts selon la procédure.',true],
+  ['Traçabilité des corrections','Conserve les preuves des contrôles et des régularisations autorisées, sans modifier les justificatifs originaux en dehors du circuit.']
+ ]),
+ ...rows('Métier · Sécurisation et clôture','caisse-cloture',[
+  ['Sécurisation des recettes','Applique les règles de sécurisation, d’accès et de conservation des fonds prévues par le CDL.',true],
+  ['Remise des fonds','Transmet les recettes consolidées au destinataire habilité selon le circuit en vigueur et conserve la preuve de remise.',true],
+  ['État de clôture quotidienne','Établit un état lisible des remises par agent, des totaux et des écarts ou remises restant à vérifier.',true],
+  ['Respect des délais de clôture','Finalise les contrôles et la transmission dans les délais prévus ou signale un retard motivé.'],
+  ['Archivage des justificatifs','Classe les états de caisse et preuves de remise selon les règles de conservation et de confidentialité.'],
+  ['Coordination avec accueil et facturation','Communique clairement aux agents les éléments à corriger, sans confusion entre collecte et encaissement au guichet.'],
+  ['Continuité et transmission','Transmet au responsable ou relais habilité les opérations restant ouvertes et les anomalies non résolues.']
+ ])
+];
+const labels={'pms-caisse-principale':'Caisse · Caissière principale (collecte des recettes)','pms-front-general':'Accueil et facturation · transversal','pms-front-g1':'Pôle G1 · Accueil, médecine spécialisée et rendez-vous','pms-front-g3':'Pôle G3 · Accueil et facturation, laboratoire et médecine générale'};
 const norm=v=>serviceLabelKey(v).replace(/[’']/g,' ');
 const hasFront=v=>/\b(accueil|facturation|facturier|admissions?|receptionniste)\b/.test(v);
 // Le pôle G1/G3 seul peut aussi désigner des soins/hospitalisation. Ne jamais
@@ -58,6 +88,10 @@ const hasFront=v=>/\b(accueil|facturation|facturier|admissions?|receptionniste)\
 export function pmsGridChoices(employee){
  const e=typeof employee==='string'?{service:employee}:employee||{},service=norm(e.service),job=norm(e.poste),department=norm(e.department);
  const native=recommendedObservationGrid(e.service)||'preset-service-common';
+ const caisseService=/^(service (de la )?)?caisse( principale| centrale)?$|^cashier$/.test(service);
+ const caisseJob=/\b(caissiere?|caissier)\b|\b(responsable|chef|gestionnaire) (de la |de )?caisse\b|\bcaisse (principale|centrale)\b/.test(job)||job==='caisse';
+ if(caisseService||caisseJob)return [{id:'pms-caisse-principale',label:labels['pms-caisse-principale']}];
+
  const callcenter=native==='preset-service-call-center'||/centre d appels|call.center/.test(job);
  if(callcenter)return [{id:'preset-service-call-center',label:'Observation · Call Center'}];
  const technicalJob=/\b(infirmi|sage.femme|biologiste|brancardier|securite|entretien|preleve)\w*|\bmedecins?\b|\btechnicien.*(laboratoire|imagerie|radiologie|biomedical)/.test(job);
@@ -88,7 +122,11 @@ const valueRows=[
 ];
 export function individualPmsTemplate(gridId){
  let base;
- if(specific[gridId])base=[...frontCommon,...specific[gridId]];
+ if(gridId==='pms-caisse-principale'){
+  const common=SERVICE_OBSERVATION_GRIDS.find(g=>g.id==='preset-service-common');
+  base=[...common.details.map((d,i)=>({id:'ind-'+(i+1),axis:'metier',group:'Socle commun · '+d.group,label:d.label,detail:d.label,critical:d.critical})),...caisseMain];
+ }
+ else if(specific[gridId])base=[...frontCommon,...specific[gridId]];
  else if(gridId==='pms-front-general'){
   const grid=SERVICE_OBSERVATION_GRIDS.find(g=>g.id==='preset-service-admissions-facturation');
   base=[...frontCommon,...grid.details.slice(grid.commonCount).map((d,i)=>({id:'front-'+(i+1),axis:'metier',group:'3. '+d.group,label:d.label,detail:d.label,critical:d.critical}))];

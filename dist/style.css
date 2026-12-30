@@ -44,3 +44,10 @@ input[type="checkbox"][aria-invalid="true"]{outline:2px solid #b42332;outline-of
  .pms-print h2,.pms-print h3{break-after:avoid}
  .pms-print h1{font-size:20px}.pms-print h2{font-size:15px}.pms-print h3{font-size:12px}
 }
+
+/* PMS : repérage rapide des salariés par service. */
+.pms-service-group{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:#fff}
+.pms-service-group>summary{cursor:pointer;padding:14px 16px}
+.pms-service-group[open]>summary{border-bottom:1px solid var(--line)}
+.pms-roster td small{display:block;margin-top:4px}
+.pms-roster td .actions{flex-wrap:wrap}

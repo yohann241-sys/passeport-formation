@@ -283,7 +283,7 @@ document.addEventListener('click',ev=>{
   $('#main .toolbar input, #main .toolbar select')?.focus();
  }
 });
-const workspaceFilterKeys={catalogue:['catalogue','group','priority'],planning:['planningEmployee','planningCourse'],employees:['employees','service','unassignedService'],evaluations:['evaluations','evalService','evalCourse','evalStatus'],certificates:['certificate']};
+const workspaceFilterKeys={catalogue:['catalogue','group','priority'],planning:['planningEmployee','planningCourse'],employees:['employees','service','unassignedService'],evaluations:['evaluations','evalService','evalCourse','evalStatus'],certificates:['certificate'],pms:['pmsService','pmsStatus','pmsStart','pmsEnd']};
 function filterReset(view){
  const keys=workspaceFilterKeys[view];
  return keys?.some(k=>filters[k])?'<button type="button" class="btn small" data-reset-list>Effacer les filtres</button>':'';

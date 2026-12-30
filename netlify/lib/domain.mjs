@@ -72,11 +72,12 @@ export function visibleDocument(doc,actor){
  if(globalPlanning(actor))return appendReminders({...structuredClone(common),audit:actor.academy?structuredClone(doc.audit||[]):[],...(actor.academy?{academyData:structuredClone(academyData||{})}:{}),pmsReviews:actor.role==='academie'?[]:structuredClone(doc.pmsReviews||[]),...channel},doc,actor,today());
  if(['admin','academie'].includes(actor.role)){
   const {records,sessionIds}=assignedTraining(doc,actor);
+  const pmsEmployeeIds=actor.role==='admin'?doc.employees.filter(e=>inScope(doc,{...actor,role:'manager'},e)).map(e=>e.id):[];
   // Les fonctions RH existantes restent accessibles ; les parcours et séances d'autrui ne sont pas transmis.
   return {...structuredClone(common),audit:[],legacyArchive:[],importReviews:[],records:structuredClone(records),
    sessions:structuredClone(doc.sessions.filter(s=>sessionIds.has(s.id)).map(({manualParticipants,...s})=>s)),
    courses:structuredClone(doc.courses.filter(c=>!c.planningOnly||records.some(r=>r.courseId===c.id)||doc.sessions.some(s=>sessionIds.has(s.id)&&s.courseId===c.id))),
-   pmsReviews:actor.role==='academie'?[]:structuredClone((doc.pmsReviews||[]).filter(r=>inScope(doc,{...actor,role:'manager'},doc.employees.find(e=>e.id===r.employeeId)))),...channel};
+   pmsEmployeeIds,pmsReviews:actor.role==='academie'?[]:structuredClone((doc.pmsReviews||[]).filter(r=>pmsEmployeeIds.includes(r.employeeId))),...channel};
  }
  const employees=doc.employees.filter(e=>inScope(doc,actor,e));
  const ids=new Set(employees.map(e=>e.id)),records=doc.records.filter(r=>ids.has(r.employeeId)),sessionIds=new Set(records.map(r=>r.sessionId));
