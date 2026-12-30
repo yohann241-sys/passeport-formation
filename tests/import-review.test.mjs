@@ -38,7 +38,8 @@ test('examen : aucun contournement des doublons existants, classement motivé et
 });
 test('examen : accès limité aux comptes autorisés et impossibilité de modifier la file par opération libre',()=>{
  const doc=save();for(const role of ['manager','collaborateur','direction']){const actor={...dch,role};assert.deepEqual(visibleDocument(doc,actor).importReviews,[]);assert.throws(()=>reviewTrainingImport(doc,{action:'save',name:'Test',source:source()},actor),{status:403});}
- for(const role of ['admin','dch','academie'])assert.equal(visibleDocument(doc,{...dch,role}).importReviews.length,1);
+ for(const role of ['admin','academie'])assert.equal(visibleDocument(doc,{...dch,role}).importReviews.length,0);
+ assert.equal(visibleDocument(doc,dch).importReviews.length,1);assert.equal(visibleDocument(doc,{...dch,role:'admin',academy:true}).importReviews.length,1);
  assert.throws(()=>applyOperations(doc,[{collection:'importReviews',id:doc.importReviews[0].id,before:doc.importReviews[0],after:null}],dch,'Effacement de la file'),/Collection non autorisée/);
 });
 test('examen : les anciennes sauvegardes restent valides, les sources et actions forgées sont refusées',()=>{
@@ -59,7 +60,7 @@ test('examen : compatibilité Sessions/Participants et conservation des numéros
 test('API examen : file persistante, refus atomiques, corrections, droits et historique après rechargement',async()=>{
  const pg=new PGlite();try{
   await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
-  const client={query:(...args)=>pg.query(...args),release(){}};let user={id:'admin',name:'Admin',email:'admin@example.test',roles:['admin']};
+  const client={query:(...args)=>pg.query(...args),release(){}};let user={id:'admin',name:'Admin',email:'admin@example.test',roles:['academie']};
   const handler=createHandler({getUser:async()=>user,getDatabase:()=>({pool:{connect:async()=>client}})});
   const send=body=>handler(new Request('https://passeportcdl.netlify.app/api/passport',{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined}));
   let snapshot=await(await send()).json();snapshot=await(await send({revision:snapshot.revision,operations:[],restore:base()})).json();

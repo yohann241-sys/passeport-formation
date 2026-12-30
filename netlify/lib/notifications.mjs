@@ -1,9 +1,10 @@
 import {opsData,trainingFollowups,finalAction,overdue,interviewCoverage,isMultiRound} from '../../shared/operations.mjs';
+import {canReceiveNotifications} from '../../shared/channels.mjs';
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {managersFor} from './scope.mjs';
 import {protocolDue,correctiveNeeded} from '../../shared/training-protocol.mjs';
-const roles=['admin','dch','academie'];
+const roles=['dch','academie'];
 const email=v=>String(v||'').trim().toLowerCase();
 const staff=(doc,e,personal=true)=>({roles,emails:[...new Set([...managersFor(doc,e),...(personal?[e?.email]:[])].filter(Boolean).map(email))]});
 const label=e=>[e?.prenom,e?.nom].filter(Boolean).join(' ');
@@ -73,7 +74,7 @@ export function extraNotificationOps(before,after){
 export function appendReminders(visible,doc,actor,today){
  const dismissed=dismissedNotifications(doc,actor);
  visible.notifications=visible.notifications.filter(n=>!dismissed.has(n.id));
- if(!['admin','dch','academie','manager'].includes(actor.role))return visible;
+ if(!canReceiveNotifications(actor)){visible.notifications=[];return visible;}
  const reads=new Map((doc.notificationReads||[]).map(x=>[x.id,x.readBy]));
  const sessions=new Map(visible.sessions.map(s=>[s.id,s])),employees=new Map(visible.employees.map(e=>[e.id,e]));
  const push=(r,date,kind,title)=>{
@@ -101,6 +102,7 @@ export function appendReminders(visible,doc,actor,today){
 export function readChannel(current,visible,actor,input){
  const fail=(msg,status=422)=>{throw Object.assign(Error(msg),{status})};
  if(!input||!['notifications','messages'].includes(input.kind)||!Array.isArray(input.ids)||input.ids.length>15000||input.ids.some(id=>typeof id!=='string'||!id||id.length>400)||Object.keys(input).some(k=>!['kind','ids','action'].includes(k))||input.action!==undefined&&!['read','dismiss'].includes(input.action)||input.action==='dismiss'&&input.kind!=='notifications')fail('Action de notification invalide.');
+ if(input.kind==='notifications'&&!canReceiveNotifications(actor))fail('Notifications réservées à la DCH et aux super administrateurs.',403);
  const allowed=new Set(visible[input.kind].map(n=>n.id));
  const dismiss=input.action==='dismiss',already=dismiss?dismissedNotifications(current,actor):new Set();
  if(input.ids.some(id=>!allowed.has(id)&&!already.has(id)))fail('Ce contenu ne vous est pas accessible.',403);

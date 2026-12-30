@@ -9,7 +9,7 @@ import {emptyDocument} from '../netlify/lib/domain.mjs';
 test('API certificats externes : migration, stockage privé, droits, versions, remplacement et suppression de salarié',async()=>{
  const pg=new PGlite();try{
   for(const file of ['20261028000100_passport_v3.sql','20261214000100_external_certificates.sql'])await pg.exec(await readFile(new URL('../netlify/database/migrations/'+file,import.meta.url),'utf8'));
-  const client={query:(...a)=>pg.query(...a),release(){}};let user={id:'admin',name:'Administration',email:'admin@example.test',roles:['admin']};
+  const client={query:(...a)=>pg.query(...a),release(){}};let user={id:'admin',name:'Administration',email:'admin@example.test',roles:['academie']};
   const handler=createHandler({getUser:async()=>user,getDatabase:()=>({pool:{connect:async()=>client}})});
   const send=(body,id='')=>handler(new Request('https://passeportcdl.netlify.app/api/passport'+(id?'?certificate='+encodeURIComponent(id):''),{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined}));
   let snap=await(await send()).json();const doc=emptyDocument();doc.employees=[{id:'e1',nom:'PREMIER',matricule:'001',service:'Accueil',email:'employee@example.test',managerEmail:'manager@example.test',skills:[]},{id:'e2',nom:'AUTRE',matricule:'002',managerEmail:'other@example.test',skills:[]}];
@@ -27,6 +27,6 @@ test('API certificats externes : migration, stockage privé, droits, versions, r
   user={id:'employee',email:'employee@example.test',roles:['collaborateur']};assert.equal((await send(null,id)).status,403);
   user={id:'d',name:'DCH',email:'dch@example.test',roles:['dch']};response=await send({revision:snap.revision,certificateUpload:{...upload,name:'Nouvelle version.pdf'}});assert.equal(response.status,200);snap=await response.json();assert.equal(snap.state.records[0].certificateHistory.length,1);assert.equal((await send(null,id)).status,200);
   const backup=snap.state;response=await send({revision:snap.revision,operations:[],deleteEmployeeIds:['e1']});assert.equal(response.status,200);snap=await response.json();assert.equal((await send(null,id)).status,404);
-  user={id:'admin',name:'Admin',email:'admin@example.test',roles:['admin']};response=await send({revision:snap.revision,operations:[],restore:backup});assert.equal(response.status,200);assert.equal((await send(null,id)).status,200);
+  user={id:'admin',name:'Admin',email:'admin@example.test',roles:['academie']};response=await send({revision:snap.revision,operations:[],restore:backup});assert.equal(response.status,200);assert.equal((await send(null,id)).status,200);
  }finally{await pg.close();}
 });

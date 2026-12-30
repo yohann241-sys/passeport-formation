@@ -5,7 +5,7 @@ import {changeEmployeePhoto,employeePhotoResponse} from '../lib/employee-photos.
 import { getDatabase } from '@netlify/database';
 import {effectiveActor,listAccounts,changeAccess,inviteAccount,inviteIdentityUser} from '../lib/permissions.mjs';
 import { getUser,admin } from '@netlify/identity';
-import { emptyDocument,visibleDocument,applyOperations,diffDocuments,validateDocument,deleteEmployeeBatch,registerHistoricalTraining,correctSessionDates,importGroupTrainings,reviewTrainingImport } from '../lib/domain.mjs';
+import { emptyDocument,visibleDocument,globalPlanning,applyOperations,diffDocuments,validateDocument,deleteEmployeeBatch,registerHistoricalTraining,correctSessionDates,importGroupTrainings,reviewTrainingImport } from '../lib/domain.mjs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export function createHandler({getUser:getIdentity=getUser,getDatabase:getDB=getDatabase,directory={...admin,inviteUser:inviteIdentityUser}}={}){return async function handler(req){let client;try{
  const user=await getIdentity();if(!user)return json({error:'Connectez-vous pour accéder au passeport.'},401);let actor;
@@ -30,6 +30,7 @@ export function createHandler({getUser:getIdentity=getUser,getDatabase:getDB=get
  const description=body.accessCommand?'Administration des droits du Passeport':typeof body.description==='string'?body.description.slice(0,300):'Modification du passeport';
  const commands=['deleteEmployeeIds','historicalTraining','sessionDateCorrection','groupImport','certificateUpload','importReview','employeePhoto','academyCommand','accessCommand','notificationReceipt'].filter(key=>body[key]!==undefined);
  if(actor.readOnly&&body.notificationReceipt===undefined&&!(actor.role==='manager'&&body.academyCommand?.action==='manager-observation-save')&&!(actor.role==='manager'&&!commands.length&&!body.restore&&Array.isArray(body.operations)&&body.operations.length>0&&body.operations.every(op=>op?.collection==='pmsReviews')))throw Object.assign(Error('Votre accès est limité à la consultation hors PMS de votre équipe.'),{status:403});
+ if(!globalPlanning(actor)&&['historicalTraining','sessionDateCorrection','groupImport','importReview'].some(k=>body[k]!==undefined))throw Object.assign(Error('Cette opération globale est réservée à la DCH et aux super administrateurs.'),{status:403});
  if(commands.length>1||commands.length&&(body.restore||body.operations!=null&&(!Array.isArray(body.operations)||body.operations.length)))throw Object.assign(Error('Enregistrez une seule opération dédiée à la fois.'),{status:422});
  let next;
  if(body.notificationReceipt!==undefined)next=readChannel(row.document,visibleDocument(row.document,actor),actor,body.notificationReceipt);
@@ -43,7 +44,7 @@ export function createHandler({getUser:getIdentity=getUser,getDatabase:getDB=get
  else if(body.employeePhoto!==undefined){next=await changeEmployeePhoto(client,row.document,body.employeePhoto,actor);validateDocument(next);}
  else if(body.certificateUpload!==undefined){next=await attachExternalCertificate(client,row.document,body.certificateUpload,actor);validateDocument(next);}
  else if(body.restore){
-  if(actor.role!=='admin'||actor.canDelete===false){await client.query('ROLLBACK');return json({error:'La restauration complète est réservée à un administrateur.'},403)}
+  if(!actor.academy||actor.canDelete===false){await client.query('ROLLBACK');return json({error:'La restauration complète est réservée à un super administrateur.'},403)}
   next=validateDocument(body.restore);
   delete next.academyData;
   if(row.document.academyData)next.academyData=row.document.academyData;

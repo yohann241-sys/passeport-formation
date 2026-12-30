@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {validateAssessmentGrid,assessmentScore,assessmentTestResult,assessmentExportRows} from '../shared/assessment-grid.mjs';
 import {emptyDocument,applyOperations,diffDocuments,visibleDocument} from '../netlify/lib/domain.mjs';
 import {createHandler} from '../netlify/functions/passport.mjs';
-const admin={id:'a',name:'Administration',email:'admin@example.test',role:'admin'};
+const admin={id:'a',name:'Administration',email:'admin@example.test',role:'admin',academy:true};
 const manager={id:'m',name:'Manager',email:'manager@example.test',role:'manager'};
 const criterion=(id,level,weight=1,expected=3)=>({id,category:'Prérequis du poste',label:'Critère '+id,expected,level,weight,comment:'Observation',action:'Tutorat'});
 const question=(id,score,max=1)=>({id,label:'Libellé '+id,score,max,answer:'Réponse donnée et correction'});

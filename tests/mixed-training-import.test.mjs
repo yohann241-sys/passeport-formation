@@ -101,7 +101,7 @@ test('modèle simple réel : 4 associations pour 2 salariés et 3 formations, ex
 test('API multiformations : écriture persistée, rechargement, conflit de révision et rejet atomique d’un lot invalide',async()=>{
  const pg=new PGlite();try{
   await pg.exec(await readFile(new URL('../netlify/database/migrations/20261028000100_passport_v3.sql',import.meta.url),'utf8'));
-  const client={query:(...args)=>pg.query(...args),release(){}};let user={id:'admin',name:'Administration',email:'admin@example.test',roles:['admin']};
+  const client={query:(...args)=>pg.query(...args),release(){}};let user={id:'admin',name:'Administration',email:'admin@example.test',roles:['academie']};
   const handler=createHandler({getUser:async()=>user,getDatabase:()=>({pool:{connect:async()=>client}})});
   const send=body=>handler(new Request('https://passeportcdl.netlify.app/api/passport',{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:'https://passeportcdl.netlify.app'}:{},body:body?JSON.stringify(body):undefined}));
   let snapshot=await(await send()).json();let response=await send({revision:snapshot.revision,operations:[],restore:base()});assert.equal(response.status,200);snapshot=await response.json();

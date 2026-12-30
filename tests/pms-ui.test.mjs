@@ -460,3 +460,23 @@ test('V4.53 : grille détaillée et besoins de formation réservés au périmèt
  run("opFilters.needs={service:'Accueil'}");assert.match(run("observationsView('besoins')"),/Aucun écart enregistré/);
  run("authUser={role:'manager'}");assert.equal(run("observationsView('besoins')"),'');
 });
+
+test('Habilitations : calendrier global, notifications, actions et identité par profil',async()=>{
+ const ctx=await interfaceContext(),run=s=>vm.runInContext(s,ctx);
+ for(const role of ['manager','admin','academie']){
+  run(`authUser={id:'x',name:'Test',email:'test@example.test',role:'${role}',academy:false};state=blankState();location.hash='#planning';`);
+  assert.equal(run('route().view'),'dashboard');
+  assert(!run('allowedNav().some(n=>n[0]==="notifications")'));
+  const html=run('dashboardView()');assert(!html.includes('Voir le calendrier'));assert(!html.includes('Prochaines séances'));assert(!html.includes('Demandes de formation'));
+  run('showWorkspace()');assert(!run("document.querySelector('.top-actions').innerHTML").includes('aria-label="Notifications"'));
+ }
+ run("authUser={id:'d',role:'direction'};state=blankState();state.analytics={calendar:[{date:'2026-12-30',start:'09:00',end:'10:00',courseId:'F01',title:'Formation A',status:'Planifiée',participants:2}]};calendarMonth='2026-12';location.hash='#planning';");
+ assert.equal(run('route().view'),'planning');const direction=run('planningView()');assert(direction.includes('Formation A'));assert(!direction.includes('Nouvelle session'));assert(!direction.includes('Filtrer le planning par salarié'));
+ for(const role of ['dch','admin','academie']){
+  run(`authUser={id:'x',name:'Test',email:'test@example.test',role:'${role}',academy:false};state=blankState();`);
+  const html=run('settingsView()');assert(html.includes('fieldset disabled'));assert(!html.includes('Journal des modifications'));assert(!html.includes('Enregistrer les paramètres'));
+ }
+ run("authUser={id:'a',role:'admin',academy:true};state=blankState();");
+ const settings=run('settingsView()');assert(settings.includes('Journal des modifications'));assert(settings.includes('Enregistrer les paramètres'));
+ assert(run('allowedNav().some(n=>n[0]==="planning")'));assert(run('allowedNav().some(n=>n[0]==="notifications")'));
+});

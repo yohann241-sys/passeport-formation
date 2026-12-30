@@ -58,7 +58,7 @@ test('messagerie : réception par la direction en lecture seule sans ouvrir les 
 test('demandes et décisions : notifications automatiques sans fuite vers une autre équipe',()=>{
  let d=change(fixture(),editor,n=>n.records.push({id:'r',employeeId:'e1',courseId:'F01',decision:'Proposée',sessionId:null,evaluations:{},attendance:{}}));
  assert.equal(visibleDocument(d,dch).notifications[0].title,'Nouvelle demande de formation');assert.equal(visibleDocument(d,other).notifications.length,0);
- d=change(d,dch,n=>n.records[0].decision='Validée');assert.equal(visibleDocument(d,manager).notifications.at(-1).title,'Décision sur une formation');
+ d=change(d,dch,n=>n.records[0].decision='Validée');assert.equal(visibleDocument(d,manager).notifications.length,0);
 });
 test('documents V3 : collections de messages ajoutées sans changer les dossiers existants',()=>{
  const old=fixture();delete old.messages;delete old.notifications;const before=structuredClone(old.employees);
