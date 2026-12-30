@@ -34,6 +34,11 @@ function dashboardView(){
   collaborateur:{title:'Mon tableau de bord',sub:'',action:'',stats:[['Formations au plan',m.records,'Parcours proposés ou validés','book'],['Formations suivies',m.completed,'Présence complète confirmée','check'],['Sessions à venir',m.upcoming,'Votre calendrier de formation','calendar'],['Transferts observés',m.transferred,'Compétences mises en pratique','target']],tasks:[[m.pending,'Propositions en attente','Les formations proposées pour votre parcours.','employees'],[m.upcoming,'Prochaines formations','Consulter les dates et les horaires de vos séances.','planning']]}
  };
  const d=definitions[role]||definitions.dch;
+ if(role==='manager'){
+  const year=today().slice(0,4),reviews=(state.pmsReviews||[]).filter(r=>r.performanceCycle&&r.periodEnd.slice(0,4)===year),covered=new Set(reviews.map(r=>r.employeeId));
+  d.tasks.push([state.employees.filter(e=>!covered.has(e.id)).length,'Évaluations PMS à préparer','Créer les fiches de notation de votre équipe.','pms'],[reviews.filter(r=>r.status==='Brouillon').length,'Brouillons PMS à compléter','Terminer les évaluations individuelles et les soumettre à la DCH.','pms']);
+ }
+
  if(role==='academie'&&!canPlanGlobal()){
   d.title='Tableau de bord formateur';d.action='';
   d.stats=[['Parcours attribués',m.records,'Vos formations et dossiers attribués','book'],['Évaluations J0 attendues',m.j0Pending,'Présence complète confirmée','clipboard'],['Validation des acquis',pct(m.j0Passed,m.j0),m.j0+' évaluations exploitables','check']];

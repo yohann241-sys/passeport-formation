@@ -24,7 +24,7 @@ export function validatePms(doc, today, {pendingPmsApproval=false}={}) {
     if (!doc.employees.some(e=>e.id===r.employeeId) || !date(r.periodStart) || !date(r.periodEnd) || r.periodEnd<r.periodStart) fail('Salarié ou période PMS invalide.');
     if (!['Brouillon','À valider','Validé'].includes(r.status) || r.trainingWeight!==null && !rate(r.trainingWeight)) fail('Statut ou pondération PMS invalide.');
     for(const k of ['comments','reviewNote']) if(typeof r[k]!=='string'||r[k].length>4000) fail('Commentaire PMS invalide.');
-    if (!Array.isArray(r.metrics)||!r.metrics.length||r.metrics.length>30||new Set(r.metrics.map(m=>m.id)).size!==r.metrics.length) fail('Renseignez entre 1 et 30 indicateurs PMS distincts.');
+    if (!Array.isArray(r.metrics)||(!r.metrics.length&&r.performanceCycle?.version!==3)||r.metrics.length>30||new Set(r.metrics.map(m=>m.id)).size!==r.metrics.length) fail('Renseignez au maximum 30 indicateurs PMS distincts (facultatifs pour la fiche individuelle).');
     for (const m of r.metrics) {
       if (typeof m.id!=='string'||!m.id||m.id.length>150||!PMS_CATEGORIES.includes(m.category)||typeof m.label!=='string'||!m.label.trim()||m.label.length>300) fail('Indicateur PMS invalide.');
       if (!rate(m.target)||m.target===0||m.baseline!==null&&!rate(m.baseline)||m.actual!==null&&!rate(m.actual)||!Number.isFinite(m.weight)||m.weight<=0||m.weight>100) fail('Les taux PMS doivent être compris entre 0 et 100, avec une cible et un poids strictement positifs.');
@@ -48,8 +48,8 @@ export function summarizePms(doc) {
   const average=(rows,key)=>{const values=rows.map(r=>pmsScore(r,doc)[key]).filter(v=>v!==null);return values.length?round(values.reduce((a,b)=>a+b,0)/values.length):null;};
   const row=rows=>{
  const cycles=rows.map(r=>pmsScore(r,doc).cycle).filter(Boolean);
- const mean=key=>{const a=cycles.map(c=>c[key].mean).filter(v=>v!==null);return a.length?round(a.reduce((s,v)=>s+v,0)/a.length):null;};
- return {reviews:rows.length,performance:average(rows,'performance'),training:average(rows,'training'),global:average(rows,'global'),globalCount:rows.filter(r=>pmsScore(r,doc).global!==null).length,cycleCount:cycles.length,aptitudes:mean('metier'),values:mean('valeurs'),critical:cycles.filter(c=>c.criticalStatus==='À renforcer').length};
+ const mean=key=>{const a=cycles.map(c=>c[key]?.mean).filter(v=>v!=null);return a.length?round(a.reduce((s,v)=>s+v,0)/a.length):null;};
+ return {reviews:rows.length,performance:average(rows,'performance'),training:average(rows,'training'),global:average(rows,'global'),globalCount:rows.filter(r=>pmsScore(r,doc).global!==null).length,cycleCount:cycles.length,individualCount:cycles.filter(c=>c.individual).length,individual:mean('individual'),aptitudes:mean('metier'),values:mean('valeurs'),critical:cycles.filter(c=>c.criticalStatus==='À renforcer').length};
  };
   return {...row(reviews),services:[...new Set(doc.employees.map(e=>e.service||'Non renseigné'))].sort().map(service=>{const ids=new Set(doc.employees.filter(e=>(e.service||'Non renseigné')===service).map(e=>e.id));return {service,...row(reviews.filter(r=>ids.has(r.employeeId)))};}),periods:[...new Set(reviews.map(r=>r.periodStart+' → '+r.periodEnd))].sort().map(period=>({period,...row(reviews.filter(r=>r.periodStart+' → '+r.periodEnd===period))}))};
 }

@@ -442,8 +442,8 @@ test('Nouveau cycle : grille par service, formulaire du manager, synthèse et pr
  assert.match(run("pmsView()"),/Nouvelle évaluation de performance/);
  assert.match(run("pmsView()"),/Couverture du cycle/);
  let html=run("pmsCycleForm(WalyahExperience.newPmsCycle('Imagerie'),'e1')");
- assert.match(html,/Aptitudes métier/);assert.match(html,/Transparence/);assert.match(html,/Excellence clinique/);assert.match(html,/Expérience patient/);
- assert.equal((html.match(/data-criterion=/g)||[]).length,6);
+ assert.match(html,/Aptitudes métier/);assert.match(html,/Transparence/);assert.match(html,/Excellence clinique/);assert.match(html,/Parcours patient/);
+ assert.equal((html.match(/data-criterion=/g)||[]).length,42);
  assert.match(html,/N\/O/);assert.match(html,/Plan individuel de développement/);
  assert.equal(run("pmsCanWrite({metrics:[]})"),false);
  assert.equal(run("pmsCanWrite({performanceCycle:WalyahExperience.newPmsCycle('Imagerie')})"),true);
@@ -479,4 +479,16 @@ test('Habilitations : calendrier global, notifications, actions et identité par
  run("authUser={id:'a',role:'admin',academy:true};state=blankState();");
  const settings=run('settingsView()');assert(settings.includes('Journal des modifications'));assert(settings.includes('Enregistrer les paramètres'));
  assert(run('allowedNav().some(n=>n[0]==="planning")'));assert(run('allowedNav().some(n=>n[0]==="notifications")'));
+});
+
+test('Fiches G1/G3 : critères métier distincts, preuve, calcul, plan et choix du pôle',async()=>{
+ const ctx=await interfaceContext(),run=x=>vm.runInContext(x,ctx);
+ run("authUser={id:'m',role:'manager',readOnly:true};state=blankState();state.employees=[{id:'e1',nom:'TEST',prenom:'Exemple',matricule:'001',skills:[],service:'G3',poste:'Agent accueil et facturation'},{id:'e2',nom:'EXEMPLE',prenom:'Test',matricule:'002',skills:[],service:'G1',poste:'Agent accueil et facturation'}];");
+ const g3=run("pmsCycleForm(WalyahExperience.newPmsCycle(emp('e1')),'e1',true)");
+ const g1=run("pmsCycleForm(WalyahExperience.newPmsCycle(emp('e2')),'e2',true)");
+ assert.match(g3,/Bons de laboratoire/);assert.doesNotMatch(g3,/Planning des spécialistes/);
+ assert.match(g1,/Planning des spécialistes/);assert.doesNotMatch(g1,/Bons de laboratoire/);
+ assert.equal((g3.match(/data-criterion=/g)||[]).length,30);assert.equal((g1.match(/data-criterion=/g)||[]).length,31);
+ assert.match(g3,/Résultat global de la fiche/);assert.match(g3,/Tâche non confiée/);assert.match(g3,/Points forts/);assert.match(g3,/Prochain point/);assert.match(g3,/Commentaire du collaborateur/);
+ assert.equal(run("pmsCanValidate()"),false);
 });

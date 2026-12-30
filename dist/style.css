@@ -23,3 +23,24 @@ input[type="checkbox"][aria-invalid="true"]{outline:2px solid #b42332;outline-of
 
 /* Cycle de performance · V4.52 */
 .pms-cycle-criterion{border:1px solid var(--line,#dce3e8);border-radius:8px;padding:12px;margin:10px 0;min-width:0}.pms-cycle-criterion legend{font-weight:600;padding:0 6px;line-height:1.4;max-width:100%}#pms-cycle-fields{margin-top:18px}#pms-cycle-fields .panel{margin-bottom:12px}#pms-cycle-fields .form-grid{align-items:start}
+
+/* PMS : grilles individuelles regroupées pour limiter la hauteur du formulaire. */
+.pms-domain{margin:12px 0;padding:12px 16px}
+.pms-domain>summary{cursor:pointer;padding:6px 0}
+.pms-criterion-list{display:grid;gap:10px;margin-top:12px}
+.pms-individual-row{margin:0;min-width:0}
+.pms-individual-row .form-grid{grid-template-columns:minmax(130px,1fr) minmax(180px,3fr);align-items:start}
+.pms-individual-row textarea{min-height:52px}
+.pms-individual-row .checkbox-row{margin-top:6px;font-size:.85rem}
+@media(max-width:640px){.pms-individual-row .form-grid{grid-template-columns:1fr}}
+
+@media print{
+ .pms-print{padding:0}
+ .pms-print .panel,.pms-print .note{border:0;box-shadow:none;padding:0 0 8px;margin:8px 0;background:white}
+ .pms-print .table-wrap{overflow:visible}
+ .pms-print table{width:100%;border-collapse:collapse}
+ .pms-print thead{display:table-header-group}
+ .pms-print tr{break-inside:avoid}
+ .pms-print h2,.pms-print h3{break-after:avoid}
+ .pms-print h1{font-size:20px}.pms-print h2{font-size:15px}.pms-print h3{font-size:12px}
+}
