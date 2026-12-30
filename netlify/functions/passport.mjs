@@ -1,3 +1,4 @@
+import {workingDraft} from '../lib/pms-working-drafts.mjs';
 import {createNotifications,extraNotificationOps,readChannel} from '../lib/notifications.mjs';
 import {academyCommand,signatureResponse,archiveChangedSignatures} from '../lib/academy.mjs';
 import {attachExternalCertificate,externalCertificateResponse} from '../lib/certificates.mjs';
@@ -21,8 +22,16 @@ export function createHandler({getUser:getIdentity=getUser,getDatabase:getDB=get
   const row=stored||(await client.query('SELECT revision,document FROM walyah_passport_v3 WHERE id=$1',['cdl'])).rows[0];
   actor=effectiveActor(row.document,user);
   if(new URL(req.url).searchParams.has('users'))return json({revision:row.revision,accounts:await listAccounts(directory,row.document,actor)});
-  const params=new URL(req.url).searchParams,photoId=params.get('photo'),certificateId=params.get('certificate');if(params.has("signature"))return await signatureResponse(client,row.document,actor,params.get("signature"));if(photoId)return await employeePhotoResponse(client,row.document,actor,photoId);if(certificateId)return await externalCertificateResponse(client,row.document,actor,certificateId);return json({revision:row.revision,state:visibleDocument(row.document,actor),user:actor})}
- const raw=await req.text();if(Buffer.byteLength(raw)>8*1024*1024)return json({error:'La requête dépasse 8 Mo.'},413);let body;try{body=JSON.parse(raw)}catch{return json({error:'JSON invalide.'},400)}if(!Number.isInteger(body.revision)||body.revision<0)return json({error:'Version de document requise.'},422);
+  const params=new URL(req.url).searchParams;if(params.has('pmsWorkingDraft'))return json(await workingDraft(client,row.document,actor,{action:'get',ownerId:params.get('ownerId'),employeeId:params.get('employeeId'),reviewId:params.get('reviewId')||''}));const photoId=params.get('photo'),certificateId=params.get('certificate');if(params.has("signature"))return await signatureResponse(client,row.document,actor,params.get("signature"));if(photoId)return await employeePhotoResponse(client,row.document,actor,photoId);if(certificateId)return await externalCertificateResponse(client,row.document,actor,certificateId);return json({revision:row.revision,state:visibleDocument(row.document,actor),user:actor})}
+ const raw=await req.text();if(Buffer.byteLength(raw)>8*1024*1024)return json({error:'La requête dépasse 8 Mo.'},413);let body;try{body=JSON.parse(raw)}catch{return json({error:'JSON invalide.'},400)}if(body.pmsWorkingDraft!==undefined){
+  if(Object.keys(body).length!==1)return json({error:'Commande de saisie isolée requise.'},422);
+  await client.query('BEGIN');
+  const {rows:[locked]}=await client.query('SELECT revision,document FROM walyah_passport_v3 WHERE id=$1 FOR UPDATE',['cdl']);
+  actor=effectiveActor(locked.document,user);
+  const result=await workingDraft(client,locked.document,actor,body.pmsWorkingDraft);
+  await client.query('COMMIT');return json(result);
+ }
+ if(!Number.isInteger(body.revision)||body.revision<0)return json({error:'Version de document requise.'},422);
  await client.query('BEGIN');const {rows:[row]}=await client.query('SELECT revision,document FROM walyah_passport_v3 WHERE id=$1 FOR UPDATE',['cdl']);
  actor=effectiveActor(row.document,user);
 

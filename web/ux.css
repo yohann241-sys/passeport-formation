@@ -479,3 +479,10 @@ button.baseline-link:hover{background:none;color:var(--red-dark)}
  #main .op-filter .btn{min-height:42px}
 }
 .manual-course-fields [role="group"]>.field{grid-column:1/-1}
+
+/* Sauvegarde automatique des fiches PMS, visible sur téléphone. */
+.pms-working-status { position:sticky; top:0; z-index:2; padding:9px 12px; border-radius:8px; background:#edf4ef; color:#245b38; margin-bottom:12px; font-size:13px; line-height:1.4; }
+.pms-working-status[data-state="pending"]{background:#fff6dc;color:#7f5b12}
+.pms-working-status[data-state="error"]{background:#fff0ed;color:#8c2929}
+@media print{.pms-working-status{display:none}}
+.pms-working-discard{margin-bottom:12px;min-height:40px}.pms-working-discard[hidden]{display:none!important}
